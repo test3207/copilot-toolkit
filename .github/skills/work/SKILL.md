@@ -40,7 +40,7 @@ When NOT to use it:
 
 This skill is its own entry point; run Step 0 before anything else.
 
-0. Resolve `toolkit-root`: `.copilot-toolkit/build/.github` if it exists, else `build/.github` (self-hosted toolkit checkout). If neither exists, STOP: the runtime is not built; tell the user to run `node .copilot-toolkit/install/init.mjs --build`. Toolkit helper scripts and templates live in the parent of `toolkit-root`; consumer-owned paths stay relative to the caller cwd.
+0. Resolve `toolkit-root`: `.copilot-toolkit/build/.github` if it exists, else `build/.github` (self-hosted toolkit checkout). If neither exists, STOP: the runtime is not built; tell the user to run `node .copilot-toolkit/install/init.mjs --build` (self-hosted toolkit checkout: `node install/init.mjs --build` from its root). Toolkit helper scripts and templates live in the parent of `toolkit-root`; consumer-owned paths stay relative to the caller cwd.
 1. Parse the input ID / URL via `node .copilot-toolkit/build/scripts/parse-input.mjs "<input>"` (self-hosted: drop the `.copilot-toolkit/` prefix).
 2. Read `.github/prompts/workflows/registry/index.md` to match the repo. IF the input is a tracked-item id and no direct repo match: fetch item details via the resolved provider, match `area-path` (ADO) or `github-label` (GitHub) against registry entries.
 3. Read `.github/prompts/workflows/registry/<matched-repo>.md` for full metadata.

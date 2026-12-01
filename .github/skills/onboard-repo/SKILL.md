@@ -39,7 +39,7 @@ Ask the user for:
 
 ### 0. Resolve provider
 
-This skill is its own entry point. Toolkit helper scripts below live under `.copilot-toolkit/build/` (self-hosted toolkit checkout: drop the `.copilot-toolkit/` prefix). If neither `.copilot-toolkit/build/.github` nor `build/.github` exists, STOP: the runtime is not built; tell the user to run `node .copilot-toolkit/install/init.mjs --build`.
+This skill is its own entry point. Toolkit helper scripts below live under `.copilot-toolkit/build/` (self-hosted toolkit checkout: drop the `.copilot-toolkit/` prefix). If neither `.copilot-toolkit/build/.github` nor `build/.github` exists, STOP: the runtime is not built; tell the user to run `node .copilot-toolkit/install/init.mjs --build` (self-hosted toolkit checkout: `node install/init.mjs --build` from its root).
 
 Read [providers/_index.md](./providers/_index.md). Walk the dispatch list in order; first provider whose `URL detection` regex matches the user-supplied URL wins.
 
