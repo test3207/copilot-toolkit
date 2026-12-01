@@ -26,7 +26,7 @@ The lifecycle item MUST be created by the main agent (subagent has no provider t
 ## Implement
 
 **Default: the main agent does NOT edit code.** The `work-implementer` subagent does.
-**Exception (per `work.prompt.md` MANDATORY rule)**: a confirmed Light change — a
+**Exception (per the SKILL.md MANDATORY rule)**: a confirmed Light change — a
 one-line typo, a single-value config tweak — MAY be applied inline by the main
 agent without writing a spec. Everything Medium / Full / Standard / Deep MUST be
 dispatched.

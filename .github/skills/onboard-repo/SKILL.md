@@ -1,7 +1,7 @@
 ---
 name: onboard-repo
 description: Onboard a new repository as a git submodule with a registry entry, host-aware metadata, and downstream-prompt tool wiring. Dispatches to a VCS-host provider (ADO / GitHub / generic git) for URL parsing, repo metadata, and ownership resolution. Use when asked to onboard a repo, add a submodule, register a new repo for the toolkit, or mount an external project.
-user-invocable: false
+argument-hint: "[repo URL]"
 ---
 
 # Onboard Repo
@@ -10,13 +10,12 @@ Add a new repository as a git submodule with registry entry and tool integration
 
 ## When to use this skill
 
-- The caller says "onboard repo <url>", "add a submodule", "register this repo", or runs `/onboard-repo`.
-- The caller's entry prompt owns the `tools:` allowlist; this skill declares no `tools` of its own.
-- The consumer has writable `workflows/registry/` directory and a `workflows/registry/index.md` to append a row to.
+- The caller says "onboard repo <url>", "add a submodule", "register this repo", or runs `/onboard-repo [url]`.
+- The consumer has writable `.github/prompts/workflows/registry/` directory and a `.github/prompts/workflows/registry/index.md` to append a row to.
 
 When NOT to use it:
 
-- The repo is already a submodule and only needs registry-metadata edits — open `workflows/registry/<repo>.md` directly.
+- The repo is already a submodule and only needs registry-metadata edits — open `.github/prompts/workflows/registry/<repo>.md` directly.
 - The caller wants to remove or rename a submodule — that lives in a separate workflow / consumer prompt; this skill only handles initial onboarding.
 
 ## Inputs
@@ -31,7 +30,7 @@ Ask the user for:
 
 | Item | Value |
 | ---- | ----- |
-| Skill version | `v1.0` (skill conversion of onboard-repo tool v2.0) |
+| Skill version | `v1.1` (skill conversion of onboard-repo tool v2.0; own `/onboard-repo` entry in v1.1) |
 | Providers | [providers/ado.md](./providers/ado.md), [providers/github.md](./providers/github.md), [providers/generic-git.md](./providers/generic-git.md). Add a new file under `providers/` for new hosts; no workflow edits required. |
 | Subagents | None — all steps sequential / deterministic. |
 | Hand-off | Step 8 dispatches [`distill-submodule-rules`](../distill-submodule-rules/SKILL.md) to surface the submodule's own Copilot rules in the host workspace. |
@@ -39,6 +38,8 @@ Ask the user for:
 ## Steps
 
 ### 0. Resolve provider
+
+This skill is its own entry point. Toolkit helper scripts below live under `.copilot-toolkit/build/` (self-hosted toolkit checkout: drop the `.copilot-toolkit/` prefix). If neither `.copilot-toolkit/build/.github` nor `build/.github` exists, STOP: the runtime is not built; tell the user to run `node .copilot-toolkit/install/init.mjs --build`.
 
 Read [providers/_index.md](./providers/_index.md). Walk the dispatch list in order; first provider whose `URL detection` regex matches the user-supplied URL wins.
 
@@ -64,7 +65,7 @@ Prints `{ name, path, cloneUrl, branch }`.
 
 Run the **getRepoMetadata** recipe. Record the platform identifiers it returns (`repo-guid` for ADO, `defaultBranch` for any provider, etc.) for use in the registry entry.
 
-If the provider declares `mcpTools` and any required tool ID is missing from the consuming prompt's `tools:` allowlist, STOP and surface the gap. The toolkit ships no MCP entries, so this gate fires for every provider that needs them until the consumer adds those tools to **their own copy** of the prompt and reloads. Do not edit the shipped prompt to satisfy it.
+If the provider declares `mcpTools` and any required tool is unavailable in the current session, STOP and surface the gap. The toolkit ships no MCP configuration, so this gate fires for every provider that needs MCP until the consumer configures that server for the session.
 
 ### 4. Resolve ownership (provider)
 
@@ -104,7 +105,7 @@ For non-ADO providers, leave the ADO columns empty (`-`).
 
 ### 7. Update consuming-prompt tool declarations (provider)
 
-Run the provider's **downstreamPromptUpdates** recipe. For `ado`: audit the entry prompts that gate ADO MCP access (typically `work.prompt.md`, `pr-review.prompt.md`, any `oncall.prompt.md`) and append any required `{server}/<tool>` entries to their `tools:` allowlists if the new repo introduces a new ADO MCP server. For `github` / `generic-git`: no edits required.
+Run the provider's **downstreamPromptUpdates** recipe. The toolkit ships no `tools:` allowlists; this only applies to consumer-owned prompt or agent files. For `ado`: if such files gate ADO MCP access, append any required `{server}/<tool>` entries to their `tools:` allowlists when the new repo introduces a new ADO MCP server. For `github` / `generic-git`: no edits required.
 
 ### 8. Distill submodule rules
 
@@ -135,7 +136,7 @@ Show:
 ## Rules
 
 - Skill body is HOST-AGNOSTIC. Any VCS-host-specific recipe (URL detection, repo metadata, ownership) belongs in `providers/<name>.md`, never in the steps above.
-- The consumer's entry prompt owns the `tools:` allowlist. This skill itself declares no `tools` — by design.
+- This skill declares no `tools`; the session's tool policy applies.
 - `generic-git` is always last in the dispatch order and matches any URL that looks like a git remote.
 
 ## References

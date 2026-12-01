@@ -86,8 +86,7 @@ This consumer pulls reusable skills, agents, and scripts from the upstream
 
   ```jsonc
   "chat.agentSkillsLocations": { ".copilot-toolkit/build/.github/skills":  true },
-  "chat.agentFilesLocations":  { ".copilot-toolkit/build/.github/agents":  true },
-  "chat.promptFilesLocations": { ".copilot-toolkit/build/.github/prompts": true }
+  "chat.agentFilesLocations":  { ".copilot-toolkit/build/.github/agents":  true }
   ```
 
 - **Sync script**: `node .copilot-toolkit/install/sync.mjs --tag <tag>` stages the
@@ -104,9 +103,9 @@ Reload VS Code after successful init and verify built discovery. Do not change
 the caller cwd to the build directory or fall back to toolkit source paths.
 
 Whichever mode, **never edit toolkit-shipped files directly in this consumer**.
-File a PR upstream and re-pull. Consumer-only skills, agents, and prompts live
-in paths NOT shared with the toolkit (e.g. consumer-only `.github/skills/<my-tool>/`,
-the repo registry, or a separate `.github/prompts/` file you own).
+File a PR upstream and re-pull. Consumer-only skills and agents live in paths
+NOT shared with the toolkit (e.g. consumer-only `.github/skills/<my-tool>/`,
+`.github/agents/`, or the repo registry).
 
 ## MCP Server Mapping
 
@@ -146,20 +145,20 @@ If your workflow needs to parse Incident Management URLs (oncall tooling), set:
 This wires `.copilot-toolkit/build/scripts/parse-input.mjs` (toolkit-shipped) to recognize your incident
 URLs without baking the host name into upstream source.
 
-## Prompts
+## Slash Commands
 
 {{PLACEHOLDER: list the slash-commands this consumer exposes and their purpose.
-The toolkit ships slash commands (`/dep`, `/pr-review`, `/work`, `/tool-dev`,
-`/onboard-repo`); consumer prompts are thin shims OR fully consumer-private.
-Example:
+The toolkit's slash commands are user-invocable skills (`/dep-audit`,
+`/pr-review`, `/work`, `/tool-dev`, `/onboard-repo`); consumer commands are
+consumer-private skills. Example:
 
-| Prompt | Purpose |
-|--------|---------|
+| Command | Purpose |
+|---------|---------|
 | `/tool-dev` | Create, update, or review tools (skill: tool-dev) |
-| `/oncall`   | Oncall incident investigation (consumer-private) |
+| `/oncall`   | Oncall incident investigation (consumer-private skill) |
 | `/work`     | Daily dev with WI integration (skill: work) |
 }}
 
-**Before creating any prompt file**: Read `.copilot-toolkit/build/templates/_template.prompt.md` first.
+**Before creating any skill**: Read `.copilot-toolkit/build/templates/template-skill/SKILL.md` first.
 
-**Before creating any agent file**: Read `.copilot-toolkit/build/.github/agents/_template.md` first.
+**Before creating any agent file**: Read `.copilot-toolkit/build/templates/_template.agent.md` first.

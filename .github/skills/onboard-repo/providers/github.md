@@ -95,7 +95,7 @@ The orchestrator may append `monorepo` and other optional rows from user input.
 
 ## mcpTools
 
-None required. The provider uses `gh` CLI (or `Invoke-RestMethod` fallback) — both terminal-only. No `tools:` allowlist edits to the consuming prompt are needed when onboarding a GitHub repo, assuming `read`, `edit`, and `execute` are already declared.
+None required. The provider uses `gh` CLI (or `Invoke-RestMethod` fallback) — both terminal-only. No MCP tools are needed when onboarding a GitHub repo, assuming the session can read, edit, and run terminal commands.
 
 ## downstreamPromptUpdates
 

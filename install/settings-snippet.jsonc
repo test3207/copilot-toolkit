@@ -7,14 +7,12 @@
 // unrelated consumer entries and deliberate false values; conflicts stop init.
 // Do not paste these enabled examples over disabled entries or add them beside
 // old toolkit source discovery. These maps show paths, not migration edits.
+// The toolkit ships no prompt files; init removes its old prompt locations.
 {
   "chat.agentSkillsLocations": {
     ".copilot-toolkit/build/.github/skills": true
   },
   "chat.agentFilesLocations": {
     ".copilot-toolkit/build/.github/agents": true
-  },
-  "chat.promptFilesLocations": {
-    ".copilot-toolkit/build/.github/prompts": true
   }
 }

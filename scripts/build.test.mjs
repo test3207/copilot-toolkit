@@ -13,7 +13,6 @@ import { initialize } from '../install/init.mjs';
 
 const sourceRoot = fileURLToPath(new URL('../', import.meta.url));
 const expectedRuntime = `
-.github/agents/_template.md
 .github/agents/pr-finding-validator.md
 .github/agents/pr-impact-analyzer.md
 .github/agents/pr-logic-reviewer.md
@@ -24,11 +23,6 @@ const expectedRuntime = `
 .github/agents/work-impact-tracer.md
 .github/agents/work-implementer.md
 .github/agents/work-rca-tracer.md
-.github/prompts/dep.prompt.md
-.github/prompts/onboard-repo.prompt.md
-.github/prompts/pr-review.prompt.md
-.github/prompts/tool-dev.prompt.md
-.github/prompts/work.prompt.md
 .github/skills/coding-standards/SKILL.md
 .github/skills/coding-standards/common.md
 .github/skills/coding-standards/csharp.md
@@ -83,7 +77,7 @@ scripts/pr-review-assemble.mjs
 scripts/pr-review-config.mjs
 scripts/pr-review-worktree.mjs
 scripts/run-safe.mjs
-templates/_template.prompt.md
+templates/_template.agent.md
 templates/copilot-instructions.template.md
 templates/template-skill/SKILL.md
 `.trim().split('\n').sort();
@@ -231,10 +225,11 @@ test('minimal runtime rejects source fallback and executes without authoring fil
   for (const absent of ['.github', 'scripts', 'templates', '.git', 'node_modules']) {
     assert.equal(fs.existsSync(path.join(candidate.root, absent)), false, absent);
   }
-  for (const name of ['work', 'pr-review', 'dep', 'tool-dev', 'onboard-repo']) {
-    const prompt = fs.readFileSync(path.join(candidate.root, 'build/.github/prompts', `${name}.prompt.md`), 'utf8');
-    assert.match(prompt, /\.copilot-toolkit\/build\/\.github/);
-    assert.doesNotMatch(prompt, /Test-Path '\.copilot-toolkit\/\.github'|else \{ '\.github' \}/);
+  for (const name of ['work', 'pr-review', 'dep-audit', 'tool-dev', 'onboard-repo']) {
+    const entry = fs.readFileSync(path.join(candidate.root, 'build/.github/skills', name, 'SKILL.md'), 'utf8');
+    if (name !== 'dep-audit') assert.match(entry, /\.copilot-toolkit\/build\/\.github/);
+    assert.doesNotMatch(entry, /^user-invocable: false$/m);
+    assert.doesNotMatch(entry, /Test-Path '\.copilot-toolkit\/\.github'|else \{ '\.github' \}/);
   }
   const result = spawnSync(process.execPath, [path.join(candidate.root, 'build/scripts/parse-input.mjs'), '45'], {
     cwd: temporary, encoding: 'utf8', timeout: 10000, stdio: ['ignore', 'pipe', 'pipe'],
@@ -345,7 +340,7 @@ test('clean provenance ignores unrelated-only edits and tracks declared dirty in
   assert.equal(unrelated.manifest.dirty, false);
   assert.deepEqual(unrelated.manifest, first.manifest);
   assert.equal(git(['rev-parse', 'HEAD'], root), revision);
-  for (const relative of ['scripts/parse-input.mjs', 'templates/_template.prompt.md', '.github/skills/pr-review/rules.md']) {
+  for (const relative of ['scripts/parse-input.mjs', 'templates/_template.agent.md', '.github/skills/pr-review/rules.md']) {
     write(root, relative, Buffer.concat([Buffer.from('\uFEFF'), fs.readFileSync(path.join(root, relative)), Buffer.from('\r\n')]));
   }
   const second = await stageBuild({ sourceRoot: root, stagingParent: root });
@@ -354,8 +349,8 @@ test('clean provenance ignores unrelated-only edits and tracks declared dirty in
   assert.notEqual(second.manifest.inputsHash, first.manifest.inputsHash);
   assert.notEqual(second.manifest.payloadHash, first.manifest.payloadHash);
   assert.deepEqual(fileSet(second.root), fileSet(first.root));
-  assert.deepEqual(fs.readFileSync(path.join(second.root, 'build/templates/_template.prompt.md')),
-    fs.readFileSync(path.join(root, 'templates/_template.prompt.md')));
+  assert.deepEqual(fs.readFileSync(path.join(second.root, 'build/templates/_template.agent.md')),
+    fs.readFileSync(path.join(root, 'templates/_template.agent.md')));
   const stable = await stageBuild({ sourceRoot: root, stagingParent: root });
   assert.deepEqual(stable.manifest, second.manifest);
   assert.equal(git(['rev-parse', 'HEAD'], root), revision);
@@ -544,7 +539,7 @@ test('CLI availability uses recorded A payload when source declares different ru
   await initialize({ mount: root, consumerRoot, build: true, diagnose: () => ({}) });
   const original = fs.readFileSync(path.join(root, 'build/provenance.json'));
   const declaration = fs.readFileSync(path.join(root, 'install/runtime.mjs'), 'utf8');
-  const changed = declaration.replace("'templates/_template.prompt.md'", "'templates/round2-added.md'");
+  const changed = declaration.replace("'templates/_template.agent.md'", "'templates/round2-added.md'");
   assert.notEqual(changed, declaration);
   write(root, 'install/runtime.mjs', changed);
   const initialized = execute(process.execPath, [path.join(root, 'install/init.mjs')], consumerRoot);
@@ -621,8 +616,9 @@ test('explicit builder CLI and init CLI preserve source revision and source-disa
   const initialized = execute(process.execPath, [path.join(root, 'install/init.mjs'), '--consumer-root', root], consumerRoot);
   assert.equal(initialized.status, 0, initialized.stderr);
   const settings = JSON.parse(fs.readFileSync(path.join(root, '.vscode/settings.json')));
-  assert.equal(settings['chat.promptFilesLocations']['.github/prompts'], false);
-  assert.equal(settings['chat.promptFilesLocations']['build/.github/prompts'], true);
+  assert.equal(settings['chat.agentSkillsLocations']['.github/skills'], false);
+  assert.equal(settings['chat.agentSkillsLocations']['build/.github/skills'], true);
+  assert.equal(settings['chat.promptFilesLocations'], undefined);
   assert.equal(git(['rev-parse', 'HEAD'], root), revision);
   validatePackage(root);
 });
