@@ -121,7 +121,7 @@ The orchestrator may append `monorepo`, `bot-identity-ids`, and other optional r
 
 ## mcpTools
 
-The consuming prompt's `tools:` allowlist MUST contain, for each ADO server entry the consumer has configured in `.vscode/mcp.json`:
+The session MUST provide, for each ADO server entry the consumer has configured:
 
 - `<ado-repo-server>/repo_get_repo_by_name_or_id` — for repo metadata fetch
 - `<ado-wi-server>/wit_get_work_item` — for WI-link-based area-path resolution
@@ -136,4 +136,4 @@ If onboarding a repo from a new ADO org whose MCP server is not yet in `.vscode/
 
 ## downstreamPromptUpdates
 
-After onboarding, audit the consuming prompts (`work.prompt.md`, `pr-review.prompt.md`, and any consumer-private prompt such as an `oncall.prompt.md`) for ADO MCP allowlist entries. If the new repo uses an ADO server that those prompts don't already declare, append the required `{server}/<tool>` entries to their `tools:` lists. No edit needed if the new repo uses the same servers as an already-onboarded repo.
+After onboarding, audit the consumer's own prompt or agent files (for example a consumer-private `oncall.prompt.md`) for ADO MCP allowlist entries. If the new repo uses an ADO server that those files don't already declare, append the required `{server}/<tool>` entries to their `tools:` lists. No edit needed if the new repo uses the same servers as an already-onboarded repo.

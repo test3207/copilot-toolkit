@@ -1,7 +1,7 @@
 ---
 name: pr-review
 description: Review a pull request for code quality, corner cases, regression risk, and host-specific anti-patterns. Dispatches three parallel review subagents (logic, impact, quality), validates Medium+ findings, assembles a sectioned review.md + a curated PR comment, and posts the comment via the matched provider (ADO / GitHub). Use when asked to review a PR, check a PR for issues, or analyze a pull request before merge.
-user-invocable: false
+argument-hint: "review pr <id or URL> [--auto | --confirm | --skip-post] | my prs"
 ---
 
 # PR Review
@@ -10,43 +10,50 @@ Review a pull request end-to-end. Host-agnostic body; PR-host-specific recipes (
 
 ## When to use this skill
 
-- The caller says "review pr <id>", "review this PR", "check PR !123", etc.
-- The caller's entry prompt owns the `tools:` allowlist; this skill declares no `tools` of its own.
-- The repo context resolves either way: a registry entry matched it (**registry mode**), OR the entry prompt derived it from the git remote + optional `.github/pr-review.json` (**derive mode**). Both yield a `repoContext` with a `pr-platform` field (defaults to `ado` for back-compat).
+- The caller says "review pr <id>", "review this PR", "check PR !123", etc., or runs `/pr-review review pr <id>` / `/pr-review my prs`.
+- The repo context resolves either way: a registry entry matched it (**registry mode**), OR Step 0 derived it from the git remote + optional `.github/pr-review.json` (**derive mode**). Both yield a `repoContext` with a `pr-platform` field (defaults to `ado` for back-compat).
 
 When NOT to use it:
 
-- The caller wants to list their open PRs (that lives in the consumer's entry prompt — this skill only handles `review pr <id>`).
 - Neither resolution path produced a repo context — the git remote host is unsupported (`platform == unknown`) AND no registry entry / `.github/pr-review.json` exists. Ask the caller to add one.
 
 ## Inputs
 
-- `toolkit-root` — workspace-relative path the entry prompt resolved (`.copilot-toolkit/build/.github` when consumed via submodule, `build/.github` when self-hosted in this repo). The skill threads this value to every subagent so each one can locate its `{toolkit-root}/skills/pr-review/...` references at runtime.
-- `prId` — numeric PR id (already resolved by the entry prompt via `.copilot-toolkit/build/scripts/parse-input.mjs`).
+`/pr-review review pr <id or URL> [--auto | --confirm | --skip-post]` reviews one PR; `/pr-review my prs` lists the caller's open PRs (see [my prs](#my-prs)). Step 0 resolves:
+
+- `toolkit-root` — `.copilot-toolkit/build/.github` when consumed via submodule, `build/.github` when self-hosted in this repo. The skill threads this value to every subagent so each one can locate its `{toolkit-root}/skills/pr-review/...` references at runtime.
+- `prId` — numeric PR id.
 - `repo` — repo name (from the matched registry entry in registry mode, or `repoName` from the derived git remote in derive mode).
-- `repoContext` — the metadata bundle the entry prompt resolved, identical shape in both modes: `path`, `targetBranch`, `pr-platform`, `ado-repo-server` + `repo-guid` (if ADO), coding-standards list (registry list, or language-autodetected in derive mode), anti-pattern allowlist. See [Input Resolution (Step 0)](#input-resolution-step-0) for how each field is filled.
-- `post-mode` — `confirm` (default) | `auto` | `skip`, resolved by the entry prompt (Step 0) via `scripts/pr-review-config.mjs`. Gates Step 9.2: `confirm` asks before posting, `auto` posts unattended, `skip` never posts. See [Machine-local `.github/pr-review.local/`](#machine-local-githubpr-reviewlocal).
+- `repoContext` — identical shape in both modes: `path`, `targetBranch`, `pr-platform`, `ado-repo-server` + `repo-guid` (if ADO), coding-standards list (registry list, or language-autodetected in derive mode), anti-pattern allowlist.
+- `post-mode` — `confirm` (default) | `auto` | `skip`, via `scripts/pr-review-config.mjs`. Gates Step 9.2: `confirm` asks before posting, `auto` posts unattended, `skip` never posts. See [Machine-local `.github/pr-review.local/`](#machine-local-githubpr-reviewlocal).
 
 ## Quick Reference
 
 | Item | Value |
 | ---- | ----- |
 | Tool name | `pr-review` |
-| Tool version | `v3.6.5` |
+| Tool version | `v3.7.0` |
 | Working dir | `pr-review/{repo}/{prId}/sections/*.md` per-section files; `pr-review/{repo}/{prId}/review.md` is the terminal-concat artifact; the persisted diff is `pr-review/{repo}/{prId}/diff.txt`. All OUTPUT lives under `pr-review/`, which the skill self-ignores via a generated `pr-review/.gitignore` (`*`) on first run -- portable, needs no consumer root `.gitignore` or sync. The PR source branch is checked out into an isolated, SEARCHABLE worktree at `pr-review-worktree/{repo}/{prId}/worktree*/` (Step 3, via `scripts/pr-review-worktree.mjs`; primary suffix `worktree`, fallback `-2` through `-10` if the primary path is still held by an editor) -- a SEPARATE, NON-ignored tree so VS Code grep / file / semantic search reach it directly. Orphan-state leaves from prior runs that could not be deleted are swept on the next setup. Reviews never mutate the user's working tree and reviews of different PRs run in parallel. Every git call runs against `{repoContext.path}` (`git -C`), so the reviewed repo may be the workspace root (plugin mode) or a submodule (L2 mode). |
 | Providers | [providers/ado.md](./providers/ado.md), [providers/github.md](./providers/github.md). Add a new file under `providers/` for new hosts; no workflow edits required. |
 | Subagents | `.github/agents/pr-logic-reviewer.md` (7a) · `.github/agents/pr-impact-analyzer.md` (7b) · `.github/agents/pr-quality-checker.md` (7c) · `.github/agents/pr-finding-validator.md` (7d). |
 
 ## Input Resolution (Step 0)
 
-Performed by the entry prompt, then handed to this skill. Two modes, one output shape (`repoContext`):
+This skill is its own entry point; run Step 0 before anything else. Two modes, one output shape (`repoContext`):
 
+0. Resolve `toolkit-root`: `.copilot-toolkit/build/.github` if it exists, else `build/.github` (self-hosted toolkit checkout). If neither exists, STOP: the runtime is not built; tell the user to run `node .copilot-toolkit/install/init.mjs --build` (self-hosted toolkit checkout: `node install/init.mjs --build` from its root). Toolkit helper scripts live in the parent of `toolkit-root` (self-hosted: drop the `.copilot-toolkit/` prefix in the commands below); consumer-owned paths stay relative to the caller cwd. If the input is `my prs`, run [my prs](#my-prs) now instead of steps 1-6.
 1. Parse the input ID / URL via `node .copilot-toolkit/build/scripts/parse-input.mjs "<input>"`.
-2. **Registry-first**: read `workflows/registry/index.md` and try to match the repo. If matched, read `workflows/registry/<matched-repo>.md` for full metadata → `repoContext` (registry mode; unchanged behavior).
-3. **Derive-fallback** (only when no registry index exists, or no entry matches): build `repoContext` at runtime — `node .copilot-toolkit/build/scripts/derive-repo-context.mjs "$(git --no-pager remote get-url origin)"` for `{ platform, org/project/repoName | owner/repoName }`; `path = .`; merge any [`.github/pr-review.json`](#optional-githubpr-reviewjson) fields; auto-detect coding-standards / anti-pattern language packs from the diff (see [steps/analyze.md](./steps/analyze.md) Step 6). If `platform == unknown` and no config file supplies one, STOP.
+2. **Registry-first**: read `.github/prompts/workflows/registry/index.md` and try to match the repo. If matched, read `.github/prompts/workflows/registry/<matched-repo>.md` for full metadata → `repoContext` (registry mode; unchanged behavior).
+3. **Derive-fallback** (only when no registry index exists, or no entry matches): build `repoContext` at runtime — `node .copilot-toolkit/build/scripts/derive-repo-context.mjs "$(git --no-pager remote get-url origin)"` for `{ platform, org/project/repoName | owner/repoName }`; set `pr-platform` = derived `platform`, `repo` = `repoName`, `path = .`; then merge any [`.github/pr-review.json`](#optional-githubpr-reviewjson) fields; auto-detect coding-standards / anti-pattern language packs from the diff (see [steps/analyze.md](./steps/analyze.md) Step 6). If `platform == unknown` and no config file supplies one, STOP.
 4. Read `repoContext.pr-platform` (default `ado`). Load [providers/{pr-platform}.md](./providers/) — every PR-host-specific recipe (fetch, post, URL format, auto-link rules) comes from this file. The workflow body is host-agnostic.
-5. **Preflight + access method**: run `node .copilot-toolkit/build/scripts/preflight.mjs --platform {pr-platform} --mcp-configured <did the consumer set `ado-access: "mcp"` in `.github/pr-review.json`?>`. The shipped prompts grant no MCP tools, so naming a server in the registry does not make one reachable -- only the consumer's own wiring does, and declaring it is how they say so. Resolve the provider access method (`ado-access` / `gh-access`) = `.github/pr-review.json` override else the report's `access.recommended`. A missing hard dep (node / git, or the platform credential `az`/`gh`) STOPS with remediation -- there is no offline mode. See [providers/{pr-platform}.md](./providers/) → `accessMethods`.
-6. **Post-mode**: run `node .copilot-toolkit/build/scripts/pr-review-config.mjs resolve --repo-path {path} [--post-mode <cli flag>]` → `postMode` (`confirm` default | `auto` | `skip`), which gates Step 9.2. Precedence: CLI `--auto`/`--confirm`/`--skip-post` > machine-local `.github/pr-review.local/config.json` > `confirm`. On `firstRun: true`, surface the returned `notice` once. See [Machine-local `.github/pr-review.local/`](#machine-local-githubpr-reviewlocal).
+5. **Preflight + access method**: run `node .copilot-toolkit/build/scripts/preflight.mjs --platform {pr-platform} --mcp-configured <true when repoContext resolved an ado-repo-server AND that server's tools are available in this session, else false>`. The toolkit ships no MCP configuration, so naming a server in the registry does not make it reachable -- check the session's actual tools. Resolve the provider access method (`ado-access` / `gh-access`) = `.github/pr-review.json` override else the report's `access.recommended`. A missing hard dep (node / git, or the platform credential `az`/`gh`) STOPS with remediation -- there is no offline mode. See [providers/{pr-platform}.md](./providers/) → `accessMethods`.
+6. **Post-mode**: translate a command flag `--auto` / `--confirm` / `--skip-post` to `auto` / `confirm` / `skip`, then run `node .copilot-toolkit/build/scripts/pr-review-config.mjs resolve --repo-path {path} [--post-mode <translated value>]` → `postMode` (`confirm` default | `auto` | `skip`), which gates Step 9.2. Precedence: CLI `--auto`/`--confirm`/`--skip-post` > machine-local `.github/pr-review.local/config.json` > `confirm`. On `firstRun: true`, surface the returned `notice` once. See [Machine-local `.github/pr-review.local/`](#machine-local-githubpr-reviewlocal).
+
+## my prs
+
+1. Read `.github/prompts/workflows/registry/index.md` to get all repos.
+2. For each repo: read its registry entry and list the caller's open PRs through the matched provider (for ADO: `repo_list_pull_requests_by_repo_or_project` with `created_by_me: true` on the registry's `ado-repo-server`, using `repo-guid`).
+3. Display the combined list with repo name, ID, title, created date and status, then let the user pick one to review and continue Step 0 from step 1 with that PR's id.
 
 ## Optional `.github/pr-review.json`
 
@@ -146,8 +153,8 @@ When posting review comments to PR:
 ## Rules
 
 - Skill body and all files in this directory are HOST-AGNOSTIC. Any host-specific recipe (URL format, fetch / post, auto-link rules) belongs in `providers/<name>.md`, never in `workflow.md` / `reference.md` / `rules.md` / `decision.md`.
-- Subagents under `{toolkit-root}/agents/pr-*.md` read this skill's files via `{toolkit-root}/skills/pr-review/...` paths (where `{toolkit-root}` is the path the entry prompt resolved). When moving files inside this skill, update the subagent path refs.
-- The consumer's entry prompt owns the `tools:` allowlist. This skill itself declares no `tools` — by design.
+- Subagents under `{toolkit-root}/agents/pr-*.md` read this skill's files via `{toolkit-root}/skills/pr-review/...` paths (where `{toolkit-root}` is the path Step 0 resolved). When moving files inside this skill, update the subagent path refs.
+- This skill declares no `tools`; the session's tool policy applies.
 
 ## References
 

@@ -9,8 +9,8 @@ export const toolkitMount = fileURLToPath(new URL('../', import.meta.url));
 const locations = {
   'chat.agentSkillsLocations': 'skills',
   'chat.agentFilesLocations': 'agents',
-  'chat.promptFilesLocations': 'prompts',
 };
+const retiredLocations = { 'chat.promptFilesLocations': 'prompts' };
 
 export function prepareSettings(consumerRoot, mount) {
   validateVendor(toolkitMount);
@@ -47,6 +47,12 @@ export function prepareSettings(consumerRoot, mount) {
   function edit(location, value) {
     text = applyEdits(text, modify(text, location, value, {}));
   }
+  function sameLocation(entry, relative) {
+    const resolved = path.resolve(consumerRoot, entry.replaceAll('\\', '/'));
+    return process.platform === 'win32'
+      ? resolved.toLowerCase() === path.resolve(consumerRoot, relative).toLowerCase()
+      : resolved === path.resolve(consumerRoot, relative);
+  }
   function migrate(key, entry, built) {
     const currentTree = parseTree(text);
     const property = findNodeAtLocation(currentTree, [key, entry]).parent;
@@ -55,6 +61,9 @@ export function prepareSettings(consumerRoot, mount) {
       text = applyEdits(text, [{ offset: token.offset, length: token.length, content: JSON.stringify(built) }]);
       return;
     }
+    remove(property);
+  }
+  function remove(property) {
     const scanner = createScanner(text, true);
     const edits = [];
     const end = property.offset + property.length;
@@ -84,10 +93,7 @@ export function prepareSettings(consumerRoot, mount) {
     const built = `${prefix}build/.github/${directory}`;
     const owned = [];
     for (const [entry, value] of entries) {
-      const resolved = path.resolve(consumerRoot, entry.replaceAll('\\', '/'));
-      const matches = [source, built].filter(relative => process.platform === 'win32'
-        ? resolved.toLowerCase() === path.resolve(consumerRoot, relative).toLowerCase()
-        : resolved === path.resolve(consumerRoot, relative));
+      const matches = [source, built].filter(relative => sameLocation(entry, relative));
       if (matches.length) {
         if (value.type !== 'boolean') throw new Error('Toolkit discovery value must be boolean');
         owned.push({ entry, value: value.value, built: matches[0] === built });
@@ -103,6 +109,19 @@ export function prepareSettings(consumerRoot, mount) {
     if (selfHosted) edit([key, source], false);
     const current = findNodeAtLocation(parseTree(text), [key, built]);
     if (current?.value !== enabled) edit([key, built], enabled);
+  }
+  for (const [key, directory] of Object.entries(retiredLocations)) {
+    const node = rootProperties.get(key);
+    if (!node) continue;
+    if (node.type !== 'object') throw new Error('Discovery locations must be maps; no changes made');
+    const owned = [...properties(node).keys()].filter(entry =>
+      [`${prefix}.github/${directory}`, `${prefix}build/.github/${directory}`].some(relative => sameLocation(entry, relative)));
+    const previousLines = text.split('\n');
+    for (const entry of owned) remove(findNodeAtLocation(parseTree(text), [key, entry]).parent);
+    const map = findNodeAtLocation(parseTree(text), [key]);
+    if (owned.length && !map.children?.length) remove(map.parent);
+    // Token removal keeps line breaks; drop only the lines it emptied.
+    text = text.split('\n').filter((line, index) => line.trim() || !previousLines[index].trim()).join('\n');
   }
   const after = Buffer.from(bom + text);
   function replace(bytes) {

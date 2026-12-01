@@ -1,7 +1,7 @@
 ---
 name: dep-audit
 description: Audit and fix npm dependency security vulnerabilities — run npm audit across all package locations, analyze root-dep upgrade vs override strategy, classify by severity, apply fixes with user approval, then verify the build and prepare handoff. Use when asked to scan a project for dependency CVEs, produce a fix plan, or update vulnerable packages.
-user-invocable: false
+argument-hint: "[repo] [alert-list file]"
 ---
 
 # Dependency audit & fix
@@ -10,9 +10,11 @@ Audit and resolve npm dependency security vulnerabilities. Repo and build config
 
 ## Input resolution
 
-1. Ask the user which repo (or detect from cwd).
-2. Read the consumer's `workflows/registry/index.md` to find the repo entry.
-3. Read `workflows/registry/<repo>.md` for `path` and `build` config.
+Invoked as `/dep-audit [repo] [alert-list file]`; this skill is its own entry point.
+
+1. Use the repo the user named, or ask (or detect from cwd).
+2. Read the consumer's `.github/prompts/workflows/registry/index.md` to find the repo entry.
+3. Read `.github/prompts/workflows/registry/<repo>.md` for `path` and `build` config.
 
 Then ask: "Do you have a security alert list (e.g. from ADO / GitHub Dependabot)? If so, provide the file path or paste the content. Otherwise I will run `npm audit` to discover vulnerabilities."
 

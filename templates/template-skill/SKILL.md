@@ -5,8 +5,7 @@
 #
 # IMPORTANT — skills are DIRECTORY packages, not single files
 # -----------------------------------------------------------
-# Unlike prompts and agents:
-#   - Prompt:  single file `<name>.prompt.md`
+# Unlike agents:
 #   - Agent:   single file `<name>.md`
 #   - Skill:   directory `<name>/` containing `SKILL.md` (+ optional scripts, examples, resources)
 #
@@ -22,7 +21,7 @@
 # -----------------------------------------------------------
 # Both `user-invocable: false` AND `disable-model-invocation: true` are set, so the
 # template loads cleanly (no lint errors) but is suppressed from the `/` menu and from
-# model auto-invocation. Same approach as `.copilot-toolkit/build/.github/agents/_template.md` (which sets
+# model auto-invocation. Same approach as `.copilot-toolkit/build/templates/_template.agent.md` (which sets
 # `name: template-agent` + `user-invocable: false`). Do NOT try to hide a template by
 # giving it an invalid `name` (e.g. leading underscore) — the spec accepts only
 # `[a-z0-9-]`, so VSCode flags it in the editor.

@@ -13,9 +13,10 @@ Both modes share:
 * Mount path: `.copilot-toolkit/` (relative to consumer repo root).
 * Settings snippet: `.vscode/settings.json` entries in
   [`install/settings-snippet.jsonc`](install/settings-snippet.jsonc).
-* Discovery: VS Code Copilot Chat picks up `.copilot-toolkit/build/.github/skills/`,
-  `.copilot-toolkit/build/.github/agents/`, and `.copilot-toolkit/build/.github/prompts/`
-  via those settings.
+* Discovery: VS Code Copilot Chat picks up `.copilot-toolkit/build/.github/skills/`
+  and `.copilot-toolkit/build/.github/agents/` via those settings. The toolkit's
+  slash commands (`/work`, `/pr-review`, `/dep-audit`, `/tool-dev`,
+  `/onboard-repo`) are user-invocable skills; no prompt files are shipped.
 
 The consumer's own `.github/skills/`, `.github/agents/`, and
 `.github/prompts/` keep working via VS Code's default discovery -- nothing in
@@ -26,10 +27,7 @@ Where a release tag belongs, this document writes a placeholder -- usually
 [Releases](https://github.com/test3207/copilot-toolkit/releases) and substitute
 it. No specific version is named anywhere here, so there is nothing to go stale.
 
-Before picking a scenario, skim **MCP server naming convention** below -- the
-shipped prompts use neutral server names (`ado-1`, `ado-2`, `kusto-1`,
-`incident-1`, ...) that you either match in your `.vscode/mcp.json` or override
-locally.
+If a workflow you plan to use needs an MCP server, read **MCP servers** below.
 
 ## Build and Init
 
@@ -395,7 +393,7 @@ through this shared build/init lifecycle automatically.
 git submodule deinit -f .copilot-toolkit
 git rm -f .copilot-toolkit
 Remove-Item -Recurse -Force .git/modules/.copilot-toolkit -ErrorAction SilentlyContinue
-# Remove the three toolkit keys from .vscode/settings.json by hand.
+# Remove the toolkit discovery entries from .vscode/settings.json by hand.
 git add .gitmodules .vscode/settings.json
 git commit -m "Remove copilot-toolkit submodule"
 ```
@@ -404,7 +402,7 @@ git commit -m "Remove copilot-toolkit submodule"
 
 ```pwsh
 node .copilot-toolkit/install/sync.mjs --uninstall
-# Remove the three toolkit keys from .vscode/settings.json by hand.
+# Remove the toolkit discovery entries from .vscode/settings.json by hand.
 git add .copilot-toolkit .vscode/settings.json
 git commit -m "Remove copilot-toolkit (sync)"
 ```
@@ -437,7 +435,7 @@ root, choose by the selected target's capabilities, not by a leftover `build/`:
 * **Historical source-only** target without build/init: do not invoke an
   unavailable entry point. Follow the target tag's own setup, then remove or disable
   only toolkit discovery entries still pointing at the newer
-  `.copilot-toolkit/build/.github/` locations in the three discovery maps.
+  `.copilot-toolkit/build/.github/` locations in the discovery maps.
   Preserve unrelated entries and deliberate `false` values, including disabled
   toolkit choices. Do not remove source discovery required by that target's setup.
 
@@ -454,67 +452,20 @@ runtime. Record any resulting consumer settings changes with the rollback.
 
 | Symptom | Likely cause | Fix |
 | --- | --- | --- |
-| `/` menu doesn't show toolkit skills after init | Build missing, settings paths wrong or window not reloaded | Verify readiness, then reload. The three discovery maps must point at `.copilot-toolkit/build/.github/skills`, `agents` and `prompts`. |
+| `/` menu doesn't show toolkit skills after init | Build missing, settings paths wrong or window not reloaded | Verify readiness, then reload. The skills and agents discovery maps must point at `.copilot-toolkit/build/.github/skills` and `agents`. |
 | `git submodule update --remote` does nothing | `.gitmodules` has no `branch` entry pinned | `git config -f .gitmodules submodule..copilot-toolkit.branch vX.Y.Z` (then commit). |
 | `node .copilot-toolkit/install/sync.mjs --tag vX.Y.Z` refuses with "Local edits detected" | One or more files inside `.copilot-toolkit/` differ from the previously-synced manifest (`.copilot-toolkit/.sync-lock`) beyond permitted text newline equivalence | Either restore the file to its upstream content, or add `--force` to overwrite and discard the local edit. Never edit files inside `.copilot-toolkit/` -- propose the change upstream instead. |
 | Subagent fails with "skill file not found" | Wrong `toolkit-root` input | Pass the resolved `.copilot-toolkit/build/.github` or self-hosted `build/.github` root; missing builds must stop, never fall back to source. |
-| Shipped slash command (`/pr-review`, `/work`, etc.) starts but no MCP tools fire | The prompt's `tools:` allowlist references server names (e.g. `ado-1`) that don't exist in the consumer's `.vscode/mcp.json` | Either rename the consumer's mcp.json entries to match the placeholder names (see "MCP server naming convention" below), or copy the prompt to the consumer's own `.github/prompts/` and adjust the `tools:` list. |
+| Toolkit slash command (`/pr-review`, `/work`, etc.) starts but no MCP tools fire | The registry names an MCP server the session does not have | Configure that server for the session and use its actual name in the registry entry (see **MCP servers** below). |
 
 ---
 
-## MCP server naming convention
+## MCP servers
 
-The prompts shipped under `.copilot-toolkit/build/.github/prompts/` reference MCP
-servers with neutral numbered placeholders so the toolkit stays host-agnostic.
-VS Code resolves each `tools:` entry by exact MCP-server-name match against
-`.vscode/mcp.json`; mismatched entries are silently dropped at runtime, so a
-naming gap shows up as "the workflow runs but no MCP calls happen".
-
-| Placeholder | Role | Typical consumer mapping |
-| --- | --- | --- |
-| `ado-1` | Primary ADO org (the code repo's org) | The ADO org that hosts the repos you most often work in. |
-| `ado-2` | Secondary ADO org (work items, or repo ops for a second org) | The ADO org that hosts work items if cross-org from `ado-1`, otherwise alias `ado-2` -> same server as `ado-1`. |
-| `ado-3` | Tertiary ADO org (used by `/tool-dev` for the consumer's own toolkit / scratch repo PR check-in) | The ADO org that hosts your toolkit / scratch repo. Optional if `/tool-dev` won't push PRs. |
-| `kusto-1` | Primary Kusto MCP server (used by `/work`'s optional RCA telemetry step) | Your team's main Kusto cluster MCP. Optional if you don't run Kusto from workflows. |
-| `incident-1` | Incident-management MCP server (used by `/pr-review` for bug-fix-PR enrichment, `/tool-dev` for contact lookups) | Your team's incident-management MCP (e.g. PagerDuty, Opsgenie, internal ICM, etc.). Optional. |
-| `microsoft-docs` | The Microsoft Learn docs MCP | Kept by name -- public product (`@microsoft/microsoft-docs-mcp` or similar). |
-| `playwright` | Playwright browser-automation MCP | Kept by name -- public. |
-
-You have two options to wire the consumer side:
-
-**Option A: rename consumer mcp.json entries to match the placeholders.**
-Simplest. The shipped prompts work out of the box. Keep meaningful comments in
-`mcp.json` so you remember which real org each numbered slot points at:
-
-```jsonc
-{
-  "servers": {
-    "ado-1": { /* repo org */
-      "command": "npx",
-      "args": ["-y", "@azure-devops/mcp", "<your-repo-org>"]
-    },
-    "ado-2": { /* work-item org -- same as ado-1 if single-org */
-      "command": "npx",
-      "args": ["-y", "@azure-devops/mcp", "<your-wi-org>"]
-    },
-    "ado-3": { /* your own toolkit / scratch repo org */
-      "command": "npx",
-      "args": ["-y", "@azure-devops/mcp", "<your-toolkit-org>"]
-    },
-    "kusto-1": { /* main kusto cluster */ },
-    "incident-1": { /* incident-management MCP */ }
-  }
-}
-```
-
-**Option B: keep real names in mcp.json, override individual prompts locally.**
-If you want `mcp.json` to read e.g. `ado-myorg` / `kusto-prod-us` / `oncall-x`
-for clarity, copy each prompt you actually use into the consumer's own
-`.github/prompts/` and rewrite its `tools:` allowlist to your real names. Use
-`/tool-dev update <prompt>` to drive the rename and keep the workflow body
-intact (which delegates to the upstream skill -- no skill copying needed).
-
-The consumer's registry seam (`.github/prompts/workflows/registry/<repo>.md`)
-also carries `ado-repo-server` / `ado-wi-server` fields. Set those to the
-**actual mcp.json server name** the workflow should call for that specific
-repo (it can differ per repo even when prompts share placeholders).
+The toolkit ships no MCP configuration and no tool allowlists. Workflows that
+call an MCP server (for example ADO work items or a Kusto source) take the
+server name from the consumer registry: `ado-repo-server` / `ado-wi-server` in
+`.github/prompts/workflows/registry/<repo>.md`. Configure that server for the
+session yourself and record its actual name in the registry entry; the name
+can differ per repo. When a required tool is unavailable, the workflow stops
+and names it.

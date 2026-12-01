@@ -20,8 +20,7 @@ const skills = {
 };
 
 export const runtimeFiles = [
-  ...['dep', 'onboard-repo', 'pr-review', 'tool-dev', 'work'].map(name => `.github/prompts/${name}.prompt.md`),
-  ...['_template', 'pr-finding-validator', 'pr-impact-analyzer', 'pr-logic-reviewer',
+  ...['pr-finding-validator', 'pr-impact-analyzer', 'pr-logic-reviewer',
     'pr-quality-checker', 'work-architect-explorer', 'work-closure-detail-validator',
     'work-closure-direction-validator', 'work-impact-tracer', 'work-implementer',
     'work-rca-tracer'].map(name => `.github/agents/${name}.md`),
@@ -29,7 +28,7 @@ export const runtimeFiles = [
   ...['parse-input', 'derive-repo-context', 'preflight', 'pr-review-config',
     'pr-review-worktree', 'pr-review-assemble', 'ado-rest', 'github-rest',
     'parse-git-remote', 'add-submodule', 'run-safe', 'lint-recipes'].map(name => `scripts/${name}.mjs`),
-  'templates/_template.prompt.md', 'templates/copilot-instructions.template.md',
+  'templates/_template.agent.md', 'templates/copilot-instructions.template.md',
   'templates/template-skill/SKILL.md', 'LICENSE',
 ].sort();
 

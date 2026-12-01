@@ -10,11 +10,10 @@ License: MIT.
 
 | Path | Purpose |
 | --- | --- |
-| `.github/skills/<tool>/SKILL.md` | Skill authoring source; execution uses the explicit build under `build/.github/skills/`. |
+| `.github/skills/<tool>/SKILL.md` | Skill authoring source; execution uses the explicit build under `build/.github/skills/`. The slash commands `/dep-audit`, `/pr-review`, `/work`, `/tool-dev` and `/onboard-repo` are user-invocable skills that resolve their own input; no prompt files are shipped. |
 | `.github/agents/<name>.md` | Subagent authoring source; execution uses `build/.github/agents/`. |
-| `.github/prompts/<name>.prompt.md` | Thin-shim slash-command entry points (`/dep`, `/pr-review`, `/work`, `/tool-dev`, `/onboard-repo`). Each shim owns the MCP `tools:` allowlist and delegates the workflow body to the matching skill. Consumers discover these via `chat.promptFilesLocations` (see `INSTALL.md`). |
 | `scripts/` | Helper scripts, all Node. The two gates are `lint-public.mjs` and `lint-recipes.mjs`; see Contributing. |
-| `templates/` | Starter files for new consumers (`_template.prompt.md`, `template-skill/`, `copilot-instructions.template.md`). |
+| `templates/` | Starter files (`template-skill/`, `_template.agent.md`, `copilot-instructions.template.md`). |
 | `install/` | Shared init (`init.mjs`), package validation and activation (`runtime.mjs`), pinned JSONC parser, standalone acquisition (`sync.mjs`), and tests. See `INSTALL.md`. |
 | `build/` | Locally ignored, validated runtime snapshot with raw-byte provenance. No source fallback. |
 
@@ -37,7 +36,7 @@ node install/init.mjs --build
 This builds the current working-tree inputs without advancing Git, then merges
 workspace discovery to `build/.github/`. Self-hosting disables the corresponding
 source locations to avoid duplicate discovery. Reload VS Code and verify the
-loaded prompt/skill path is in `build/`. After source edits, explicitly run
+loaded skill path is in `build/`. After source edits, explicitly run
 `node scripts/build.mjs` again; edits do not change the active runtime until a
 successful build. There is no watcher or automatic fetch/update.
 
@@ -59,22 +58,8 @@ must move to a `scripts/<name>.mjs` (tool-dev's "recipe glue = Node script" rule
 The `--exclude` switch exists for documented exceptions only -- never use it to
 silence a real leak.
 
-### MCP server naming convention (in shipped prompts)
-
-The prompts under `.github/prompts/` reference MCP servers with neutral
-numbered placeholders so the toolkit stays host-agnostic:
-
-| Placeholder | Role |
-| --- | --- |
-| `ado-1`, `ado-2`, `ado-3` | ADO orgs (1st / 2nd / 3rd). `ado-1` is typically the repo org; `ado-2` is typically the work-item org if it differs; `ado-3` is for the consumer's own toolkit / scratch repo (used by `tool-dev`'s PR check-in). |
-| `kusto-1` | A Kusto MCP server (the primary one a workflow queries). |
-| `incident-1` | An incident-management MCP server (e.g. for bug-fix-PR enrichment). |
-| `microsoft-docs` | The Microsoft Learn docs MCP (kept by name -- it's a public product). |
-| `playwright` | The Playwright MCP (kept by name -- it's public). |
-
-Consumers either (a) name their `.vscode/mcp.json` entries to match these
-placeholders (simplest, no override needed), or (b) keep their own real names
-and override individual prompts locally via `/tool-dev update <prompt>`.
+The toolkit ships no MCP configuration or tool allowlists; see
+[INSTALL.md](INSTALL.md#mcp-servers) for how workflows find MCP servers.
 
 ## Consume from another repo
 
@@ -114,9 +99,8 @@ npm or user-profile changes. Historical source tags use their own setup;
 sync acquisition is not runtime readiness. Release-asset delivery is planned,
 not implemented. See [INSTALL.md](INSTALL.md#build-and-init) for the lifecycle.
 
-Reload the VS Code window. Built toolkit skills, agents, and prompts coexist
-with the consumer's own `.github/skills/`, `.github/agents/`, and
-`.github/prompts/` — with one caveat: two files of the same kind declaring the
+Reload the VS Code window. Built toolkit skills and agents coexist with the
+consumer's own `.github/skills/` and `.github/agents/` — with one caveat: two files of the same kind declaring the
 same `name:` have
 no defined precedence, so if you keep a local copy of something the toolkit also
 ships, delete your copy. See INSTALL.md, Upgrade.
@@ -138,6 +122,6 @@ PRs welcome. Every PR that touches `.github/skills/`, `.github/agents/`,
 2. Keep documentation generic (placeholder org / repo / tenant names).
 3. Update the relevant `SKILL.md` if behavior changes.
 
-See [`templates/_template.prompt.md`](templates/_template.prompt.md) and
-[`templates/template-skill/SKILL.md`](templates/template-skill/SKILL.md) for
-the conventions to follow when authoring new skills.
+See [`templates/template-skill/SKILL.md`](templates/template-skill/SKILL.md) and
+[`templates/_template.agent.md`](templates/_template.agent.md) for the
+conventions to follow when authoring new skills and agents.

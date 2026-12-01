@@ -115,10 +115,10 @@ test('JSONC missing maps preserve compact property bytes', async context => {
   const options = await fixture(context);
   fs.mkdirSync(path.join(options.consumerRoot, '.vscode'));
   const settings = path.join(options.consumerRoot, '.vscode/settings.json');
-  const maps = ['chat.agentSkillsLocations', 'chat.agentFilesLocations', 'chat.promptFilesLocations'];
-  const directories = ['skills', 'agents', 'prompts'];
+  const maps = ['chat.agentSkillsLocations', 'chat.agentFilesLocations'];
+  const directories = ['skills', 'agents'];
   for (const value of ['{ "compact": [1,  2], "enabled" : false }', '[1,  { "keep" : true }]', 'false']) {
-    for (const count of [0, 1, 3]) {
+    for (const count of [0, 1, 2]) {
       for (const multiline of [false, true]) {
         const property = `"unrelated" : ${value}`;
         const entries = maps.slice(0, count).map((key, index) =>
@@ -180,11 +180,34 @@ test('JSONC preserves the adjacent consumer comment with and without legacy migr
     const original = '{\r\n  "chat.agentSkillsLocations": {\r\n' +
       `    "${discovery}": false,\r\n` +
       '    // consumer discovery must survive\r\n    "custom": true,\r\n  },\r\n' +
-      '  "chat.agentFilesLocations": {".copilot-toolkit/build/.github/agents": true},\r\n' +
-      '  "chat.promptFilesLocations": {".copilot-toolkit/build/.github/prompts": true}\r\n}\r\n';
+      '  "chat.agentFilesLocations": {".copilot-toolkit/build/.github/agents": true}\r\n}\r\n';
     fs.writeFileSync(settings, original);
     const prepared = prepareSettings(options.consumerRoot, options.mount);
     assert.equal(prepared.after.toString(), original.replace(discovery, '.copilot-toolkit/build/.github/skills'));
+    prepared.write();
+    assert.deepEqual(prepareSettings(options.consumerRoot, options.mount).after, prepared.after);
+  }
+});
+
+test('init retires toolkit prompt discovery and keeps consumer prompt locations', async context => {
+  const options = await fixture(context);
+  fs.mkdirSync(path.join(options.consumerRoot, '.vscode'));
+  const settings = path.join(options.consumerRoot, '.vscode/settings.json');
+  for (const [prompts, expected] of [
+    ['{".copilot-toolkit/build/.github/prompts": true, ".copilot-toolkit/.github/prompts": false}', undefined],
+    ['{\n    ".copilot-toolkit/build/.github/prompts": true\n  }', undefined],
+    ['{".copilot-toolkit/build/.github/prompts": false, "custom/prompts": true}', { 'custom/prompts': true }],
+    ['{"custom/prompts": true}', { 'custom/prompts': true }],
+  ]) {
+    fs.writeFileSync(settings, `{\n  // keep\n  "chat.promptFilesLocations": ${prompts},\n  "other": 1\n}\n`);
+    const prepared = prepareSettings(options.consumerRoot, options.mount);
+    const output = prepared.after.toString();
+    const parsed = jsonc.parse(output);
+    assert.deepEqual(parsed['chat.promptFilesLocations'], expected);
+    assert.equal(parsed.other, 1);
+    assert.ok(output.includes('// keep'));
+    if (!expected) assert.ok(output.startsWith('{\n  // keep\n  "other": 1'), output);
+    if (!prompts.includes('.copilot-toolkit')) assert.ok(output.includes(prompts));
     prepared.write();
     assert.deepEqual(prepareSettings(options.consumerRoot, options.mount).after, prepared.after);
   }
@@ -211,8 +234,7 @@ test('JSONC duplicate migration preserves comment tokens and first, middle, last
           const entries = [`    "${existing}": ${enabled}`, '    // custom leading\n    "custom": {"unchanged": true}'];
           entries.splice(position, 0, `    // legacy leading\n    ".copilot-toolkit/.github/skills" /* key */ : /* value */ ${enabled} /* tail */`);
           const original = '\uFEFF{\n  "chat.agentSkillsLocations": {\n' + entries.join(',\n') + trailing + '\n    // closing\n  },\n' +
-            '  "chat.agentFilesLocations": {".copilot-toolkit/build/.github/agents": true},\n' +
-            '  "chat.promptFilesLocations": {".copilot-toolkit/build/.github/prompts": true}\n}\n';
+            '  "chat.agentFilesLocations": {".copilot-toolkit/build/.github/agents": true}\n}\n';
           const input = enabled ? original : original.replaceAll('\n', '\r\n');
           fs.writeFileSync(settings, input);
           const prepared = prepareSettings(options.consumerRoot, options.mount);

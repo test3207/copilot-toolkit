@@ -1,18 +1,17 @@
 ---
 name: tool-dev
 description: Create, update, or review tools (prompts, agents, skills, CLI scripts, MCP servers) following workspace standards. Owns the create / update / review flow, the file-size budgets, the extensibility gate, the context-engineering rules, and the Confirm Design Gate for bug-fix updates. Use when asked to add a new tool, modify an existing tool's prompt / agent / skill, or audit a tool's design.
-user-invocable: false
+argument-hint: "create|update|review <tool name> [request]"
 ---
 
 # Tool development (meta)
 
-Workspace standards for creating, updating, and reviewing tools. Host-agnostic body; the consuming prompt owns the `tools:` allowlist.
+Workspace standards for creating, updating, and reviewing tools. Host-agnostic body; this skill declares no `tools` of its own.
 
 ## When to use this skill
 
 - The caller says "create tool <name>", "update tool <name>", "review tool <name>", or runs `/tool-dev create|update|review <name>`.
-- The caller's entry prompt owns the `tools:` allowlist; this skill declares no `tools` of its own.
-- The consumer has `.github/prompts/`, `.github/agents/`, and `.github/skills/`.
+- The consumer has `.github/agents/` and `.github/skills/`.
 
 When NOT to use it:
 
@@ -21,10 +20,12 @@ When NOT to use it:
 
 ## Inputs
 
-- `toolkit-root` — workspace-relative path the entry prompt resolved (`.copilot-toolkit/build/.github` when consumed via submodule, `build/.github` when self-hosted in this repo). The skill threads this value to every subagent so each one can locate its `{toolkit-root}/skills/tool-dev/...` references at runtime.
-- `action` — `create` | `update` | `review` (resolved by the entry prompt from `${input:action}`).
-- `name` — tool name (resolved from `${input:name}`).
-- `user request text` — the freeform sentence the user attached after `/tool-dev <action> <name>` (used by the Confirm Design Gate to classify update intent).
+This skill is its own entry point: `/tool-dev <action> <name> [user request text]`. Resolve these before anything else:
+
+- `toolkit-root` — `.copilot-toolkit/build/.github` if it exists, else `build/.github` (self-hosted toolkit checkout). If neither exists, STOP: the runtime is not built; tell the user to run `node .copilot-toolkit/install/init.mjs --build` (self-hosted toolkit checkout: `node install/init.mjs --build` from its root). The skill threads this value to every subagent so each one can locate its `{toolkit-root}/skills/tool-dev/...` references at runtime. Toolkit helper scripts and templates live in its parent.
+- `action` — `create` | `update` | `review`; reject anything else.
+- `name` — tool name.
+- `user request text` — the freeform sentence after `/tool-dev <action> <name>`, plus any PR / WI / comment the user attached (used by the Confirm Design Gate to classify update intent, not the `action` word alone).
 
 ## **WARNING**: Todo-Driven Execution
 
@@ -37,17 +38,17 @@ When NOT to use it:
   Pass explicit positional source paths for the actual repo or files being edited; the runtime location is not the scan target. From a consumer root editing mounted L1, run `node .copilot-toolkit/build/scripts/lint-recipes.mjs .copilot-toolkit/.github`; for self-hosted toolkit source, run `node build/scripts/lint-recipes.mjs .github` from the toolkit root; for a consumer's own tools, run `node .copilot-toolkit/build/scripts/lint-recipes.mjs .github` from that consumer root. Adjust the positional paths for other edited mounts. A no-argument invocation scans only the cached runtime; do not rebuild to gate source edits. This recipe gate does not impose upstream host-marker policy on consumers.
 - **Helper scripts default to Node** — a new committed `scripts/` helper is a `.mjs` run via `node`, not a `.ps1`/`.sh`, UNLESS it must run before Node is guaranteed or needs a shell-native capability with no reasonable Node equivalent. Prefer Node; when you pick PowerShell/bash, state the reason in the script header.
 - **Extend, don't fork** — when a `scripts/` helper in the repo you are working on needs new behavior, add a switch or parameter to the existing one. Never land `<name>-v2`, `<name>-new`, `<name>-<YYYY-MM>`, or `backfill-<id>` as a permanent helper; one-shot work goes to a scratch dir, never into `scripts/`.
-- **Prompt = self-contained** — prompts contain all runtime instructions. If a prompt needs reference data, inline it or put it in a skill / workflow file. Never load a design document at runtime from the tool's own prompt. Design rationale is not a shipped file: it lives in the commit that made the change and in the issue that motivated it.
+- **Entry point = user-invocable skill** — a slash command is a skill that does not set `user-invocable: false`; its `SKILL.md` resolves its own input (Step 0) and contains all runtime instructions. Do not add `.prompt.md` files: the Copilot harness does not load them. Never load a design document at runtime from the tool's own entry. Design rationale is not a shipped file: it lives in the commit that made the change and in the issue that motivated it.
 - **Context budget = main-agent steady-state, not file LOC.** A 200-line reference loaded only by one subagent ≪ a 30-line block inlined in main-agent workflow that re-enters context every turn. Optimize for "main-agent free ctx in mid/late execution", not for total LOC.
 - **File size budgets** (split by load site):
   - **Main-agent-loaded** (prompt, workflow main file, on-every-run): prompt ~80, workflow ~120. **Strict** — exceeded = split.
   - **Subagent-loaded / on-demand** (reference, rules, anti-patterns, decision tables, schemas): no hard limit — fresh window per dispatch. Budget by readability instead.
 - **Anti-patterns / rules / catalogs live in separate files** — NEVER inline anti-pattern catalogs, smell lists, or rule sets into a main-agent-loaded workflow or prompt. They go in `<skill>/anti-patterns/*.md` or `rules.md` and are loaded by subagents (or by the main agent on explicit step-scoped trigger).
-- **Least-privilege tools** — each tool's prompt declares only needed tools.
+- **Least-privilege tools** — each agent file declares only needed tools (skills cannot declare tools).
 - **External-endpoint integration (runtime ≠ metadata)** — adding or changing an external endpoint the agent must reach (new Kusto cluster / database, new ADO org, new ICM tenant, new MCP service) requires updates in **all four** layers in the same commit:
   1. `.vscode/mcp.json` — server entry (separate entry per fixed endpoint is preferred over a re-prompted `${input:...}`)
   2. `.github/copilot-instructions.md` — `## MCP Server Mapping` table
-  3. The consuming prompt's `tools:` frontmatter — exact tool names (e.g. `<kusto-server-name>/execute_query`)
+  3. The consuming agent's `tools:` frontmatter, when it restricts tools — exact tool names (e.g. `<kusto-server-name>/execute_query`)
   4. The registry / reference doc — point to the new server by name
   Registry metadata alone is **not** enough — without the MCP server entry the agent cannot reach the endpoint at runtime. Self-check: "If I asked a fresh agent to act on this new metadata, would it have a working tool call?" — if no, layers 1-3 are missing.
 - **Extensibility gate (two triggers)**:
@@ -61,7 +62,7 @@ When NOT to use it:
 For "create": delegate **research** (scan existing tools for overlap, check naming conflicts) to a subagent before creating files.
 
 For "review": delegate these in parallel as subagents:
-- Prompt validation (syntax, tools list correctness)
+- Frontmatter validation (syntax, invocation flags, agent `tools` lists)
 - Context & workflow design (reference scoping, component budgets, subagent isolation, loading efficiency)
 Then synthesize subagent findings into a single review report.
 
@@ -75,12 +76,12 @@ Then synthesize subagent findings into a single review report.
    - Never plan to modify product/submodule code when the user asked for an independent tool
 3. **Extensibility gate**: IF creating knowledge file (catalogs, rules, patterns) → read [context-engineering.md](./context-engineering.md), assess growth trajectory, pick structure
 4. **Context design brief** — list workflow overview, each component (prompt, references, subagents) with estimated size and load timing, total context budget, design rationale and purpose. Carry the brief into the commit message and the motivating issue; it is not persisted in a shipped file. IF references/subagents involved → read [context-engineering.md](./context-engineering.md) + [subagent-design.md](./subagent-design.md) as design basis.
-5. Create implementation — use `.copilot-toolkit/build/templates/_template.prompt.md` or `.copilot-toolkit/build/.github/agents/_template.md` as starting point (paths assume submodule / sync mount; if you self-host the toolkit as the workspace root, drop the `.copilot-toolkit/` prefix). Respect file size budgets. IF this edit states a fact → run the Single-Sourcing Check in [context-engineering.md](./context-engineering.md)
+5. Create implementation — use `.copilot-toolkit/build/templates/template-skill/SKILL.md` (entry points and workflows) or `.copilot-toolkit/build/templates/_template.agent.md` (subagents) as starting point (paths assume submodule / sync mount; if you self-host the toolkit as the workspace root, drop the `.copilot-toolkit/` prefix). Respect file size budgets. IF this edit states a fact → run the Single-Sourcing Check in [context-engineering.md](./context-engineering.md)
 6. IF any existing files overlap with the new tool → run Restructure Verification Checklist
 
 ## For "update":
 
-1. Read the tool's entry point — its prompt file plus the skill's `SKILL.md`. Read any further file only at the step that needs it.
+1. Read the tool's entry point — its skill's `SKILL.md`. Read any further file only at the step that needs it.
 2. **Context impact** — describe what changes, purpose, impact on context pressure (which components change size, does loading pattern change). IF references/workflows/subagents affected → read [context-engineering.md](./context-engineering.md).
 3. **Confirm Design Gate** — read [update-design-gate.md](./update-design-gate.md) and follow it exactly. IF Bug-fix: HARD STOP, no edits, end turn. IF Polish: print the polish line and proceed to step 4.
 4. Make changes — check file size budgets after edit; split if exceeded. IF this edit states a fact → run the Single-Sourcing Check in [context-engineering.md](./context-engineering.md)
@@ -89,9 +90,9 @@ Then synthesize subagent findings into a single review report.
 
 ## For "review":
 
-1. Read the tool's entry point — its prompt file plus the skill's `SKILL.md`. The subagents in step 2 read the rest; do not front-load it here.
+1. Read the tool's entry point — its skill's `SKILL.md`. The subagents in step 2 read the rest; do not front-load it here.
 2. Delegate in parallel via subagents:
-   - Prompt validation (syntax, tools list correctness)
+   - Frontmatter validation (syntax, invocation flags, agent `tools` lists)
    - Context & workflow design (reference scoping, component budgets, loading efficiency)
 3. Synthesize subagent findings into a findings list. **Verify factual claims** — main agent must spot-check subagent line counts and assertions (e.g., run terminal line count) before accepting findings.
 4. **Root-cause & fix trade-off** — delegate to a subagent: for each finding, return (a) root cause: rule missing / ambiguous / not applied, (b) 2-3 fix options with trade-offs, (c) recommendation. Main agent reviews and picks fixes (ask user if ambiguous).
