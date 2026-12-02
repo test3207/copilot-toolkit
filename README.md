@@ -15,7 +15,7 @@ License: MIT.
 | `plugin.json` | Plugin manifest, copied to `build/plugin.json`. |
 | `scripts/` | Helper scripts, all Node. The two gates are `lint-public.mjs` and `lint-recipes.mjs`; see Contributing. |
 | `templates/` | Starter files (`template-skill/`, `_template.agent.md`, `copilot-instructions.template.md`). |
-| `install/` | Shared init (`init.mjs`), package validation and activation (`runtime.mjs`), pinned JSONC parser, standalone acquisition (`sync.mjs`), and tests. See `INSTALL.md`. |
+| `install/` | Shared init (`init.mjs`), package validation and activation (`runtime.mjs`), pinned JSONC parser, and tests. See `INSTALL.md`. |
 | `build/` | Locally ignored, validated runtime snapshot with raw-byte provenance. It is a plugin: `plugin.json`, `skills/`, `agents/`, `scripts/` and `templates/`. No source fallback. |
 
 ## Self-bootstrap (dev loop for skill / agent authors)
@@ -65,22 +65,20 @@ The toolkit ships no MCP configuration or tool allowlists; see
 
 ## Consume from another repo
 
-Two mount modes, both land at `.copilot-toolkit/` in the consumer's working
-tree (settings paths and skill-resolution rules are identical for both modes):
+Two install channels:
 
-* **Submodule** -- mount as a git submodule, pin to a tag, update via
-  `git submodule update --remote`.
-* **Sync** -- copy the upstream tree in via
-  [`install/sync.mjs`](install/sync.mjs) (Node 24+ and Git 2.29+), pinned via
-  `.copilot-toolkit/.sync-lock` (SHA256 manifest catches drift on re-sync).
-  Use a supported Node LTS release; Node 24 LTS is recommended.
+* **Plugin** -- install `copilot-toolkit` from the marketplace
+  `test3207/agent-plugins-marketplace`; see
+  [Install as a plugin](INSTALL.md#install-as-a-plugin). No mount and no build.
+* **Submodule** -- mount at `.copilot-toolkit/` as a git submodule, pin to a
+  tag, and build the runtime with shared init. Node 24+ (LTS recommended).
 
-The built runtime can also be installed as a plugin; see
-[Install as a plugin](INSTALL.md#install-as-a-plugin).
+Sync mode is retired; see
+[Migrating from sync mode](INSTALL.md#migrating-from-sync-mode).
 
-See [`INSTALL.md`](INSTALL.md) for the six supported scenarios (fresh
-consumer, existing consumer, submodule vs sync, upgrade, uninstall) with
-exact commands and verification steps. Use [shared init](INSTALL.md#build-and-init)
+See [`INSTALL.md`](INSTALL.md) for the scenarios (fresh consumer, existing
+consumer, upgrade, uninstall and rollback) with exact commands and
+verification steps. Use [shared init](INSTALL.md#build-and-init)
 for setup and discovery migration. The
 [`install/settings-snippet.jsonc`](install/settings-snippet.jsonc) artifact is
 reference-only, not a copy-paste migration procedure.
@@ -100,9 +98,8 @@ node .copilot-toolkit/install/init.mjs --build
 
 For an already built minimal package, omit `--build`. Ordinary init validates
 the selected package and merges JSONC settings without requiring Git, source,
-npm or user-profile changes. Historical source tags use their own setup;
-sync acquisition is not runtime readiness. Release-asset delivery is planned,
-not implemented. See [INSTALL.md](INSTALL.md#build-and-init) for the lifecycle.
+npm or user-profile changes. Historical source tags use their own setup. See
+[INSTALL.md](INSTALL.md#build-and-init) for the lifecycle.
 
 Reload the VS Code window. Built toolkit skills and agents coexist with the
 consumer's own `.github/skills/` and `.github/agents/` — with one caveat: two files of the same kind declaring the
@@ -112,9 +109,9 @@ ships, delete your copy. See INSTALL.md, Upgrade.
 
 ## Versioning
 
-Tags are SemVer. Submodule consumers pin a tag (`git submodule add -b vX.Y.Z`)
-and bump explicitly; sync-mode consumers carry a version stamp in
-`.copilot-toolkit/.sync-lock`.
+Tags are SemVer, and `plugin.json` carries the same version. Submodule
+consumers pin a tag (`git submodule add -b vX.Y.Z`) and bump explicitly; plugin
+consumers receive the version published to the marketplace.
 
 ## Contributing
 

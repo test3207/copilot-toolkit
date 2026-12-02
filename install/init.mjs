@@ -195,10 +195,6 @@ export function diagnostics({ probe = spawnSync } = {}) {
     const version = run(full, name === 'sh' ? ['-c', 'exit 0'] : ['--version']);
     tools.push({ name, path: full, version: version?.match(/\d+\.\d+(?:\.\d+)?/)?.[0] ?? 'unverified' });
     if (version === null) warnings.push(`${name} version probe failed or exceeded the diagnostic budget.`);
-    if (name === 'git' && version !== null) {
-      const parts = version.match(/(\d+)\.(\d+)/);
-      if (!parts || Number(parts[1]) < 2 || (Number(parts[1]) === 2 && Number(parts[2]) < 29)) warnings.push('Sync requires Git 2.29 or newer.');
-    }
     if (name === 'gh' && run(full, ['auth', 'status']) === null) warnings.push('GitHub authentication unavailable or unverified; check gh auth status before GitHub tasks.');
     if (name === 'az' && run(full, ['account', 'show', '--output', 'none']) === null) warnings.push('Azure authentication unavailable or unverified; check az account show before Azure tasks.');
   }

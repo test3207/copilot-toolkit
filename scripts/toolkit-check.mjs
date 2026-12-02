@@ -6,7 +6,7 @@
 // and any intermediate tags between them.
 //
 // Mode detection (in order):
-//   sync       - the lockfile exists at the consumer root
+//   sync       - the lockfile exists at the consumer root (retired mode; the report points to migration)
 //   submodule  - .gitmodules at the consumer root has a mount-path entry
 //   none       - neither marker found (error)
 //
@@ -215,13 +215,12 @@ if (currentTag === latest) {
   console.log('');
   console.log('To upgrade:');
   if (mode === 'sync') {
-    console.log(`  node "${mountPath}/install/sync.mjs" --tag ${latest}`);
-    console.log('  If the installed tag predates sync.mjs, download a modern standalone bootstrap (INSTALL.md, Scenario 2).');
-    console.log(`  git add ${mountPath}`);
-    console.log(`  git commit -m "Sync copilot-toolkit -> ${latest}"`);
+    console.log('  Sync mode is retired. Follow "Migrating from sync mode" in INSTALL.md, then install');
+    console.log(`  the copilot-toolkit plugin or mount the submodule at ${latest}.`);
   } else {
     console.log(`  git -C ${mountPath} fetch --tags`);
     console.log(`  git -C ${mountPath} checkout ${latest}`);
+    console.log(`  node ${mountPath}/install/init.mjs --build`);
     console.log(`  git add ${mountPath}`);
     console.log(`  git commit -m "Upgrade copilot-toolkit submodule -> ${latest}"`);
   }
