@@ -111,7 +111,10 @@ export async function vendorPackage({ ref, repo, consumerRoot }) {
   try {
     const source = path.join(temporary, 'source');
     git(temporary, ['init', '--quiet', source]);
-    // Local configuration overrides a system or global core.autocrlf, so files keep their blob bytes.
+    // info/attributes outranks .gitattributes and core.attributesFile, and -text also disables
+    // core.autocrlf and core.eol from any configuration scope, so files keep their blob bytes.
+    fs.mkdirSync(path.join(source, '.git', 'info'), { recursive: true });
+    fs.writeFileSync(path.join(source, '.git', 'info', 'attributes'), '* -text -filter -ident -working-tree-encoding\n');
     git(source, ['config', 'core.autocrlf', 'false']);
     git(source, ['fetch', '--quiet', '--depth', '1', repo, ref]);
     git(source, ['checkout', '--quiet', '--detach', 'FETCH_HEAD']);

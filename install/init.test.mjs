@@ -745,11 +745,15 @@ function vendorFixture(context) {
   fs.copyFileSync(path.join(sourceRoot, 'install/vendor-package.mjs'), script);
   const consumerRoot = path.join(root, 'consumer');
   fs.mkdirSync(consumerRoot);
-  // A global core.autocrlf=true would turn a plain checkout's LF files into CRLF.
+  // Each of these would turn a plain checkout's LF files into CRLF; the environment scope even
+  // outranks repository-local configuration.
   const globalConfig = path.join(root, 'global.gitconfig');
-  fs.writeFileSync(globalConfig, '[core]\n\tautocrlf = true\n');
+  const globalAttributes = path.join(root, 'global.gitattributes');
+  fs.writeFileSync(globalConfig, `[core]\n\tautocrlf = true\n\tattributesFile = ${globalAttributes.replaceAll('\\', '/')}\n`);
+  fs.writeFileSync(globalAttributes, '* text eol=crlf\n');
   const vendor = (entry, ...args) => execute(process.execPath, [entry, '--repo', upstream, '--consumer-root', consumerRoot, ...args],
-    root, { ...process.env, GIT_CONFIG_GLOBAL: globalConfig });
+    root, { ...process.env, GIT_CONFIG_GLOBAL: globalConfig,
+      GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'core.autocrlf', GIT_CONFIG_VALUE_0: 'true' });
   return { root, upstream, consumerRoot, mount: path.join(consumerRoot, '.copilot-toolkit'), script, commit, vendor,
     settings: path.join(consumerRoot, '.vscode/settings.json') };
 }
