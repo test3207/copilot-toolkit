@@ -80,6 +80,7 @@ After the generic header (name, path, tech, branch), the provider's block:
 
 ```markdown
 | pr-platform | `github` |
+| issue-tracker | `github`  <!-- or ado if tracked items live in Azure DevOps -->
 | github-host | `<host>`  <!-- omit if github.com -->
 | github-owner | `<owner>` |
 | github-repo | `<repo>` |

@@ -1,22 +1,25 @@
 # Installing copilot-toolkit in a consumer repo
 
-This toolkit ships as a content overlay mounted at `.copilot-toolkit/` in the
-consumer's working tree. Two mount modes are supported:
+Two install channels are supported:
 
-| Mode | Update mechanism | When to pick |
+| Channel | Update mechanism | When to pick |
 | --- | --- | --- |
-| **Submodule** | Explicit Git revision selection, followed by explicit build/init | Default for source maintainers. Source changes do not change the active runtime until a successful build. |
-| **Sync** | `node .copilot-toolkit/install/sync.mjs --tag vX.Y.Z` | Consumer can't use submodules (policy, monorepo, etc.) or wants explicit per-tag opt-in with no transitive git surface. |
+| **Plugin** | Install `copilot-toolkit` from the marketplace `test3207/agent-plugins-marketplace`; VS Code plugin updates | Default for consumers. No mount and no build. |
+| **Submodule** | Explicit Git revision selection, followed by explicit build/init | Source maintainers, and consumers who pin a revision in their own repository. Source changes do not change the active runtime until a successful build. |
 
-Both modes share:
+Sync mode is retired; see [Migrating from sync mode](#migrating-from-sync-mode).
+
+The toolkit's slash commands (`/work`, `/pr-review`, `/dep-audit`, `/tool-dev`,
+`/onboard-repo`) are user-invocable skills; no prompt files are shipped. A plugin
+install prefixes them, for example `/copilot-toolkit:work`.
+
+A submodule mount uses:
 
 * Mount path: `.copilot-toolkit/` (relative to consumer repo root).
 * Settings snippet: `.vscode/settings.json` entries in
   [`install/settings-snippet.jsonc`](install/settings-snippet.jsonc).
 * Discovery: VS Code Copilot Chat picks up `.copilot-toolkit/build/skills/`
-  and `.copilot-toolkit/build/agents/` via those settings. The toolkit's
-  slash commands (`/work`, `/pr-review`, `/dep-audit`, `/tool-dev`,
-  `/onboard-repo`) are user-invocable skills; no prompt files are shipped.
+  and `.copilot-toolkit/build/agents/` via those settings.
 
 The consumer's own `.github/skills/`, `.github/agents/`, and
 `.github/prompts/` keep working via VS Code's default discovery -- nothing in
@@ -38,7 +41,7 @@ package are different inputs:
 | --- | --- | --- |
 | Source Git checkout containing the builder | `node .copilot-toolkit/install/init.mjs --build` | Snapshot current inputs, validate a complete candidate, activate it, merge discovery. No Git advancement. |
 | Already built package containing `build/` and `install/` | `node .copilot-toolkit/install/init.mjs` | Validate existing bytes and merge discovery; no builder, Git checkout or npm dependency needed. |
-| Historical or source-only sync tag | Follow that tag's setup | Acquisition alone is not ready. Do not attribute a source build to the consumer's Git checkout. |
+| Historical source-only tag | Follow that tag's setup | Do not attribute a source build to the consumer's Git checkout. |
 
 Use `--consumer-root <path>` when invoking from another directory. The toolkit
 mount comes from the entry script's location; the consumer comes from this flag
@@ -87,23 +90,46 @@ delivery remains planned; the plugin marketplace below is the published channel.
 
 ## Install as a plugin
 
-The built runtime is also a Copilot agent plugin, so it can be installed
-without a workspace mount:
+The built runtime is a Copilot agent plugin, published to the marketplace
+`test3207/agent-plugins-marketplace`.
 
-1. Add the marketplace `test3207/agent-plugins-marketplace`, either in the
-   `chat.plugins.marketplaces` setting or through the Agent Customizations editor.
+**Prereqs**: VS Code with the Copilot harness and agent plugins enabled
+(`chat.plugins.enabled`), Node.js 24+ and Git on PATH, PowerShell 7 (`pwsh`) on
+Windows (`scripts/run-safe.mjs` does not fall back to Windows PowerShell), plus
+`gh` or `az` as the workflow you use requires. A plugin install runs no init
+diagnostics, so check these yourself.
+
+1. Add the marketplace, either in the `chat.plugins.marketplaces` setting or
+   through the Agent Customizations editor (Browse, then Configure Marketplaces).
 2. Install `copilot-toolkit` from that marketplace.
 3. Invoke commands with the plugin prefix: `/copilot-toolkit:work`,
-   `/copilot-toolkit:pr-review` and so on.
+   `/copilot-toolkit:pr-review` and so on. Subagents appear as
+   `copilot-toolkit:<agent>`.
 
-The consumer registry (`.github/prompts/workflows/registry/`), review settings,
-project instructions and workflow outputs still live in the workspace. Use one
-channel per workspace: with a workspace mount also enabled, VS Code 1.148 lists
-only the plugin copy of the skills, so the mount's local build is ignored.
+Consumer-owned files still live in the workspace:
+
+* **Repo registry**, read by `/work` and `/dep-audit`:
+  `.github/prompts/workflows/registry/index.md` with one row per repository and
+  `.github/prompts/workflows/registry/<repo>.md` with its metadata. To register
+  the workspace repository itself, use `.` as its path. The index row and the
+  per-host fields are defined in the plugin's `skills/onboard-repo/SKILL.md` and
+  the `registryTemplate` of `skills/onboard-repo/providers/<host>.md`;
+  `/onboard-repo` itself mounts other repositories as submodules and is not
+  needed for this. Set `issue-tracker` to where tracked items live (`/work`
+  defaults to `ado`), and replace the `build` placeholder with the command that
+  builds and tests the repository (`/dep-audit` runs it to verify fixes). `/pr-review` also works without a registry: it derives the
+  repository from the git remote and an optional `.github/pr-review.json`.
+* Review settings (`.github/pr-review.json`, `.github/pr-review.local/`),
+  project instructions and workflow outputs.
+
+Update or uninstall the plugin in the Agent Customizations editor (Plugins), or
+run **Chat: Update Plugins**. Use one channel per workspace: with a workspace
+mount also enabled, VS Code 1.148 lists only the plugin copy of the skills, so
+the mount's local build is ignored.
 
 ---
 
-## Scenario 1: Fresh consumer + submodule (recommended)
+## Scenario 1: Fresh consumer + submodule
 
 A new repo with no existing copilot toolkit config.
 
@@ -111,7 +137,7 @@ A new repo with no existing copilot toolkit config.
 
 * Consumer repo is a git repo with an unmodified `.vscode/settings.json`
   (or none).
-* Git 2.29+ and PowerShell 7 (`pwsh`) on PATH.
+* Git and PowerShell 7 (`pwsh`) on PATH.
 * Node.js 24+ on PATH. Use a supported LTS release; Node 24 LTS is recommended.
   The consumer-reachable helpers under `scripts/` are Node, and `run-safe.mjs`
   additionally needs PowerShell 7 on Windows.
@@ -156,111 +182,7 @@ git commit -m "Add copilot-toolkit submodule (<tag>)"
 
 ---
 
-## Scenario 2: Fresh consumer + sync
-
-Same shape as Scenario 1, but no submodule -- consumer commits the synced
-files directly. Updates require re-running the sync script. Sync still delivers
-the selected Git tag's source tree, not a built Release bundle.
-
-**Prereqs**
-
-* Git 2.29+ and Node.js 24+ on PATH. Use a supported LTS release; Node 24 LTS
-  is recommended. Sync now uses Git's explicit object-format
-  initialization to match the source's SHA-1 or SHA-256 format, independent of
-  inherited defaults. The standalone installer uses only Node built-ins;
-  it needs no npm install, companion files, PowerShell, Bash, or hash utility.
-* Consumer accepts that `.copilot-toolkit/` content is checked in to the
-  consumer repo (increases repo size, but avoids submodule UX).
-
-**Steps** (run from the consumer repo root)
-
-Download a single [`install/sync.mjs`](install/sync.mjs) from a modern tag
-containing that file. Set `<bootstrap-tag>` to that tag, independently of the
-`<tag>` you want to install. Older target tags do not contain the Node entry
-point, but the modern bootstrap can still install them. Download through your
-browser or use either acquisition recipe below; the installer itself runs in
-any shell and resolves its destination from the current directory.
-
-```pwsh
-# 1. Download a modern standalone bootstrap; the target tag can be older.
-$bootstrapTag = '<bootstrap-tag>'
-$tag = '<tag>'
-Invoke-WebRequest "https://raw.githubusercontent.com/test3207/copilot-toolkit/$bootstrapTag/install/sync.mjs" -OutFile sync-bootstrap.mjs
-
-# 2. Run it. Populates .copilot-toolkit/ and writes .copilot-toolkit/.sync-lock.
-node sync-bootstrap.mjs --tag $tag
-
-# 3. Acquisition is complete, not runtime initialization.
-# Follow the selected tag's setup. Only a built package can use ordinary init.
-# Source-only historical tags retain their legacy setup instructions.
-
-# 5. Commit everything.
-Remove-Item sync-bootstrap.mjs
-git add .copilot-toolkit
-git commit -m "Add copilot-toolkit (sync mode, <tag>)"
-```
-
-Bash acquisition and execution equivalent (Linux / macOS):
-
-```bash
-bootstrap_tag='<bootstrap-tag>'
-tag='<tag>'
-curl -fsSL "https://raw.githubusercontent.com/test3207/copilot-toolkit/$bootstrap_tag/install/sync.mjs" -o sync-bootstrap.mjs
-node sync-bootstrap.mjs --tag "$tag"
-rm sync-bootstrap.mjs
-```
-
-Project instructions and registry setup remain consumer-owned. When the selected
-package actually includes a complete built runtime, ordinary init performs the
-discovery handoff described above. Source-only sync does not produce that package,
-and init never silently imports authoring code or builds using a parent checkout.
-
-### Sync safety and compatibility
-
-* `--repo <url-or-path>` selects another Git upstream. `--tag vX.Y.Z` is explicit
-  and must name a tag, not a same-named branch. Exit codes: `0` success,
-  `1` operational failure, `2` invalid invocation. Use `--help` for syntax.
-* The existing `.sync-lock` metadata and SHA-256 manifest format is retained,
-  including support for LF, CRLF and BOM locks. New manifests include `.github`,
-  dotfiles and Windows-hidden ordinary files, but not root `.git` or the lock
-  itself. A legacy root-lock self-entry is ignored.
-* Initial files preserve raw Git blob bytes and POSIX executable modes. Source
-  or global attributes and checkout filters do not transform the payload; the
-  root lock is generated separately. Later consumer Git checkouts may convert
-  text line endings. Sync accepts a pure LF/CRLF difference only when the
-  alternate bytes match the original lock hash and consumer Git rules establish
-  text conversion. Git-clean status alone is not proof; binary, `-text`, filter
-  and encoding transformations remain protected, without executing filters.
-* Tracked edits refuse sync unless `--force` is supplied. Explicit uninstall
-  removes edited tracked files without `--force`. Missing tracked files warn
-  and are restored by sync. Untracked additions can be removed
-  by replacement. Older installers omitted some hidden files from their locks;
-  those unlisted files cannot be protected from edits on the first migration.
-* Git checkouts, registered submodules, linked mounts, nonempty unmanaged
-  directories and malformed locks are refused even with `--force`. Unsupported
-  links or special files in either tree also fail before activation. Consumer
-  configuration and Git state are never changed by the installer.
-* Filesystem-equivalent file and directory prefixes are checked before payload
-  writes, with the same policy for manifest paths and submodule ownership.
-  Windows checks case equivalence. macOS conservatively treats case and Unicode
-  normalization variants as equivalent, which can refuse otherwise valid paths
-  on case-sensitive volumes. Linux names remain case-sensitive.
-* Source paths must be valid UTF-8. Invalid byte names (possible on POSIX) are
-  rejected before any payload writes, not silently renamed. A valid UTF-8
-  U+FFFD is allowed. U+2028/U+2029 are supported in upstream `--repo` metadata,
-  but remain unsupported in payload paths.
-* Raw materialization, manifest and lock finish in a same-volume staging directory before
-  activation. The old tree stays in a backup until activation succeeds and is
-  restored if activation fails. Cleanup or restoration failures return `1` and
-  report retained paths; the output states when a new installation is already
-  active. Inspect those paths before manual recovery or cleanup. This is not
-  crash-proof atomicity and does not support concurrent sync operations.
-
-**Verify**: same as Scenario 1.
-
----
-
-## Scenario 3: Existing consumer with custom root instruction + submodule
+## Scenario 2: Existing consumer with custom root instruction + submodule
 
 Consumer already has `.github/copilot-instructions.md`, their own
 `.github/skills/`, and a populated `.vscode/settings.json`. Don't clobber
@@ -283,7 +205,7 @@ node .copilot-toolkit/install/init.mjs --build
 # 3. Confirm the consumer's existing .github/copilot-instructions.md still
 #    governs the project. The toolkit ships a STARTER TEMPLATE at
 #    .copilot-toolkit/build/templates/copilot-instructions.template.md for fresh
-#    consumers (see Scenarios 1 + 2), but never writes to
+#    consumers (see Scenario 1), but never writes to
 #    .github/copilot-instructions.md directly -- your existing file is
 #    untouched.
 git status .github/copilot-instructions.md
@@ -304,30 +226,7 @@ git commit -m "Mount copilot-toolkit submodule (<tag>)"
 
 ---
 
-## Scenario 4: Existing consumer + sync
-
-As Scenario 3, but mount via sync instead of submodule.
-
-**Steps**
-
-```pwsh
-$bootstrapTag = '<bootstrap-tag>'
-$tag = '<tag>'
-Invoke-WebRequest "https://raw.githubusercontent.com/test3207/copilot-toolkit/$bootstrapTag/install/sync.mjs" -OutFile sync-bootstrap.mjs
-node sync-bootstrap.mjs --tag $tag
-Remove-Item sync-bootstrap.mjs
-
-# Acquisition only: follow the selected tag's build/init or historical setup.
-
-git add .copilot-toolkit .vscode/settings.json
-git commit -m "Mount copilot-toolkit (sync, <tag>)"
-```
-
-**Verify**: same as Scenario 3.
-
----
-
-## Scenario 5: Upgrade to a newer release
+## Scenario 3: Upgrade to a newer release
 
 > **If you kept a local copy of something the new release now ships** (a skill,
 > an agent, or a prompt you had under your own `.github/`), delete your copy in
@@ -360,30 +259,16 @@ git add .gitmodules
 git commit --amend --no-edit
 ```
 
-### Sync mode
+After checking out the new tag, explicitly run
+`node .copilot-toolkit/install/init.mjs --build`; updating the submodule alone
+does not activate a new runtime.
 
-```pwsh
-# Use the installed Node entry point when the current tag contains it.
-node .copilot-toolkit/install/sync.mjs --tag <tag>
+### Plugin
 
-# The script will REFUSE if it detects local edits inside .copilot-toolkit/.
-# To override (and discard those edits), add --force.
+Apply updates in the Agent Customizations editor (Plugins, then Check for and
+Apply Updates) or run **Chat: Update Plugins**.
 
-git add .copilot-toolkit
-git commit -m "Sync copilot-toolkit -> <tag>"
-```
-
-If the current tag predates the Node entry point, re-download a modern bootstrap
-as in Scenario 2 and run `node sync-bootstrap.mjs --tag <tag>` instead. Use the
-same approach to select newer installer behavior independently of the target tag.
-
-After selecting a source checkout with the builder, explicitly run
-`node .copilot-toolkit/install/init.mjs --build`. For a complete built package,
-run ordinary init instead. Historical source-only sync tags retain their own
-setup. Neither updating a submodule nor successful sync activates a new runtime
-through this shared build/init lifecycle automatically.
-
-**Verify (both modes)**
+**Verify**
 
 1. Reload VS Code.
 2. Trigger a representative skill end-to-end (the consumer's repo-specific
@@ -393,18 +278,18 @@ through this shared build/init lifecycle automatically.
    copied from `templates/copilot-instructions.template.md` -- or any prose or
    recipe of your own that invokes a `scripts/` helper -- keeps naming whatever
    path was current when you wrote it. Grep your repo for `.copilot-toolkit/scripts/`
-  and migrate runtime calls to `.copilot-toolkit/build/scripts/`. Keep source
-  authoring commands at source paths. Confirm each runtime helper exists and its
+   and migrate runtime calls to `.copilot-toolkit/build/scripts/`. Keep source
+   authoring commands at source paths. Confirm each runtime helper exists and its
    options and exit codes still mean what your recipe assumes; a stale
    invocation fails at run time, and a stale one inside a gate recipe can fail
    *open*.
 4. If a skill misbehaves: check the upstream changelog between the previous
-   tag and the new tag, then either roll back (Scenario 6) or file an issue
+   tag and the new tag, then either roll back (Scenario 4) or file an issue
    upstream.
 
 ---
 
-## Scenario 6: Uninstall / rollback
+## Scenario 4: Uninstall / rollback
 
 ### Submodule mode
 
@@ -417,32 +302,21 @@ git add .gitmodules .vscode/settings.json
 git commit -m "Remove copilot-toolkit submodule"
 ```
 
-### Sync mode
+### Plugin
 
-```pwsh
-node .copilot-toolkit/install/sync.mjs --uninstall
-# Remove the toolkit discovery entries from .vscode/settings.json by hand.
-git add .copilot-toolkit .vscode/settings.json
-git commit -m "Remove copilot-toolkit (sync)"
-```
-
-For an older tag, use the standalone bootstrap from Scenario 2:
-`node sync-bootstrap.mjs --uninstall`. It also allows repeated uninstall after
-the mount is absent. Explicit uninstall removes local edits without `--force`;
-ownership, lock-path and link checks still apply, even with `--force`.
+Uninstall `copilot-toolkit` in the Agent Customizations editor (Plugins).
 
 ### Rolling back to a previous tag
 
-* Submodule: `git -C .copilot-toolkit checkout vX.Y.Z-previous`, then
-  `git add .copilot-toolkit && git commit -m "Roll back to vX.Y.Z-previous"`.
-* Sync: keep a modern bootstrap **outside** `.copilot-toolkit/` before rollback.
-  Download it as in Scenario 2, or copy the installed Node entry point to
-  `sync-bootstrap.mjs` if it exists. Run
-  `node sync-bootstrap.mjs --tag <previous-tag>` (a real `vX.Y.Z` tag); add
-  `--force` only to discard tracked edits. An older target can remove the newer
-  installed entry point, so retain this bootstrap for later sync or uninstall.
+Submodule: `git -C .copilot-toolkit checkout vX.Y.Z-previous`, then
+`git add .copilot-toolkit && git commit -m "Roll back to vX.Y.Z-previous"`.
 
-Checkout or sync alone does not complete runtime rollback. Finish both modes
+Plugin: configure the marketplace as `test3207/agent-plugins-marketplace#<commit>`,
+using the full SHA of the marketplace commit that published the wanted version
+(its `plugins/copilot-toolkit/source.json` names the toolkit commit), then
+reinstall. VS Code installs plugins from that exact revision.
+
+Checkout alone does not complete runtime rollback. Finish it
 with [Build and Init](#build-and-init); the commands are repeated here because
 selecting a revision can leave a newer ignored runtime active. From the consumer
 root, choose by the selected target's capabilities, not by a leftover `build/`:
@@ -471,13 +345,33 @@ by hand after rolling back across this layout change.
 
 ---
 
+## Migrating from sync mode
+
+Sync mode is retired. It delivered a tag's source tree, which cannot be built
+outside a toolkit Git checkout, so it produced no usable runtime. v0.2.0 is the
+last tag that ships its installer. To leave sync mode, from the consumer root:
+
+```pwsh
+Invoke-WebRequest "https://raw.githubusercontent.com/test3207/copilot-toolkit/v0.2.0/install/sync.mjs" -OutFile sync-bootstrap.mjs
+node sync-bootstrap.mjs --uninstall
+Remove-Item sync-bootstrap.mjs
+# Remove the toolkit discovery entries from .vscode/settings.json by hand.
+git add .copilot-toolkit .vscode/settings.json
+git commit -m "Remove copilot-toolkit (sync)"
+```
+
+Uninstall removes `.copilot-toolkit/`, including local edits; its ownership,
+lock-path and link checks still apply. Then install the plugin or mount the
+submodule.
+
+---
+
 ## Troubleshooting
 
 | Symptom | Likely cause | Fix |
 | --- | --- | --- |
 | `/` menu doesn't show toolkit skills after init | Build missing, settings paths wrong or window not reloaded | Verify readiness, then reload. The skills and agents discovery maps must point at `.copilot-toolkit/build/skills` and `.copilot-toolkit/build/agents`. |
 | `git submodule update --remote` does nothing | `.gitmodules` has no `branch` entry pinned | `git config -f .gitmodules submodule..copilot-toolkit.branch vX.Y.Z` (then commit). |
-| `node .copilot-toolkit/install/sync.mjs --tag vX.Y.Z` refuses with "Local edits detected" | One or more files inside `.copilot-toolkit/` differ from the previously-synced manifest (`.copilot-toolkit/.sync-lock`) beyond permitted text newline equivalence | Either restore the file to its upstream content, or add `--force` to overwrite and discard the local edit. Never edit files inside `.copilot-toolkit/` -- propose the change upstream instead. |
 | Subagent fails with "skill file not found" | Wrong `toolkit-root` input | Pass the resolved toolkit runtime directory (`.copilot-toolkit/build`, self-hosted `build`, or the installed plugin directory); missing builds must stop, never fall back to source. |
 | Toolkit slash command (`/pr-review`, `/work`, etc.) starts but no MCP tools fire | The registry names an MCP server the session does not have | Configure that server for the session and use its actual name in the registry entry (see **MCP servers** below). |
 
