@@ -343,10 +343,12 @@ test('minimal consumer gates its own source with the packaged recipe helper', as
   }
   const planted = path.join(mount, 'build/skills/tool-dev/planted.md');
   write(mount, 'build/skills/tool-dev/planted.md', '```bash\nprintf first\nprintf second\n```\n');
-  const runtimeScan = execute(process.execPath, [executable], consumerRoot);
+  for (const args of [[], [planted], [path.join(mount, 'build/skills')]]) {
+    const runtimeScan = execute(process.execPath, [executable, ...args], consumerRoot);
+    assert.equal(runtimeScan.status, 1, runtimeScan.stdout + runtimeScan.stderr);
+    assert.match(runtimeScan.stdout, /planted\.md/);
+  }
   fs.rmSync(planted);
-  assert.equal(runtimeScan.status, 1, runtimeScan.stdout + runtimeScan.stderr);
-  assert.match(runtimeScan.stdout, /planted\.md/);
   assert.deepEqual(validatePackage(mount), before);
 });
 

@@ -24,14 +24,12 @@ import { fileURLToPath } from 'node:url';
 const RECIPE_LANGS = new Set(['pwsh', 'powershell', 'bash', 'sh', 'shell']);
 
 const paths = process.argv.slice(2).filter((a) => !a.startsWith('--'));
-const runtimeRoots = [];
 // Script-relative so a no-arg run always targets this toolkit's own tree, whatever the cwd.
 if (paths.length === 0) {
   const here = dirname(fileURLToPath(import.meta.url));
   const source = resolve(here, '../.github');
   if (existsSync(source)) paths.push(source);
-  else for (const name of ['skills', 'agents']) runtimeRoots.push(resolve(here, '..', name));
-  paths.push(...runtimeRoots);
+  else paths.push(resolve(here, '../skills'), resolve(here, '../agents'));
 }
 
 function fail(code, message) {
@@ -51,12 +49,16 @@ function walk(p, acc) {
   return acc;
 }
 
-// Proxy for "is a recipe", not a definition: everything under .github/ counts, because that is where recipes live.
+// Proxy for "is a recipe", not a definition: everything under .github/ counts, because that is where recipes live,
+// and so does everything under skills/ or agents/ of a plugin directory (one holding plugin.json), such as a built runtime.
 function isRecipeFile(p) {
   // Resolved, not raw: a relative argument from inside .github/ would otherwise carry no segment to match and scan nothing.
   const absolute = resolve(p);
-  if (runtimeRoots.some((root) => absolute.startsWith(root + sep))) return true;
-  return /(^|\/)\.github\//.test(absolute.split(sep).join('/'));
+  if (/(^|\/)\.github\//.test(absolute.split(sep).join('/'))) return true;
+  for (let child = absolute, parent = dirname(child); parent !== child; child = parent, parent = dirname(parent)) {
+    if (['skills', 'agents'].includes(child.slice(parent.length + 1)) && existsSync(join(parent, 'plugin.json'))) return true;
+  }
+  return false;
 }
 
 // '' if the block is a single host command (OK); else a short reason string.
