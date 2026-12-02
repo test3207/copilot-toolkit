@@ -114,6 +114,8 @@ export async function vendorPackage({ ref, repo, consumerRoot }) {
     const { stageBuild } = await import(pathToFileURL(path.join(source, 'scripts', 'build.mjs')).href);
     const { validatePackage } = await import(pathToFileURL(path.join(source, 'install', 'runtime.mjs')).href);
     const candidate = await stageBuild({ sourceRoot: source, stagingParent: temporary });
+    // Read before init writes settings, so nothing after a successful init can fail.
+    const { version } = JSON.parse(fs.readFileSync(path.join(candidate.root, 'build', 'plugin.json'), 'utf8'));
     if (candidate.manifest.dirty) throw new Error('The fetched revision did not build cleanly');
     next = fs.mkdtempSync(path.join(consumerRoot, `${mountName}-next-`));
     for (const relative of [...candidate.manifest.payload.map(entry => entry.path), 'build/provenance.json']) {
@@ -135,8 +137,7 @@ export async function vendorPackage({ ref, repo, consumerRoot }) {
       cwd: consumerRoot, encoding: 'utf8', timeout: 120000, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'],
     });
     if (init.status !== 0) throw new Error(`Init failed: ${(init.stderr || init.error?.message || '').trim()}`);
-    const plugin = JSON.parse(fs.readFileSync(path.join(mount, 'build', 'plugin.json'), 'utf8'));
-    return { version: plugin.version, sourceCommit: candidate.manifest.sourceCommit, previous: previous?.sourceCommit ?? null, init: init.stdout };
+    return { version, sourceCommit: candidate.manifest.sourceCommit, previous: previous?.sourceCommit ?? null, init: init.stdout };
   } catch (error) {
     if (!backup && !swapped) throw error;
     const retained = [];
