@@ -201,9 +201,6 @@ for (const line of lsRemote.split(/\r?\n/)) {
   if (!m[3]) upstreamTags.push(m[2]);
   if (m[3] || !tagCommits.has(m[2])) tagCommits.set(m[2], m[1].toLowerCase());
 }
-if (mode === 'vendored') {
-  currentTag = [...tagCommits].find(([, commit]) => commit === vendoredCommit)?.[0] ?? '<untagged>';
-}
 
 if (upstreamTags.length === 0) {
   say('Upstream has no vX.Y.Z tags. Check the repo URL.');
@@ -216,6 +213,10 @@ const sorted = upstreamTags.slice().sort((a, b) => {
   return pb[0] - pa[0] || pb[1] - pa[1] || pb[2] - pa[2];
 });
 const latest = sorted[0];
+if (mode === 'vendored') {
+  // Newest first, so a commit carrying several release tags reports the highest.
+  currentTag = sorted.find(tag => tagCommits.get(tag) === vendoredCommit) ?? '<untagged>';
+}
 
 // --- compare + report ----------------------------------------------------
 

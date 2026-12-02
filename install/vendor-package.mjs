@@ -76,6 +76,11 @@ async function inspectExisting(mount) {
   } catch (error) {
     throw new Error(`${mountName} has local changes or is incomplete (${error.message}); restore or remove it first`);
   }
+  // Provenance does not hash .gitattributes, so compare it here.
+  const attributesFile = path.join(mount, '.gitattributes');
+  if (!fs.lstatSync(attributesFile, { throwIfNoEntry: false })?.isFile() || fs.readFileSync(attributesFile, 'utf8') !== attributes) {
+    throw new Error(`${mountName} has local changes (.gitattributes is missing or edited); restore or remove it first`);
+  }
   const owned = new Set([...manifest.payload.map(entry => entry.path), 'build/provenance.json', 'build/.gitignore', '.gitattributes']);
   const unowned = listFiles(mount).filter(file => !owned.has(file));
   if (unowned.length) throw new Error(`${mountName} contains files the package does not own: ${unowned.join(', ')}`);
@@ -90,6 +95,7 @@ export async function vendorPackage({ ref, repo, consumerRoot }) {
   const temporary = fs.mkdtempSync(path.join(os.tmpdir(), 'copilot-toolkit-vendor-'));
   let next = null;
   let backup = null;
+  let swapped = false;
   try {
     const source = path.join(temporary, 'source');
     git(temporary, ['init', '--quiet', source]);
@@ -114,37 +120,35 @@ export async function vendorPackage({ ref, repo, consumerRoot }) {
     }
     fs.renameSync(next, mount);
     next = null;
+    swapped = true;
     const init = spawnSync(process.execPath, [path.join(mount, 'install', 'init.mjs'), '--consumer-root', consumerRoot], {
       cwd: consumerRoot, encoding: 'utf8', timeout: 120000, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'],
     });
-    if (init.status !== 0) {
-      fs.rmSync(mount, { recursive: true, force: true });
-      if (backup) {
-        fs.renameSync(path.join(backup, mountName), mount);
-        fs.rmSync(backup, { recursive: true, force: true });
-        backup = null;
-      }
-      throw new Error(`Init failed; ${previous ? 'the previous package is restored' : 'nothing was installed'}. ${(init.stderr || init.error?.message || '').trim()}`);
-    }
+    if (init.status !== 0) throw new Error(`Init failed: ${(init.stderr || init.error?.message || '').trim()}`);
     const plugin = JSON.parse(fs.readFileSync(path.join(mount, 'build', 'plugin.json'), 'utf8'));
     return { version: plugin.version, sourceCommit: candidate.manifest.sourceCommit, previous: previous?.sourceCommit ?? null, init: init.stdout };
   } catch (error) {
-    if (backup && !fs.existsSync(mount)) {
+    if (!backup && !swapped) throw error;
+    try {
+      if (swapped) fs.rmSync(mount, { recursive: true, force: true });
+      if (backup) fs.renameSync(path.join(backup, mountName), mount);
+    } catch (restoreError) {
+      // The backup is the only intact copy of the previous package; never let cleanup delete it.
+      const kept = backup;
+      backup = null;
+      throw new Error(`${error.message} Restoring failed: ${restoreError.message}.`
+        + `${kept ? ` The previous package is kept at ${path.join(kept, mountName)}.` : ''}`, { cause: error });
+    }
+    throw new Error(`${error.message} ${previous ? 'The previous package is restored.' : 'Nothing was installed.'}`, { cause: error });
+  } finally {
+    for (const leftover of [temporary, next, backup]) {
+      if (!leftover) continue;
       try {
-        fs.renameSync(path.join(backup, mountName), mount);
-        fs.rmSync(backup, { recursive: true, force: true });
-        backup = null;
+        fs.rmSync(leftover, { recursive: true, force: true });
       } catch {
-        const kept = backup;
-        backup = null;
-        throw new Error(`${error.message} Restoring the previous package failed; it is kept at ${kept}`, { cause: error });
+        console.error(`Could not remove ${leftover}; delete it by hand.`);
       }
     }
-    throw error;
-  } finally {
-    fs.rmSync(temporary, { recursive: true, force: true });
-    if (next) fs.rmSync(next, { recursive: true, force: true });
-    if (backup) fs.rmSync(backup, { recursive: true, force: true });
   }
 }
 

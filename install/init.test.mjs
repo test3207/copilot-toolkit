@@ -798,6 +798,11 @@ test('the packaged script upgrades an unmodified package by commit and refuses t
   assert.equal(unowned.status, 1);
   assert.match(unowned.stderr, /does not own: notes\.md/);
   fs.rmSync(path.join(fixture.mount, 'notes.md'));
+  fs.writeFileSync(path.join(fixture.mount, '.gitattributes'), '* text=auto\n');
+  const attributes = fixture.vendor(fixture.script, '--ref', 'v9.9.9');
+  assert.equal(attributes.status, 1);
+  assert.match(attributes.stderr, /\.gitattributes is missing or edited/);
+  fs.writeFileSync(path.join(fixture.mount, '.gitattributes'), '* -text\n');
   fs.mkdirSync(path.join(fixture.mount, '.git'));
   const checkout = fixture.vendor(fixture.script, '--ref', 'v9.9.9');
   assert.equal(checkout.status, 1);
@@ -825,6 +830,25 @@ test('a failed init restores the previous package and leaves no partial install'
   fs.rmSync(fixture.mount, { recursive: true });
   const fresh = fixture.vendor(fixture.script, '--ref', 'HEAD');
   assert.equal(fresh.status, 1);
-  assert.match(fresh.stderr, /nothing was installed/);
+  assert.match(fresh.stderr, /Nothing was installed/);
   assert.deepEqual(fs.readdirSync(fixture.consumerRoot), ['.vscode']);
+});
+
+test('a failed restore keeps the previous package instead of cleaning up its backup', async context => {
+  const fixture = vendorFixture(context);
+  assert.equal(fixture.vendor(fixture.script, '--ref', 'v9.9.9').status, 0);
+  const before = validatePackage(fixture.mount);
+  fs.writeFileSync(fixture.settings, '{ malformed');
+  const mount = path.join(fs.realpathSync.native(fixture.consumerRoot), '.copilot-toolkit');
+  const { vendorPackage } = await import('./vendor-package.mjs');
+  const remove = fs.rmSync;
+  context.mock.method(fs, 'rmSync', (target, ...args) => {
+    if (path.resolve(String(target)) === mount) throw new Error('Injected locked file');
+    return remove(target, ...args);
+  });
+  await assert.rejects(vendorPackage({ ref: 'v9.9.9', repo: fixture.upstream, consumerRoot: fixture.consumerRoot }), error => {
+    assert.match(error.message, /^Init failed: [\s\S]* Restoring failed: Injected locked file\. The previous package is kept at /);
+    assert.deepEqual(validatePackage(error.message.match(/kept at (.+)\.$/)[1]), before);
+    return true;
+  });
 });
