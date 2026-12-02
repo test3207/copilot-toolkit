@@ -46,7 +46,7 @@ Before pushing a change, run the drift gate to catch any private /
 host-specific identifiers that snuck in:
 
 ```pwsh
-node scripts/lint-public.mjs --path .github,scripts,templates,install,INSTALL.md,README.md
+node scripts/lint-public.mjs --path .github,scripts,templates,install,INSTALL.md,README.md,plugin.json
 ```
 
 ```pwsh
@@ -124,11 +124,15 @@ published to the marketplace.
 PRs welcome. Every PR that touches `.github/skills/`, `.github/agents/`,
 `scripts/`, `install/`, or any root markdown must:
 
-1. Pass `node scripts/lint-public.mjs --path .github,scripts,templates,install,INSTALL.md,README.md`
+1. Pass `node scripts/lint-public.mjs --path .github,scripts,templates,install,INSTALL.md,README.md,plugin.json`
    (exit `0`, no `--exclude`) AND `node scripts/lint-recipes.mjs` (exit `0`) — the latter
    fails on multi-step inline `pwsh`/`bash` in recipe files ("recipe glue = Node script" rule).
 2. Keep documentation generic (placeholder org / repo / tenant names).
 3. Update the relevant `SKILL.md` if behavior changes.
+
+CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs both gates, the build
+(`node scripts/build.mjs`) and the tests (`node --test install/init.test.mjs scripts/build.test.mjs scripts/preflight.test.mjs`)
+on Windows and Linux for every pull request and every push to `main`.
 
 See [`templates/template-skill/SKILL.md`](templates/template-skill/SKILL.md) and
 [`templates/_template.agent.md`](templates/_template.agent.md) for the

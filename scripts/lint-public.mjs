@@ -24,7 +24,7 @@
 //   commit.
 //
 // Usage:
-//   node scripts/lint-public.mjs --path .github,scripts,templates,install,INSTALL.md,README.md
+//   node scripts/lint-public.mjs --path .github,scripts,templates,install,INSTALL.md,README.md,plugin.json
 //   node scripts/lint-public.mjs --path dist --exclude "*private*"
 //
 // Options:
