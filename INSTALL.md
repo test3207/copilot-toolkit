@@ -97,9 +97,9 @@ without a workspace mount:
    `/copilot-toolkit:pr-review` and so on.
 
 The consumer registry (`.github/prompts/workflows/registry/`), review settings,
-project instructions and workflow outputs still live in the workspace. Do not
-enable a workspace mount and an installed plugin at the same time: both provide
-the same skills, which then appear twice.
+project instructions and workflow outputs still live in the workspace. Use one
+channel per workspace: with a workspace mount also enabled, VS Code 1.148 lists
+only the plugin copy of the skills, so the mount's local build is ignored.
 
 ---
 
