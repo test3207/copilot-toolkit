@@ -15,7 +15,7 @@ Agents are custom AI agents defined in `.github/agents/`. They can be invoked as
 
 ## Agent File Structure
 
-Location: `.github/agents/<name>.md`
+Location: `.github/agents/<name>.agent.md` (the `.agent.md` suffix is required for discovery from a custom location such as `build/agents`)
 
 ```markdown
 ---

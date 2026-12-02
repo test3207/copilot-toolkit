@@ -22,7 +22,7 @@ When NOT to use it:
 
 `/work <input>` — `<input>` is a tracked-item URL or id, a natural-language repo selector (e.g. `repo-name fix the foo bug`), or empty (walk the user through repo / item selection). Step 0 resolves:
 
-- `toolkit-root` — `.copilot-toolkit/build/.github` when consumed via submodule, `build/.github` when self-hosted in this repo. The skill threads this value to every subagent so each one can locate its `{toolkit-root}/skills/work/...` references at runtime.
+- `toolkit-root` — the toolkit runtime directory resolved in Step 0. The skill threads this value to every subagent so each one can locate its `{toolkit-root}/skills/work/...` references at runtime.
 - `itemId` — numeric tracker id, OR `null` when no id was given.
 - `repo` — repo name as it appears in the consumer's `.github/prompts/workflows/registry/index.md` (resolved from the item area-path / labels, or from cwd when `itemId` is null).
 - Registry metadata for that repo: `path`, `build`, `frameworks`, `coding-standards`, `feature-gating`, `kusto`, `issue-tracker` (default `ado`), `incident-source` (optional).
@@ -34,14 +34,14 @@ When NOT to use it:
 | Skill version | `v1.2` (skill conversion of work tool v2.x; closure validators shipped in v1.1; own `/work` entry in v1.2) |
 | Working dir | `metrics/work/{itemId}/spec.md` — frozen implementation spec (main agent writes, `work-implementer` reads). Closure sections go to `tmp/work/{itemId}/50-direction.md` + `51-detail.md` (validators write, main agent reads). |
 | Providers | [providers/ado.md](./providers/ado.md), [providers/github.md](./providers/github.md). Add a new file under `providers/` for new hosts; no workflow edits required. |
-| Subagents | `.github/agents/work-architect-explorer.md` (Analyze · Medium/Full) · `.github/agents/work-impact-tracer.md` (Analyze Full · RCA Deep) · `.github/agents/work-rca-tracer.md` (RCA Standard/Deep) · `.github/agents/work-implementer.md` (post-confirm Implement) · `.github/agents/work-closure-direction-validator.md` + `.github/agents/work-closure-detail-validator.md` (post-implement closure, parallel). |
+| Subagents | `.github/agents/work-architect-explorer.agent.md` (Analyze · Medium/Full) · `.github/agents/work-impact-tracer.agent.md` (Analyze Full · RCA Deep) · `.github/agents/work-rca-tracer.agent.md` (RCA Standard/Deep) · `.github/agents/work-implementer.agent.md` (post-confirm Implement) · `.github/agents/work-closure-direction-validator.agent.md` + `.github/agents/work-closure-detail-validator.agent.md` (post-implement closure, parallel). When the toolkit runs as an installed plugin, agent names carry the plugin prefix, for example `copilot-toolkit:work-implementer`. |
 
 ## Input Resolution (Step 0)
 
 This skill is its own entry point; run Step 0 before anything else.
 
-0. Resolve `toolkit-root`: `.copilot-toolkit/build/.github` if it exists, else `build/.github` (self-hosted toolkit checkout). If neither exists, STOP: the runtime is not built; tell the user to run `node .copilot-toolkit/install/init.mjs --build` (self-hosted toolkit checkout: `node install/init.mjs --build` from its root). Toolkit helper scripts and templates live in the parent of `toolkit-root`; consumer-owned paths stay relative to the caller cwd.
-1. Parse the input ID / URL via `node .copilot-toolkit/build/scripts/parse-input.mjs "<input>"` (self-hosted: drop the `.copilot-toolkit/` prefix).
+0. Resolve `toolkit-root`, the toolkit runtime directory (it contains `plugin.json`, `skills/`, `agents/`, `scripts/` and `templates/`): (1) the directory two levels above this skill's own directory, when it contains `scripts/` (an installed plugin, or a runtime read in place); else (2) `.copilot-toolkit/build` in the workspace (submodule or sync mount); else (3) `build` (self-hosted toolkit checkout). If none contains `plugin.json`, STOP: the runtime is not built; tell the user to run `node .copilot-toolkit/install/init.mjs --build` (self-hosted toolkit checkout: `node install/init.mjs --build` from its root). Consumer-owned paths stay relative to the caller cwd.
+1. Parse the input ID / URL via `node "{toolkit-root}/scripts/parse-input.mjs" "<input>"`.
 2. Read `.github/prompts/workflows/registry/index.md` to match the repo. IF the input is a tracked-item id and no direct repo match: fetch item details via the resolved provider, match `area-path` (ADO) or `github-label` (GitHub) against registry entries.
 3. Read `.github/prompts/workflows/registry/<matched-repo>.md` for full metadata.
 4. **Resolve issue-tracker provider** — read the entry's `issue-tracker` field (default `ado`). Load [providers/{issue-tracker}.md](./providers/) once per session — every later step's `getItem` / `createItem` / `addComment` / `linkPR` / commit-message-suffix / PR-description-link call resolves via this provider, not the workflow body.

@@ -10,12 +10,13 @@ License: MIT.
 
 | Path | Purpose |
 | --- | --- |
-| `.github/skills/<tool>/SKILL.md` | Skill authoring source; execution uses the explicit build under `build/.github/skills/`. The slash commands `/dep-audit`, `/pr-review`, `/work`, `/tool-dev` and `/onboard-repo` are user-invocable skills that resolve their own input; no prompt files are shipped. |
-| `.github/agents/<name>.md` | Subagent authoring source; execution uses `build/.github/agents/`. |
+| `.github/skills/<tool>/SKILL.md` | Skill authoring source; execution uses the explicit build under `build/skills/`. The slash commands `/dep-audit`, `/pr-review`, `/work`, `/tool-dev` and `/onboard-repo` are user-invocable skills that resolve their own input; no prompt files are shipped. |
+| `.github/agents/<name>.agent.md` | Subagent authoring source; execution uses `build/agents/`. Outside a `.github/agents` folder VS Code only discovers `*.agent.md`, so keep the suffix. |
+| `plugin.json` | Plugin manifest, copied to `build/plugin.json`. |
 | `scripts/` | Helper scripts, all Node. The two gates are `lint-public.mjs` and `lint-recipes.mjs`; see Contributing. |
 | `templates/` | Starter files (`template-skill/`, `_template.agent.md`, `copilot-instructions.template.md`). |
 | `install/` | Shared init (`init.mjs`), package validation and activation (`runtime.mjs`), pinned JSONC parser, standalone acquisition (`sync.mjs`), and tests. See `INSTALL.md`. |
-| `build/` | Locally ignored, validated runtime snapshot with raw-byte provenance. No source fallback. |
+| `build/` | Locally ignored, validated runtime snapshot with raw-byte provenance. It is a plugin: `plugin.json`, `skills/`, `agents/`, `scripts/` and `templates/`. No source fallback. |
 
 ## Self-bootstrap (dev loop for skill / agent authors)
 
@@ -34,7 +35,8 @@ node install/init.mjs --build
 ```
 
 This builds the current working-tree inputs without advancing Git, then merges
-workspace discovery to `build/.github/`. Self-hosting disables the corresponding
+workspace discovery to `build/skills` and `build/agents`, migrating old
+`build/.github/*` entries. Self-hosting disables the corresponding
 source locations to avoid duplicate discovery. Reload VS Code and verify the
 loaded skill path is in `build/`. After source edits, explicitly run
 `node scripts/build.mjs` again; edits do not change the active runtime until a
@@ -72,6 +74,9 @@ tree (settings paths and skill-resolution rules are identical for both modes):
   [`install/sync.mjs`](install/sync.mjs) (Node 24+ and Git 2.29+), pinned via
   `.copilot-toolkit/.sync-lock` (SHA256 manifest catches drift on re-sync).
   Use a supported Node LTS release; Node 24 LTS is recommended.
+
+The built runtime can also be installed as a plugin; see
+[Install as a plugin](INSTALL.md#install-as-a-plugin).
 
 See [`INSTALL.md`](INSTALL.md) for the six supported scenarios (fresh
 consumer, existing consumer, submodule vs sync, upgrade, uninstall) with

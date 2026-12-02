@@ -90,13 +90,14 @@ export function prepareSettings(consumerRoot, mount) {
     if (node && node.type !== 'object') throw new Error('Discovery locations must be maps; no changes made');
     const entries = node ? properties(node) : new Map();
     const source = `${prefix}.github/${directory}`;
-    const built = `${prefix}build/.github/${directory}`;
+    const legacy = `${prefix}build/.github/${directory}`;
+    const built = `${prefix}build/${directory}`;
     const owned = [];
     for (const [entry, value] of entries) {
-      const matches = [source, built].filter(relative => sameLocation(entry, relative));
+      const matches = [source, legacy, built].filter(relative => sameLocation(entry, relative));
       if (matches.length) {
         if (value.type !== 'boolean') throw new Error('Toolkit discovery value must be boolean');
-        owned.push({ entry, value: value.value, built: matches[0] === built });
+        owned.push({ entry, value: value.value, built: matches[0] !== source });
       }
     }
     const builtEntries = owned.filter(entry => entry.built);

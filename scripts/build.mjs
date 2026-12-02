@@ -2,7 +2,7 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { runtimeFiles, bootstrapFiles, hash, identity, safePath, readBytes, writeBytes,
+import { runtimeFiles, bootstrapFiles, runtimePath, hash, identity, safePath, readBytes, writeBytes,
   validatePackage, validateActiveRuntime, activateRuntime } from '../install/runtime.mjs';
 
 const buildInputs = ['scripts/build.mjs'];
@@ -46,13 +46,13 @@ export async function stageBuild({ sourceRoot, stagingParent, fault = () => {} }
     const payload = [];
     for (const [relative, bytes] of inputs) {
       if (buildInputs.includes(relative)) continue;
-      const target = bootstrapFiles.includes(relative) ? relative : `build/${relative}`;
+      const target = bootstrapFiles.includes(relative) ? relative : `build/${runtimePath(relative)}`;
       writeBytes(root, target, bytes);
       payload.push({ path: target, sha256: hash(bytes) });
     }
     payload.sort((left, right) => left.path < right.path ? -1 : 1);
     const inputEntries = [...inputs].map(([relative, bytes]) => ({ path: relative, sha256: hash(bytes) }));
-    const manifest = { version: 1, sourceCommit, dirty, inputs: inputEntries, inputsHash: identity(inputEntries),
+    const manifest = { version: 2, sourceCommit, dirty, inputs: inputEntries, inputsHash: identity(inputEntries),
       payload, payloadHash: identity(payload) };
     writeBytes(root, 'build/.gitignore', '*\n');
     writeBytes(root, 'build/provenance.json', `${JSON.stringify(manifest, null, 2)}\n`);

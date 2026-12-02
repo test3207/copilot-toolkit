@@ -23,13 +23,13 @@ export const runtimeFiles = [
   ...['pr-finding-validator', 'pr-impact-analyzer', 'pr-logic-reviewer',
     'pr-quality-checker', 'work-architect-explorer', 'work-closure-detail-validator',
     'work-closure-direction-validator', 'work-impact-tracer', 'work-implementer',
-    'work-rca-tracer'].map(name => `.github/agents/${name}.md`),
+    'work-rca-tracer'].map(name => `.github/agents/${name}.agent.md`),
   ...Object.entries(skills).flatMap(([name, files]) => files.map(file => `.github/skills/${name}/${file}`)),
   ...['parse-input', 'derive-repo-context', 'preflight', 'pr-review-config',
     'pr-review-worktree', 'pr-review-assemble', 'ado-rest', 'github-rest',
     'parse-git-remote', 'add-submodule', 'run-safe', 'lint-recipes'].map(name => `scripts/${name}.mjs`),
   'templates/_template.agent.md', 'templates/copilot-instructions.template.md',
-  'templates/template-skill/SKILL.md', 'LICENSE',
+  'templates/template-skill/SKILL.md', 'LICENSE', 'plugin.json',
 ].sort();
 
 export const bootstrapFiles = [
@@ -39,7 +39,8 @@ export const bootstrapFiles = [
   ].map(file => `install/vendor/jsonc-parser/${file}`),
 ].sort();
 
-export const payloadPaths = [...runtimeFiles.map(file => `build/${file}`), ...bootstrapFiles].sort();
+export const runtimePath = file => file.replace(/^\.github\/(skills|agents)\//, '$1/');
+export const payloadPaths = [...runtimeFiles.map(file => `build/${runtimePath(file)}`), ...bootstrapFiles].sort();
 export const hash = bytes => createHash('sha256').update(bytes).digest('hex');
 export const identity = entries => hash(Buffer.from(JSON.stringify(entries)));
 
@@ -79,7 +80,7 @@ export function writeBytes(root, relative, bytes) {
 
 function validate(root, completePackage) {
   const manifest = JSON.parse(readBytes(root, 'build/provenance.json'));
-  if (manifest.version !== 1 || !/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(manifest.sourceCommit)
+  if (manifest.version !== 2 || !/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(manifest.sourceCommit)
     || typeof manifest.dirty !== 'boolean') throw new Error('Invalid provenance');
   for (const key of ['inputs', 'payload']) {
     const entries = manifest[key];
@@ -114,8 +115,8 @@ function validate(root, completePackage) {
   visit();
   if (expected.size) throw new Error('Incomplete runtime');
   for (const entry of manifest.payload) {
-    const inputPath = entry.path.startsWith('build/') ? entry.path.slice(6) : entry.path;
-    if (manifest.inputs.find(input => input.path === inputPath)?.sha256 !== entry.sha256) throw new Error('Input/payload identity mismatch');
+    const mapped = input => entry.path.startsWith('build/') ? `build/${runtimePath(input.path)}` : input.path;
+    if (manifest.inputs.find(input => mapped(input) === entry.path)?.sha256 !== entry.sha256) throw new Error('Input/payload identity mismatch');
   }
   return manifest;
 }

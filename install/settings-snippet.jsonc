@@ -3,16 +3,17 @@
 // choose source --build, built package init, or the historical target's own
 // setup according to the selected target's capabilities.
 //
-// Init replaces old toolkit source entries with built entries while preserving
-// unrelated consumer entries and deliberate false values; conflicts stop init.
+// Init replaces old toolkit source entries and the previous build/.github/*
+// entries with built entries while preserving unrelated consumer entries and
+// deliberate false values; conflicts stop init.
 // Do not paste these enabled examples over disabled entries or add them beside
 // old toolkit source discovery. These maps show paths, not migration edits.
 // The toolkit ships no prompt files; init removes its old prompt locations.
 {
   "chat.agentSkillsLocations": {
-    ".copilot-toolkit/build/.github/skills": true
+    ".copilot-toolkit/build/skills": true
   },
   "chat.agentFilesLocations": {
-    ".copilot-toolkit/build/.github/agents": true
+    ".copilot-toolkit/build/agents": true
   }
 }

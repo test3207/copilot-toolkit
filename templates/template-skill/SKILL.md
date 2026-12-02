@@ -6,7 +6,7 @@
 # IMPORTANT — skills are DIRECTORY packages, not single files
 # -----------------------------------------------------------
 # Unlike agents:
-#   - Agent:   single file `<name>.md`
+#   - Agent:   single file `<name>.agent.md`
 #   - Skill:   directory `<name>/` containing `SKILL.md` (+ optional scripts, examples, resources)
 #
 # Hard rules from the spec (violations cause SILENT load failure):

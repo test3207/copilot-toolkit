@@ -8,21 +8,21 @@ import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import { createHash } from 'node:crypto';
 import { build, stageBuild, snapshotInputs } from './build.mjs';
-import { validatePackage, activateRuntime } from '../install/runtime.mjs';
+import { validatePackage, validateActiveRuntime, activateRuntime } from '../install/runtime.mjs';
 import { initialize } from '../install/init.mjs';
 
 const sourceRoot = fileURLToPath(new URL('../', import.meta.url));
 const expectedRuntime = `
-.github/agents/pr-finding-validator.md
-.github/agents/pr-impact-analyzer.md
-.github/agents/pr-logic-reviewer.md
-.github/agents/pr-quality-checker.md
-.github/agents/work-architect-explorer.md
-.github/agents/work-closure-detail-validator.md
-.github/agents/work-closure-direction-validator.md
-.github/agents/work-impact-tracer.md
-.github/agents/work-implementer.md
-.github/agents/work-rca-tracer.md
+.github/agents/pr-finding-validator.agent.md
+.github/agents/pr-impact-analyzer.agent.md
+.github/agents/pr-logic-reviewer.agent.md
+.github/agents/pr-quality-checker.agent.md
+.github/agents/work-architect-explorer.agent.md
+.github/agents/work-closure-detail-validator.agent.md
+.github/agents/work-closure-direction-validator.agent.md
+.github/agents/work-impact-tracer.agent.md
+.github/agents/work-implementer.agent.md
+.github/agents/work-rca-tracer.agent.md
 .github/skills/coding-standards/SKILL.md
 .github/skills/coding-standards/common.md
 .github/skills/coding-standards/csharp.md
@@ -65,6 +65,7 @@ const expectedRuntime = `
 .github/skills/work/providers/github.md
 .github/skills/work/shared.md
 LICENSE
+plugin.json
 scripts/add-submodule.mjs
 scripts/ado-rest.mjs
 scripts/derive-repo-context.mjs
@@ -96,6 +97,7 @@ install/vendor/jsonc-parser/lib/umd/impl/parser.js
 install/vendor/jsonc-parser/lib/umd/impl/scanner.js
 install/vendor/jsonc-parser/lib/umd/impl/string-intern.js
 `.trim().split('\n').sort();
+const runtimeOutput = relative => `build/${relative.replace(/^\.github\//, '')}`;
 
 function temporaryDirectory(context) {
   const temporary = fs.mkdtempSync(path.join(os.tmpdir(), 'toolkit-build-'));
@@ -226,8 +228,8 @@ test('minimal runtime rejects source fallback and executes without authoring fil
     assert.equal(fs.existsSync(path.join(candidate.root, absent)), false, absent);
   }
   for (const name of ['work', 'pr-review', 'dep-audit', 'tool-dev', 'onboard-repo']) {
-    const entry = fs.readFileSync(path.join(candidate.root, 'build/.github/skills', name, 'SKILL.md'), 'utf8');
-    if (name !== 'dep-audit') assert.match(entry, /\.copilot-toolkit\/build\/\.github/);
+    const entry = fs.readFileSync(path.join(candidate.root, 'build/skills', name, 'SKILL.md'), 'utf8');
+    if (name !== 'dep-audit') assert.match(entry, /\(1\) the directory two levels above this skill's own directory, when it contains `scripts\/`/);
     assert.doesNotMatch(entry, /^user-invocable: false$/m);
     assert.doesNotMatch(entry, /Test-Path '\.copilot-toolkit\/\.github'|else \{ '\.github' \}/);
   }
@@ -241,21 +243,21 @@ test('minimal runtime rejects source fallback and executes without authoring fil
 test('independent expected set and every raw byte match the complete isolated package', async context => {
   const temporary = temporaryDirectory(context);
   const candidate = await stageBuild({ sourceRoot, stagingParent: temporary });
-  const expected = [...expectedRuntime.map(file => `build/${file}`), ...expectedBootstrap,
+  const expected = [...expectedRuntime.map(runtimeOutput), ...expectedBootstrap,
     '.gitignore', 'build/.gitignore', 'build/provenance.json'].sort();
   assert.deepEqual(fileSet(candidate.root), expected);
   assert.deepEqual(candidate.manifest.inputs.map(entry => entry.path),
     [...expectedRuntime, ...expectedBootstrap, 'scripts/build.mjs'].sort());
   for (const relative of [...expectedRuntime, ...expectedBootstrap]) {
     const bytes = fs.readFileSync(path.join(sourceRoot, relative));
-    const output = expectedBootstrap.includes(relative) ? relative : `build/${relative}`;
+    const output = expectedBootstrap.includes(relative) ? relative : runtimeOutput(relative);
     assert.deepEqual(fs.readFileSync(path.join(candidate.root, output)), bytes, relative);
     assert.equal(candidate.manifest.inputs.find(entry => entry.path === relative).sha256,
       createHash('sha256').update(bytes).digest('hex'));
     if (relative.endsWith('.md') && !relative.startsWith('install/')) {
       const text = bytes.toString('utf8');
       assert.doesNotMatch(text, /\.copilot-toolkit\/(?:\.github|scripts|templates)\//, relative);
-      for (const match of text.matchAll(/\.copilot-toolkit\/build\/(scripts\/[a-z-]+\.mjs)/g)) {
+      for (const match of text.matchAll(/(?:\.copilot-toolkit\/build|\{toolkit-root\})\/(scripts\/[a-z-]+\.mjs)/g)) {
         assert.ok(expectedRuntime.includes(match[1]), `${relative}: ${match[1]}`);
       }
     }
@@ -268,11 +270,36 @@ test('independent expected set and every raw byte match the complete isolated pa
   assert.equal(candidate.manifest.sourceCommit, git(['rev-parse', 'HEAD'], sourceRoot));
 });
 
+test('staged build is a plugin and its skills and agents name no legacy runtime paths', async context => {
+  const temporary = temporaryDirectory(context);
+  const candidate = await stageBuild({ sourceRoot, stagingParent: temporary });
+  const runtime = path.join(candidate.root, 'build');
+  const plugin = JSON.parse(fs.readFileSync(path.join(runtime, 'plugin.json'), 'utf8'));
+  assert.equal(plugin.name, 'copilot-toolkit');
+  assert.match(plugin.version, /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/);
+  assert.equal(fs.existsSync(path.join(runtime, '.github')), false);
+  const files = ['skills', 'agents'].flatMap(directory => fileSet(runtime, directory));
+  assert.ok(files.includes('skills/work/SKILL.md') && files.includes('agents/work-implementer.agent.md'));
+  assert.deepEqual(fileSet(runtime, 'agents').filter(relative => !relative.endsWith('.agent.md')), []);
+  for (const relative of files) {
+    assert.doesNotMatch(fs.readFileSync(path.join(runtime, relative), 'utf8'), /\.copilot-toolkit\/build\/|build\/\.github|node \{toolkit-root\}/, relative);
+  }
+});
+
+test('provenance version 1 is rejected', async context => {
+  const temporary = temporaryDirectory(context);
+  const candidate = await stageBuild({ sourceRoot, stagingParent: temporary });
+  assert.equal(candidate.manifest.version, 2);
+  write(candidate.root, 'build/provenance.json', `${JSON.stringify({ ...candidate.manifest, version: 1 }, null, 2)}\n`);
+  assert.throws(() => validatePackage(candidate.root), /Invalid provenance/);
+  assert.throws(() => validateActiveRuntime(candidate.root), /Invalid provenance/);
+});
+
 test('recipe gate instructions pair the built executable with explicit authoring inputs', () => {
   const skill = fs.readFileSync(path.join(sourceRoot, '.github/skills/tool-dev/SKILL.md'), 'utf8');
-  assert.ok(skill.includes('node .copilot-toolkit/build/scripts/lint-recipes.mjs .copilot-toolkit/.github'));
-  assert.ok(skill.includes('node build/scripts/lint-recipes.mjs .github'));
-  assert.ok(skill.includes('node .copilot-toolkit/build/scripts/lint-recipes.mjs .github'));
+  assert.ok(skill.includes('node "{toolkit-root}/scripts/lint-recipes.mjs" .copilot-toolkit/.github'));
+  assert.ok(skill.includes('node "{toolkit-root}/scripts/lint-recipes.mjs" .github` from the toolkit root'));
+  assert.ok(skill.includes('node "{toolkit-root}/scripts/lint-recipes.mjs" .github` from that consumer root'));
   assert.match(skill, /actual repo.*being edited/);
   assert.match(skill, /do not rebuild/i);
 });
@@ -314,6 +341,14 @@ test('minimal consumer gates its own source with the packaged recipe helper', as
     assert.match(result.stdout, /consumer\.prompt\.md/);
     assert.match(result.stdout, /multi-step inline shell \(2 statements\)/);
   }
+  const planted = path.join(mount, 'build/skills/tool-dev/planted.md');
+  write(mount, 'build/skills/tool-dev/planted.md', '```bash\nprintf first\nprintf second\n```\n');
+  for (const args of [[], [planted], [path.join(mount, 'build/skills')]]) {
+    const runtimeScan = execute(process.execPath, [executable, ...args], consumerRoot);
+    assert.equal(runtimeScan.status, 1, runtimeScan.stdout + runtimeScan.stderr);
+    assert.match(runtimeScan.stdout, /planted\.md/);
+  }
+  fs.rmSync(planted);
   assert.deepEqual(validatePackage(mount), before);
 });
 
@@ -475,7 +510,7 @@ test('failed B after dirty helper and rules preserves executable independent run
     const result = execute(process.execPath, [path.join(root, 'build/scripts/parse-input.mjs'), '45'], consumerRoot);
     assert.equal(result.status, 0, result.stderr);
     assert.deepEqual(JSON.parse(result.stdout), { type: 'unknown', id: '45' });
-    assert.deepEqual(fs.readFileSync(path.join(root, 'build/.github/skills/pr-review/rules.md')),
+    assert.deepEqual(fs.readFileSync(path.join(root, 'build/skills/pr-review/rules.md')),
       fs.readFileSync(path.join(sourceRoot, '.github/skills/pr-review/rules.md')));
     assert.equal(fs.readdirSync(root).some(name => /^\.(?:toolkit-stage|runtime-backup)-/.test(name)), false);
   }
@@ -617,7 +652,7 @@ test('explicit builder CLI and init CLI preserve source revision and source-disa
   assert.equal(initialized.status, 0, initialized.stderr);
   const settings = JSON.parse(fs.readFileSync(path.join(root, '.vscode/settings.json')));
   assert.equal(settings['chat.agentSkillsLocations']['.github/skills'], false);
-  assert.equal(settings['chat.agentSkillsLocations']['build/.github/skills'], true);
+  assert.equal(settings['chat.agentSkillsLocations']['build/skills'], true);
   assert.equal(settings['chat.promptFilesLocations'], undefined);
   assert.equal(git(['rev-parse', 'HEAD'], root), revision);
   validatePackage(root);

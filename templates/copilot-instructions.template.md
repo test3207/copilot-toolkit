@@ -85,8 +85,8 @@ This consumer pulls reusable skills, agents, and scripts from the upstream
   Runtime discovery uses:
 
   ```jsonc
-  "chat.agentSkillsLocations": { ".copilot-toolkit/build/.github/skills":  true },
-  "chat.agentFilesLocations":  { ".copilot-toolkit/build/.github/agents":  true }
+  "chat.agentSkillsLocations": { ".copilot-toolkit/build/skills":  true },
+  "chat.agentFilesLocations":  { ".copilot-toolkit/build/agents":  true }
   ```
 
 - **Sync script**: `node .copilot-toolkit/install/sync.mjs --tag <tag>` stages the
@@ -97,8 +97,10 @@ This consumer pulls reusable skills, agents, and scripts from the upstream
   Historical source tags retain their setup; an already built package uses
   `node .copilot-toolkit/install/init.mjs` without source or npm dependencies.
 
-Runtime helpers and templates live under `.copilot-toolkit/build/`. Registry,
-review settings, project instructions and workflow outputs stay in this consumer.
+The runtime `.copilot-toolkit/build/` is a plugin: `plugin.json`, `skills/`,
+`agents/`, `scripts/` and `templates/`. Init migrates old `build/.github/*`
+discovery entries. Registry, review settings, project instructions and workflow
+outputs stay in this consumer.
 Reload VS Code after successful init and verify built discovery. Do not change
 the caller cwd to the build directory or fall back to toolkit source paths.
 
