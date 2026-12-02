@@ -13,8 +13,8 @@ Both modes share:
 * Mount path: `.copilot-toolkit/` (relative to consumer repo root).
 * Settings snippet: `.vscode/settings.json` entries in
   [`install/settings-snippet.jsonc`](install/settings-snippet.jsonc).
-* Discovery: VS Code Copilot Chat picks up `.copilot-toolkit/build/.github/skills/`
-  and `.copilot-toolkit/build/.github/agents/` via those settings. The toolkit's
+* Discovery: VS Code Copilot Chat picks up `.copilot-toolkit/build/skills/`
+  and `.copilot-toolkit/build/agents/` via those settings. The toolkit's
   slash commands (`/work`, `/pr-review`, `/dep-audit`, `/tool-dev`,
   `/onboard-repo`) are user-invocable skills; no prompt files are shipped.
 
@@ -47,22 +47,25 @@ metrics and scratch output remain consumer-owned. Init never copies a project
 instruction template automatically or modifies user-profile settings.
 
 For self-hosting, run `node install/init.mjs --build` from the toolkit checkout.
-Discovery uses `build/.github/` and explicitly disables the matching source
-locations. For a later explicit rebuild without settings changes, run
+Discovery uses `build/skills` and `build/agents` and explicitly disables the
+matching source locations. For a later explicit rebuild without settings changes, run
 `node scripts/build.mjs` from the source checkout. It does not fetch or update
 Git, and it copies declared working-tree buffers byte-for-byte. The finite
 declaration is in `install/runtime.mjs`; a newly required runtime resource must
 be declared there and in the independent expected-set test. Build-only inputs
 are declared separately in `scripts/build.mjs`.
 
-The ignored `build/provenance.json` records the full commit, relevant dirty
+The runtime `build/` is a plugin: `plugin.json`, `skills/`, `agents/`,
+`scripts/` and `templates/`. The ignored `build/provenance.json` records the full commit, relevant dirty
 state and sorted SHA-256 input/payload identities. It contains no absolute
 machine paths. Build output includes only declared runtime resources and the
 package contains the original pinned JSONC parser; private preferences, tests,
 authoring tools and repository metadata are excluded. Never edit built files.
 
 Init preserves unrelated JSONC comments, formatting and settings, and keeps
-deliberate disabled toolkit entries. Malformed JSONC, duplicate/conflicting
+deliberate disabled toolkit entries. It migrates old toolkit source entries and
+the previous `build/.github/skills` and `build/.github/agents` entries to the
+built paths, keeping their values. Malformed JSONC, duplicate/conflicting
 ownership, corrupt packages and linked targets fail without resetting settings.
 Required activation/settings writes are transactional: ordinary failures restore
 the old runtime/settings. Restoration failure retains a recovery backup and
@@ -80,7 +83,23 @@ software installation, login, token printing or remote-update probe is performed
 Reload VS Code after initialization. Verify the ignored build is explicitly
 discovered, source discovery is excluded, and a representative command loads
 the built path. Filesystem validation is not editor acceptance. Release-asset
-delivery remains planned; this change does not publish a distribution channel.
+delivery remains planned; the plugin marketplace below is the published channel.
+
+## Install as a plugin
+
+The built runtime is also a Copilot agent plugin, so it can be installed
+without a workspace mount:
+
+1. Add the marketplace `test3207/agent-plugins-marketplace`, either in the
+   `chat.plugins.marketplaces` setting or through the Agent Customizations editor.
+2. Install `copilot-toolkit` from that marketplace.
+3. Invoke commands with the plugin prefix: `/copilot-toolkit:work`,
+   `/copilot-toolkit:pr-review` and so on.
+
+The consumer registry (`.github/prompts/workflows/registry/`), review settings,
+project instructions and workflow outputs still live in the workspace. Do not
+enable a workspace mount and an installed plugin at the same time: both provide
+the same skills, which then appear twice.
 
 ---
 
@@ -435,7 +454,8 @@ root, choose by the selected target's capabilities, not by a leftover `build/`:
 * **Historical source-only** target without build/init: do not invoke an
   unavailable entry point. Follow the target tag's own setup, then remove or disable
   only toolkit discovery entries still pointing at the newer
-  `.copilot-toolkit/build/.github/` locations in the discovery maps.
+  `.copilot-toolkit/build/skills` and `.copilot-toolkit/build/agents` locations
+  in the discovery maps.
   Preserve unrelated entries and deliberate `false` values, including disabled
   toolkit choices. Do not remove source discovery required by that target's setup.
 
@@ -445,6 +465,9 @@ inputs. Reload VS Code in either case and verify a representative command loads
 the selected tag's runtime: built paths for build/init targets, or the target's
 documented layout for historical source-only targets, never the leftover newer
 runtime. Record any resulting consumer settings changes with the rollback.
+An older build/init target writes `build/.github/*` discovery entries and does
+not recognize the newer `build/skills` and `build/agents` entries; remove those
+by hand after rolling back across this layout change.
 
 ---
 
@@ -452,10 +475,10 @@ runtime. Record any resulting consumer settings changes with the rollback.
 
 | Symptom | Likely cause | Fix |
 | --- | --- | --- |
-| `/` menu doesn't show toolkit skills after init | Build missing, settings paths wrong or window not reloaded | Verify readiness, then reload. The skills and agents discovery maps must point at `.copilot-toolkit/build/.github/skills` and `agents`. |
+| `/` menu doesn't show toolkit skills after init | Build missing, settings paths wrong or window not reloaded | Verify readiness, then reload. The skills and agents discovery maps must point at `.copilot-toolkit/build/skills` and `.copilot-toolkit/build/agents`. |
 | `git submodule update --remote` does nothing | `.gitmodules` has no `branch` entry pinned | `git config -f .gitmodules submodule..copilot-toolkit.branch vX.Y.Z` (then commit). |
 | `node .copilot-toolkit/install/sync.mjs --tag vX.Y.Z` refuses with "Local edits detected" | One or more files inside `.copilot-toolkit/` differ from the previously-synced manifest (`.copilot-toolkit/.sync-lock`) beyond permitted text newline equivalence | Either restore the file to its upstream content, or add `--force` to overwrite and discard the local edit. Never edit files inside `.copilot-toolkit/` -- propose the change upstream instead. |
-| Subagent fails with "skill file not found" | Wrong `toolkit-root` input | Pass the resolved `.copilot-toolkit/build/.github` or self-hosted `build/.github` root; missing builds must stop, never fall back to source. |
+| Subagent fails with "skill file not found" | Wrong `toolkit-root` input | Pass the resolved toolkit runtime directory (`.copilot-toolkit/build`, self-hosted `build`, or the installed plugin directory); missing builds must stop, never fall back to source. |
 | Toolkit slash command (`/pr-review`, `/work`, etc.) starts but no MCP tools fire | The registry names an MCP server the session does not have | Configure that server for the session and use its actual name in the registry entry (see **MCP servers** below). |
 
 ---

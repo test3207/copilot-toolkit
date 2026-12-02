@@ -22,7 +22,7 @@ test('rollback documentation hands off by target capability before editor verifi
   assert.match(rollback, /node \.copilot-toolkit\/install\/init\.mjs --build/);
   assert.match(rollback, /Built package[^\n]*\n[^\n]*`node \.copilot-toolkit\/install\/init\.mjs`/);
   assert.match(rollback, /Historical source-only[\s\S]*target tag's own setup/);
-  assert.match(rollback, /remove or disable[\s\S]*newer[\s\S]*build\/\.github\//);
+  assert.match(rollback, /remove or disable[\s\S]*newer[\s\S]*build\/skills/);
   assert.match(rollback, /Preserve unrelated[\s\S]*false/);
   assert.match(rollback, /Reload VS Code[\s\S]*selected[\s\S]*runtime/);
   assert.ok(rollback.indexOf('checkout vX.Y.Z-previous') < rollback.indexOf('install/init.mjs --build'));
@@ -104,7 +104,7 @@ test('minimal consumer initializes without source or npm and is byte-idempotent'
   const result = await initialize(options);
   assert.equal(result.ready, true);
   const before = fs.readFileSync(settings);
-  assert.equal(JSON.parse(before)['chat.agentSkillsLocations']['.copilot-toolkit/build/.github/skills'], true);
+  assert.equal(JSON.parse(before)['chat.agentSkillsLocations']['.copilot-toolkit/build/skills'], true);
   await initialize(options);
   assert.deepEqual(fs.readFileSync(settings), before);
   assert.equal(fs.existsSync(path.join(options.mount, 'scripts')), false);
@@ -133,7 +133,7 @@ test('JSONC missing maps preserve compact property bytes', async context => {
         const parsed = jsonc.parse(output.replace(/^\uFEFF/, ''), errors, { allowTrailingComma: true });
         assert.deepEqual(errors, []);
         for (const [index, key] of maps.entries()) {
-          assert.equal(parsed[key][`.copilot-toolkit/build/.github/${directories[index]}`], index >= count);
+          assert.equal(parsed[key][`.copilot-toolkit/build/${directories[index]}`], index >= count);
           if (index < count) assert.ok(output.includes('"custom" : false'));
         }
         if (multiline) {
@@ -150,7 +150,7 @@ test('JSONC missing maps preserve compact property bytes', async context => {
   fs.writeFileSync(path.join(options.mount, '.vscode/settings.json'), original);
   const prepared = prepareSettings(options.mount, options.mount);
   assert.ok(prepared.after.toString().includes('".github/skills" : false, "custom" : [1,  2]'));
-  assert.equal(jsonc.parse(prepared.after.toString())['chat.agentSkillsLocations']['build/.github/skills'], true);
+  assert.equal(jsonc.parse(prepared.after.toString())['chat.agentSkillsLocations']['build/skills'], true);
   prepared.write();
   assert.deepEqual(prepareSettings(options.mount, options.mount).after, prepared.after);
 });
@@ -166,7 +166,7 @@ test('JSONC preserves BOM, CRLF, comments, unknown keys and disabled toolkit ent
   assert.ok(text.includes('\r\n\t// keep this comment'));
   assert.ok(text.includes('"other": {"secret": "not logged"}'));
   assert.ok(text.includes('"custom": true'));
-  assert.match(text, /"\.copilot-toolkit\/build\/\.github\/skills": false/);
+  assert.match(text, /"\.copilot-toolkit\/build\/skills": false/);
   assert.doesNotMatch(text, /"\.copilot-toolkit\/\.github\/skills"/);
   await initialize(options);
   assert.equal(fs.readFileSync(settings, 'utf8'), text);
@@ -176,14 +176,14 @@ test('JSONC preserves the adjacent consumer comment with and without legacy migr
   const options = await fixture(context);
   fs.mkdirSync(path.join(options.consumerRoot, '.vscode'));
   const settings = path.join(options.consumerRoot, '.vscode/settings.json');
-  for (const discovery of ['.copilot-toolkit/build/.github/skills', '.copilot-toolkit/.github/skills']) {
+  for (const discovery of ['.copilot-toolkit/build/skills', '.copilot-toolkit/build/.github/skills', '.copilot-toolkit/.github/skills']) {
     const original = '{\r\n  "chat.agentSkillsLocations": {\r\n' +
       `    "${discovery}": false,\r\n` +
       '    // consumer discovery must survive\r\n    "custom": true,\r\n  },\r\n' +
-      '  "chat.agentFilesLocations": {".copilot-toolkit/build/.github/agents": true}\r\n}\r\n';
+      '  "chat.agentFilesLocations": {".copilot-toolkit/build/agents": true}\r\n}\r\n';
     fs.writeFileSync(settings, original);
     const prepared = prepareSettings(options.consumerRoot, options.mount);
-    assert.equal(prepared.after.toString(), original.replace(discovery, '.copilot-toolkit/build/.github/skills'));
+    assert.equal(prepared.after.toString(), original.replace(discovery, '.copilot-toolkit/build/skills'));
     prepared.write();
     assert.deepEqual(prepareSettings(options.consumerRoot, options.mount).after, prepared.after);
   }
@@ -230,11 +230,11 @@ test('JSONC duplicate migration preserves comment tokens and first, middle, last
   for (const position of [0, 1, 2]) {
     for (const trailing of ['', ',']) {
       for (const enabled of [true, false]) {
-        for (const existing of ['.copilot-toolkit/build/.github/skills', './.copilot-toolkit/.github/skills']) {
+        for (const existing of ['.copilot-toolkit/build/skills', '.copilot-toolkit/build/.github/skills', './.copilot-toolkit/.github/skills']) {
           const entries = [`    "${existing}": ${enabled}`, '    // custom leading\n    "custom": {"unchanged": true}'];
           entries.splice(position, 0, `    // legacy leading\n    ".copilot-toolkit/.github/skills" /* key */ : /* value */ ${enabled} /* tail */`);
           const original = '\uFEFF{\n  "chat.agentSkillsLocations": {\n' + entries.join(',\n') + trailing + '\n    // closing\n  },\n' +
-            '  "chat.agentFilesLocations": {".copilot-toolkit/build/.github/agents": true}\n}\n';
+            '  "chat.agentFilesLocations": {".copilot-toolkit/build/agents": true}\n}\n';
           const input = enabled ? original : original.replaceAll('\n', '\r\n');
           fs.writeFileSync(settings, input);
           const prepared = prepareSettings(options.consumerRoot, options.mount);
@@ -243,7 +243,7 @@ test('JSONC duplicate migration preserves comment tokens and first, middle, last
           const parsed = jsonc.parse(output.slice(1), errors, { allowTrailingComma: true });
           assert.deepEqual(errors, [], `position=${position}, trailing=${trailing}, existing=${existing}`);
           assert.deepEqual(parsed['chat.agentSkillsLocations'], {
-            '.copilot-toolkit/build/.github/skills': enabled, custom: { unchanged: true },
+            '.copilot-toolkit/build/skills': enabled, custom: { unchanged: true },
           });
           assert.equal(output[0], '\uFEFF');
           assert.deepEqual(comments(output), comments(input));
@@ -261,7 +261,9 @@ test('malformed or ambiguous settings do not change the active package', async c
   const options = await fixture(context);
   fs.mkdirSync(path.join(options.consumerRoot, '.vscode'));
   for (const text of ['{', '{"chat.agentSkillsLocations": []}', '{"chat.agentSkillsLocations": {}, "chat.agentSkillsLocations": {}}',
-    '{"chat.agentSkillsLocations": {".copilot-toolkit/.github/skills": false, ".copilot-toolkit/build/.github/skills": true}}']) {
+    '{"chat.agentSkillsLocations": {".copilot-toolkit/.github/skills": false, ".copilot-toolkit/build/.github/skills": true}}',
+    '{"chat.agentSkillsLocations": {".copilot-toolkit/.github/skills": false, ".copilot-toolkit/build/skills": true}}',
+    '{"chat.agentSkillsLocations": {".copilot-toolkit/build/.github/skills": false, ".copilot-toolkit/build/skills": true}}']) {
     fs.writeFileSync(path.join(options.consumerRoot, '.vscode/settings.json'), text);
     await assert.rejects(initialize(options));
     assert.equal(fs.readFileSync(path.join(options.consumerRoot, '.vscode/settings.json'), 'utf8'), text);
@@ -275,9 +277,38 @@ test('self-hosting disables source discovery without disabling the built runtime
   prepared.write();
   const value = JSON.parse(prepared.after);
   assert.equal(value['chat.agentSkillsLocations']['.github/skills'], false);
-  assert.equal(value['chat.agentSkillsLocations']['build/.github/skills'], true);
+  assert.equal(value['chat.agentSkillsLocations']['build/skills'], true);
   assert.equal((await initialize({ ...options, consumerRoot: options.mount })).ready, true);
   assert.deepEqual(prepareSettings(options.mount, options.mount).after, prepared.after);
+});
+
+test('init migrates legacy build/.github discovery to the plugin layout and is idempotent', async context => {
+  const options = await fixture(context);
+  for (const [consumerRoot, original, expected] of [
+    [options.consumerRoot,
+      '{\n  // keep\n  "chat.agentSkillsLocations": {".copilot-toolkit/build/.github/skills": true, "custom": true},\n' +
+      '  "chat.agentFilesLocations": {".copilot-toolkit/build/.github/agents": false}\n}\n',
+      { 'chat.agentSkillsLocations': { '.copilot-toolkit/build/skills': true, custom: true },
+        'chat.agentFilesLocations': { '.copilot-toolkit/build/agents': false } }],
+    [options.mount,
+      '{\n  // keep\n  "chat.agentSkillsLocations": {".github/skills": false, "build/.github/skills": true},\n' +
+      '  "chat.agentFilesLocations": {".github/agents": false, "build/.github/agents": true}\n}\n',
+      { 'chat.agentSkillsLocations': { '.github/skills': false, 'build/skills': true },
+        'chat.agentFilesLocations': { '.github/agents': false, 'build/agents': true } }],
+  ]) {
+    const settings = path.join(consumerRoot, '.vscode/settings.json');
+    fs.mkdirSync(path.dirname(settings), { recursive: true });
+    fs.writeFileSync(settings, original);
+    assert.equal((await initialize({ ...options, consumerRoot })).ready, true);
+    const migrated = fs.readFileSync(settings, 'utf8');
+    const errors = [];
+    assert.deepEqual(jsonc.parse(migrated, errors, { allowTrailingComma: true }), expected, migrated);
+    assert.deepEqual(errors, []);
+    assert.ok(migrated.startsWith('{\n  // keep\n'), migrated);
+    assert.doesNotMatch(migrated, /build\/\.github/);
+    await initialize({ ...options, consumerRoot });
+    assert.equal(fs.readFileSync(settings, 'utf8'), migrated);
+  }
 });
 
 test('a consumer directly inside the toolkit mount is rejected without any writes', async context => {

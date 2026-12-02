@@ -11,20 +11,28 @@
 // above the opening fence:  <!-- lint-recipes: allow <reason> -->
 //
 // Usage:
-//   node lint-recipes.mjs [<path> ...]      (no path = this toolkit's own .github, regardless of cwd)
+//   node lint-recipes.mjs [<path> ...]      (no path = this toolkit's own recipes, regardless of cwd:
+//                                            ../.github in a source checkout, ../skills and ../agents in a built runtime)
 //
 // stdout = one `<file>:<line>: <reason>` per flagged fenced block.
 // Exit codes: 0 = clean | 1 = >=1 violation | 2 = bad usage / path not found.
 
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const RECIPE_LANGS = new Set(['pwsh', 'powershell', 'bash', 'sh', 'shell']);
 
 const paths = process.argv.slice(2).filter((a) => !a.startsWith('--'));
+const runtimeRoots = [];
 // Script-relative so a no-arg run always targets this toolkit's own tree, whatever the cwd.
-if (paths.length === 0) paths.push(resolve(dirname(fileURLToPath(import.meta.url)), '../.github'));
+if (paths.length === 0) {
+  const here = dirname(fileURLToPath(import.meta.url));
+  const source = resolve(here, '../.github');
+  if (existsSync(source)) paths.push(source);
+  else for (const name of ['skills', 'agents']) runtimeRoots.push(resolve(here, '..', name));
+  paths.push(...runtimeRoots);
+}
 
 function fail(code, message) {
   console.error(JSON.stringify({ error: message }));
@@ -46,8 +54,9 @@ function walk(p, acc) {
 // Proxy for "is a recipe", not a definition: everything under .github/ counts, because that is where recipes live.
 function isRecipeFile(p) {
   // Resolved, not raw: a relative argument from inside .github/ would otherwise carry no segment to match and scan nothing.
-  const norm = resolve(p).split(sep).join('/');
-  return /(^|\/)\.github\//.test(norm);
+  const absolute = resolve(p);
+  if (runtimeRoots.some((root) => absolute.startsWith(root + sep))) return true;
+  return /(^|\/)\.github\//.test(absolute.split(sep).join('/'));
 }
 
 // '' if the block is a single host command (OK); else a short reason string.
