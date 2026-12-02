@@ -282,7 +282,7 @@ test('staged build is a plugin and its skills and agents name no legacy runtime 
   assert.ok(files.includes('skills/work/SKILL.md') && files.includes('agents/work-implementer.agent.md'));
   assert.deepEqual(fileSet(runtime, 'agents').filter(relative => !relative.endsWith('.agent.md')), []);
   for (const relative of files) {
-    assert.doesNotMatch(fs.readFileSync(path.join(runtime, relative), 'utf8'), /\.copilot-toolkit\/build\/|build\/\.github/, relative);
+    assert.doesNotMatch(fs.readFileSync(path.join(runtime, relative), 'utf8'), /\.copilot-toolkit\/build\/|build\/\.github|node \{toolkit-root\}/, relative);
   }
 });
 
@@ -297,9 +297,9 @@ test('provenance version 1 is rejected', async context => {
 
 test('recipe gate instructions pair the built executable with explicit authoring inputs', () => {
   const skill = fs.readFileSync(path.join(sourceRoot, '.github/skills/tool-dev/SKILL.md'), 'utf8');
-  assert.ok(skill.includes('node {toolkit-root}/scripts/lint-recipes.mjs .copilot-toolkit/.github'));
-  assert.ok(skill.includes('node {toolkit-root}/scripts/lint-recipes.mjs .github` from the toolkit root'));
-  assert.ok(skill.includes('node {toolkit-root}/scripts/lint-recipes.mjs .github` from that consumer root'));
+  assert.ok(skill.includes('node "{toolkit-root}/scripts/lint-recipes.mjs" .copilot-toolkit/.github'));
+  assert.ok(skill.includes('node "{toolkit-root}/scripts/lint-recipes.mjs" .github` from the toolkit root'));
+  assert.ok(skill.includes('node "{toolkit-root}/scripts/lint-recipes.mjs" .github` from that consumer root'));
   assert.match(skill, /actual repo.*being edited/);
   assert.match(skill, /do not rebuild/i);
 });
