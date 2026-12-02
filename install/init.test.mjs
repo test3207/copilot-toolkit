@@ -834,6 +834,33 @@ test('a failed init restores the previous package and leaves no partial install'
   assert.deepEqual(fs.readdirSync(fixture.consumerRoot), ['.vscode']);
 });
 
+test('work saved to the package while vendoring stops the replacement', async context => {
+  const fixture = vendorFixture(context);
+  assert.equal(fixture.vendor(fixture.script, '--ref', 'v9.9.9').status, 0);
+  const late = path.join(fixture.mount, 'late.md');
+  const { vendorPackage } = await import('./vendor-package.mjs');
+  const mkdtemp = fs.mkdtempSync;
+  context.mock.method(fs, 'mkdtempSync', (prefix, ...args) => {
+    if (path.basename(prefix) === '.copilot-toolkit-next-') fs.writeFileSync(late, 'saved during the build\n');
+    return mkdtemp(prefix, ...args);
+  });
+  await assert.rejects(vendorPackage({ ref: 'v9.9.9', repo: fixture.upstream, consumerRoot: fixture.consumerRoot }),
+    /does not own: late\.md[\s\S]* The previous package is restored\.$/);
+  assert.equal(fs.readFileSync(late, 'utf8'), 'saved during the build\n');
+  assert.deepEqual(fs.readdirSync(fixture.consumerRoot).sort(), ['.copilot-toolkit', '.vscode']);
+});
+
+test('vendoring ignores inherited Git repository and configuration selectors', async context => {
+  const fixture = vendorFixture(context);
+  const foreign = path.join(fixture.root, 'foreign.gitconfig');
+  fs.writeFileSync(foreign, '');
+  const result = execute(process.execPath, [fixture.script, '--repo', fixture.upstream, '--consumer-root', fixture.consumerRoot,
+    '--ref', 'v9.9.9'], fixture.root, { ...process.env, GIT_CONFIG: foreign, GIT_DIR: path.join(fixture.root, 'missing.git') });
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(fs.readFileSync(foreign, 'utf8'), '');
+  assert.equal(validatePackage(fixture.mount).sourceCommit, fixtureGit(fixture.upstream, 'rev-parse', 'HEAD'));
+});
+
 test('a failed restore keeps the previous package instead of cleaning up its backup', async context => {
   const fixture = vendorFixture(context);
   assert.equal(fixture.vendor(fixture.script, '--ref', 'v9.9.9').status, 0);

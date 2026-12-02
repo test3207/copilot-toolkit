@@ -23,7 +23,14 @@ import { pathToFileURL } from 'node:url';
 
 const mountName = '.copilot-toolkit';
 const attributes = '* -text\n';
-const repositoryEnv = /^GIT_(DIR|WORK_TREE|COMMON_DIR|INDEX_FILE|OBJECT_DIRECTORY|ALTERNATE_OBJECT_DIRECTORIES|NAMESPACE|CEILING_DIRECTORIES|PREFIX)$/i;
+// The same repository and configuration selectors that scripts/build.mjs strips.
+const repositoryEnv = new Set([
+  'GIT_DIR', 'GIT_WORK_TREE', 'GIT_COMMON_DIR', 'GIT_INDEX_FILE', 'GIT_OBJECT_DIRECTORY',
+  'GIT_ALTERNATE_OBJECT_DIRECTORIES', 'GIT_QUARANTINE_PATH', 'GIT_NAMESPACE',
+  'GIT_SHALLOW_FILE', 'GIT_GRAFT_FILE', 'GIT_REPLACE_REF_BASE', 'GIT_PREFIX',
+  'GIT_INTERNAL_SUPER_PREFIX', 'GIT_IMPLICIT_WORK_TREE', 'GIT_CEILING_DIRECTORIES',
+  'GIT_DISCOVERY_ACROSS_FILESYSTEM', 'GIT_TEMPLATE_DIR', 'GIT_CONFIG',
+]);
 
 export function parseArguments(values) {
   const flags = { '--ref': 'ref', '--repo': 'repo', '--consumer-root': 'consumerRoot' };
@@ -41,7 +48,7 @@ export function parseArguments(values) {
 }
 
 function git(cwd, args) {
-  const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !repositoryEnv.test(key)));
+  const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !repositoryEnv.has(key.toUpperCase())));
   const result = spawnSync(process.platform === 'win32' ? 'git.exe' : 'git', ['--no-pager', ...args], {
     cwd, encoding: 'utf8', timeout: 120000, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'],
     env: { ...env, GIT_TERMINAL_PROMPT: '0' },
@@ -117,6 +124,8 @@ export async function vendorPackage({ ref, repo, consumerRoot }) {
     if (previous) {
       backup = fs.mkdtempSync(path.join(consumerRoot, `${mountName}-previous-`));
       fs.renameSync(mount, path.join(backup, mountName));
+      // The fetch and build take a while; work saved in the meantime must stop the replacement.
+      await inspectExisting(path.join(backup, mountName));
     }
     fs.renameSync(next, mount);
     next = null;

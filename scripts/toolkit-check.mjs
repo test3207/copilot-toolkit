@@ -63,7 +63,8 @@ for (let i = 2; i < process.argv.length; i++) {
 }
 
 const consumerRoot = arg('--consumer-root', '.');
-const repo = arg('--repo', 'https://github.com/test3207/copilot-toolkit.git');
+const canonicalRepo = 'https://github.com/test3207/copilot-toolkit.git';
+const repo = arg('--repo', canonicalRepo);
 const mountPath = arg('--mount-path', '.copilot-toolkit');
 const lockFile = arg('--lock-file', '.copilot-toolkit/.sync-lock');
 
@@ -250,7 +251,8 @@ if (currentTag === latest) {
     if (!packaged) {
       console.log(`  Download install/vendor-package.mjs from ${latest} to the consumer root; see "Install as a vendored package" in INSTALL.md.`);
     }
-    console.log(`  node ${packaged ? `${mountPath}/install/` : ''}vendor-package.mjs --ref ${latest}`);
+    const repoOption = repo === canonicalRepo ? '' : ` --repo "${repo}"`;
+    console.log(`  node ${packaged ? `${mountPath}/install/` : ''}vendor-package.mjs --ref ${latest}${repoOption}`);
     console.log(`  git add ${mountPath} .vscode/settings.json`);
     console.log(`  git commit -m "Upgrade vendored copilot-toolkit -> ${latest}"`);
   } else {
