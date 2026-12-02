@@ -128,7 +128,7 @@ After user acknowledges the implementation summary:
 - Stage + commit + push from the main agent (implementer left a clean diff).
 - Create PR (MCP: `repo_create_pull_request` for ADO; `gh pr create` for GitHub)
   - For ADO: repository ID = `repo-guid` from registry (not repo name); target branch = `branch` from registry; MCP server = `ado-repo-server` from registry.
-  - For GitHub: `gh pr create --repo <github-repo> --base <branch> --head <feature-branch>`; PR body includes `provider.prDescriptionLink(itemId)` (e.g. `Closes #42` for auto-close).
+  - For GitHub: `gh pr create --repo <github-owner>/<github-repo> --base <branch> --head <feature-branch>`; PR body includes `provider.prDescriptionLink(itemId)` (e.g. `Closes #42` for auto-close).
 - **Tracked-item linking**: call provider `linkPR(itemId, prUrl)`. ADO provider links via MCP relation when `ado-repo-server == ado-wi-server`, else falls back to manual cross-paste. GitHub provider relies on the `Closes #<id>` line already in the PR body — no extra call.
 - **PR Description**:
   - IF registry has `pr-template`: read template, copy verbatim, fill placeholders

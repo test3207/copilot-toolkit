@@ -94,8 +94,10 @@ The built runtime is a Copilot agent plugin, published to the marketplace
 `test3207/agent-plugins-marketplace`.
 
 **Prereqs**: VS Code with the Copilot harness and agent plugins enabled
-(`chat.plugins.enabled`), Node.js 24+ and Git on PATH, plus `gh` or `az` as
-the workflow you use requires.
+(`chat.plugins.enabled`), Node.js 24+ and Git on PATH, PowerShell 7 (`pwsh`) on
+Windows (`scripts/run-safe.mjs` does not fall back to Windows PowerShell), plus
+`gh` or `az` as the workflow you use requires. A plugin install runs no init
+diagnostics, so check these yourself.
 
 1. Add the marketplace, either in the `chat.plugins.marketplaces` setting or
    through the Agent Customizations editor (Browse, then Configure Marketplaces).
@@ -113,7 +115,9 @@ Consumer-owned files still live in the workspace:
   per-host fields are defined in the plugin's `skills/onboard-repo/SKILL.md` and
   the `registryTemplate` of `skills/onboard-repo/providers/<host>.md`;
   `/onboard-repo` itself mounts other repositories as submodules and is not
-  needed for this. `/pr-review` also works without a registry: it derives the
+  needed for this. Set `issue-tracker` to where tracked items live (`/work`
+  defaults to `ado`), and replace the `build` placeholder with the command that
+  builds and tests the repository (`/dep-audit` runs it to verify fixes). `/pr-review` also works without a registry: it derives the
   repository from the git remote and an optional `.github/pr-review.json`.
 * Review settings (`.github/pr-review.json`, `.github/pr-review.local/`),
   project instructions and workflow outputs.

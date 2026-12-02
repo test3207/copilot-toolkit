@@ -8,7 +8,8 @@ Concrete implementation of the issue-tracker contract for GitHub Issues. Uses th
 
 | Field | Notes |
 | ----- | ----- |
-| `github-repo` | `<owner>/<repo>` (e.g. `octocat/Hello-World`) |
+| `github-owner` | repository owner (user or org), e.g. `octocat` |
+| `github-repo` | repository short name, e.g. `Hello-World`. The same two fields serve `/pr-review`; recipes below pass `<github-owner>/<github-repo>` to `gh`. |
 | `github-host` | (optional) GitHub Enterprise hostname; omit for public github.com |
 | `feature-label` | (optional) label that marks abstract `feature`; default `feature` |
 | `bug-label` | (optional) label that marks abstract `bug`; default `bug` |
@@ -30,7 +31,7 @@ Return `{ id, providerHint: "github", owner, repo }`. Otherwise `null`.
 ### `getItem(id)`
 
 ```bash
-gh issue view <id> --repo <github-repo> --json number,title,body,labels,assignees,comments,projectItems,url
+gh issue view <id> --repo <github-owner>/<github-repo> --json number,title,body,labels,assignees,comments,projectItems,url
 ```
 
 Map response:
@@ -48,7 +49,7 @@ Map response:
 
 ```bash
 gh issue create \
-  --repo <github-repo> \
+  --repo <github-owner>/<github-repo> \
   --title "<title>" \
   --body  "<body>" \
   --label "<map type: feature→<feature-label>, bug→<bug-label>>"
@@ -59,7 +60,7 @@ Capture stdout — `gh` prints the new issue URL on the last line; parse `<id>` 
 IF `parentId` set (or resolved from `default-parent-issue`):
 
 ```bash
-gh issue edit <parentId> --repo <github-repo> --add-body "- [ ] #<newId>"
+gh issue edit <parentId> --repo <github-owner>/<github-repo> --add-body "- [ ] #<newId>"
 ```
 
 (Or, if the repo opts into native sub-issues: `gh api /repos/{owner}/{repo}/issues/{parentId}/sub_issues -f sub_issue_id=<newId>` — provider may upgrade per-repo.)
@@ -73,7 +74,7 @@ For each item: call `createItem({ ...item, parentId })` sequentially. Collect id
 ### `addComment(id, body)`
 
 ```bash
-gh issue comment <id> --repo <github-repo> --body "<body>"
+gh issue comment <id> --repo <github-owner>/<github-repo> --body "<body>"
 ```
 
 ### `linkPR(itemId, prUrl)`
@@ -108,5 +109,5 @@ If consumer has 1:1 issue-repo : code-repo mapping, this step is skipped.
 ## GHE / corporate gotchas
 
 - `gh` CLI honors `GH_HOST` env var or `gh auth login --hostname` for GHE. Provider operations assume the user has already authenticated against the correct host.
-- Some GHE installs disable Issues per-repo; verify with `gh repo view <github-repo> --json hasIssuesEnabled` before declaring this provider in registry.
+- Some GHE installs disable Issues per-repo; verify with `gh repo view <github-owner>/<github-repo> --json hasIssuesEnabled` before declaring this provider in registry.
 - Public-github org SSO: if `gh` returns 401 for a public org, the user needs `gh auth refresh -h github.com -s read:org` once.

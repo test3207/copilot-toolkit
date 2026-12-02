@@ -160,6 +160,11 @@ if (!mode) {
   process.exit(1);
 }
 
+if (mode === 'sync') {
+  say('Sync mode is retired and provides no usable runtime. Follow "Migrating from sync mode" in INSTALL.md,');
+  say('then install the copilot-toolkit plugin or mount the submodule.');
+}
+
 // --- upstream tag list ---------------------------------------------------
 
 say(`Querying upstream tags (${repo}) ...`);
@@ -215,8 +220,7 @@ if (currentTag === latest) {
   console.log('');
   console.log('To upgrade:');
   if (mode === 'sync') {
-    console.log('  Sync mode is retired. Follow "Migrating from sync mode" in INSTALL.md, then install');
-    console.log(`  the copilot-toolkit plugin or mount the submodule at ${latest}.`);
+    console.log(`  Migrate from sync mode first (see the notice above), then install ${latest}.`);
   } else {
     console.log(`  git -C ${mountPath} fetch --tags`);
     console.log(`  git -C ${mountPath} checkout ${latest}`);

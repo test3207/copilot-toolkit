@@ -51,8 +51,8 @@ or auth prompt = silent hang.
   pending).
 - Wrap unknown-duration / external commands in `<toolkit-root>/scripts/run-safe.mjs` (hard
   timeout + closed stdin + pager defang). `<toolkit-root>` is `.copilot-toolkit/build` for a
-  submodule mount, or the installed plugin directory (the directory two levels above any
-  toolkit skill's `SKILL.md`).
+  submodule mount, or the installed plugin directory (two levels above a toolkit skill's own
+  directory; it holds `plugin.json` and `scripts/`).
   - Usage: `node "<toolkit-root>/scripts/run-safe.mjs" --command "<cmd>" --timeout-sec <n>`
   - Returns `124` on timeout (process killed).
   - The child shell is PowerShell 7 on Windows and `/bin/sh` on POSIX, so a command written
