@@ -1,11 +1,12 @@
 # Installing copilot-toolkit in a consumer repo
 
-Two install channels are supported:
+Three install channels are supported:
 
 | Channel | Update mechanism | When to pick |
 | --- | --- | --- |
-| **Plugin** | Install `copilot-toolkit` from the marketplace `test3207/agent-plugins-marketplace`; VS Code plugin updates | Default for consumers. No mount and no build. |
-| **Submodule** | Explicit Git revision selection, followed by explicit build/init | Source maintainers, and consumers who pin a revision in their own repository. Source changes do not change the active runtime until a successful build. |
+| **Plugin** | Install `copilot-toolkit` from the marketplace `test3207/agent-plugins-marketplace`; VS Code plugin updates | Default for consumers. No mount and no build. A plugin install is per user, so a repository cannot pin its version. |
+| **Submodule** | Explicit Git revision selection, followed by explicit build/init | Source maintainers. Source changes do not change the active runtime until a successful build, and every clone must build. |
+| **Vendored package** | `install/vendor-package.mjs --ref <tag>` builds a tag and commits the result into the consumer repository | Consumers that need one exact version on every machine, with the files in their repository, and no plugin install or build per clone. |
 
 Sync mode is retired; see [Migrating from sync mode](#migrating-from-sync-mode).
 
@@ -13,7 +14,7 @@ The toolkit's slash commands (`/work`, `/pr-review`, `/dep-audit`, `/tool-dev`,
 `/onboard-repo`) are user-invocable skills; no prompt files are shipped. A plugin
 install prefixes them, for example `/copilot-toolkit:work`.
 
-A submodule mount uses:
+A submodule mount or a vendored package uses:
 
 * Mount path: `.copilot-toolkit/` (relative to consumer repo root).
 * Settings snippet: `.vscode/settings.json` entries in
@@ -85,8 +86,9 @@ software installation, login, token printing or remote-update probe is performed
 
 Reload VS Code after initialization. Verify the ignored build is explicitly
 discovered, source discovery is excluded, and a representative command loads
-the built path. Filesystem validation is not editor acceptance. Release-asset
-delivery remains planned; the plugin marketplace below is the published channel.
+the built path. Filesystem validation is not editor acceptance. A vendored
+package is a built package committed to the consumer repository; see
+[Install as a vendored package](#install-as-a-vendored-package).
 
 ## Install as a plugin
 
@@ -126,6 +128,47 @@ Update or uninstall the plugin in the Agent Customizations editor (Plugins), or
 run **Chat: Update Plugins**. Use one channel per workspace: with a workspace
 mount also enabled, VS Code 1.148 lists only the plugin copy of the skills, so
 the mount's local build is ignored.
+
+## Install as a vendored package
+
+A vendored package is the built runtime plus its init, committed to the consumer
+repository. Every clone has the pinned version: no plugin install and no build.
+
+**Prereqs**: Node.js 24+ and Git on PATH, and network access to the toolkit
+repository while vendoring.
+
+From the consumer root:
+
+```pwsh
+Invoke-WebRequest "https://raw.githubusercontent.com/test3207/copilot-toolkit/<tag>/install/vendor-package.mjs" -OutFile vendor-package.mjs
+node vendor-package.mjs --ref <tag>
+Remove-Item vendor-package.mjs
+git add .copilot-toolkit .vscode/settings.json
+git commit -m "Vendor copilot-toolkit <tag>"
+```
+
+On a POSIX shell, download with `curl -fsSLo vendor-package.mjs <url>`. If the
+tag predates the script, download it from `main`; it vendors any tag that has
+`scripts/build.mjs`. `--ref` also accepts a full commit SHA.
+
+The script fetches `<tag>` into a temporary checkout without line-ending
+conversion and builds it with that revision's own builder. It writes the package
+to `.copilot-toolkit/`: `build/`, the `install/` bootstrap and a `.gitattributes`
+that keeps the committed bytes unconverted, so they match the recorded hashes on
+every checkout. It then runs the package's init, which merges the discovery maps
+into `.vscode/settings.json`. `build/provenance.json` records the source commit.
+
+* **Update or roll back**: `node .copilot-toolkit/install/vendor-package.mjs --ref <tag>`,
+  then commit `.copilot-toolkit` and `.vscode/settings.json`. The script replaces
+  `.copilot-toolkit/` only when it is an unmodified vendored package; a Git
+  checkout, edited package files or files the package does not own stop it with
+  no changes. If init fails, the previous package is restored.
+* **Uninstall**: delete `.copilot-toolkit/`, remove the toolkit entries from the
+  discovery maps in `.vscode/settings.json` by hand, and commit.
+
+Never edit vendored files; change the toolkit upstream and vendor again. Consumer
+files (registry, review settings, instructions) are the same as for a plugin
+install, listed above.
 
 ---
 
@@ -268,6 +311,12 @@ does not activate a new runtime.
 Apply updates in the Agent Customizations editor (Plugins, then Check for and
 Apply Updates) or run **Chat: Update Plugins**.
 
+### Vendored package
+
+Run `node .copilot-toolkit/install/vendor-package.mjs --ref <tag>` and commit
+`.copilot-toolkit` and `.vscode/settings.json`; see
+[Install as a vendored package](#install-as-a-vendored-package).
+
 **Verify**
 
 1. Reload VS Code.
@@ -306,6 +355,12 @@ git commit -m "Remove copilot-toolkit submodule"
 
 Uninstall `copilot-toolkit` in the Agent Customizations editor (Plugins).
 
+### Vendored package
+
+Delete `.copilot-toolkit/`, remove the toolkit entries from the discovery maps
+in `.vscode/settings.json` by hand, and commit. To roll back instead, vendor the
+earlier tag: the script builds it and runs that tag's init.
+
 ### Rolling back to a previous tag
 
 Submodule: `git -C .copilot-toolkit checkout vX.Y.Z-previous`, then
@@ -315,6 +370,9 @@ Plugin: configure the marketplace as `test3207/agent-plugins-marketplace#<commit
 using the full SHA of the marketplace commit that published the wanted version
 (its `plugins/copilot-toolkit/source.json` names the toolkit commit), then
 reinstall. VS Code installs plugins from that exact revision.
+
+Vendored package: run the script with the earlier tag, as above. It builds and
+initializes that tag itself, so the steps below do not apply.
 
 Checkout alone does not complete runtime rollback. Finish it
 with [Build and Init](#build-and-init); the commands are repeated here because
@@ -361,8 +419,8 @@ git commit -m "Remove copilot-toolkit (sync)"
 ```
 
 Uninstall removes `.copilot-toolkit/`, including local edits; its ownership,
-lock-path and link checks still apply. Then install the plugin or mount the
-submodule.
+lock-path and link checks still apply. Then install the plugin, mount the
+submodule or vendor the package.
 
 ---
 
@@ -371,6 +429,7 @@ submodule.
 | Symptom | Likely cause | Fix |
 | --- | --- | --- |
 | `/` menu doesn't show toolkit skills after init | Build missing, settings paths wrong or window not reloaded | Verify readiness, then reload. The skills and agents discovery maps must point at `.copilot-toolkit/build/skills` and `.copilot-toolkit/build/agents`. |
+| `vendor-package.mjs` stops with "local changes", "does not own" or "Git checkout" | `.copilot-toolkit/` was edited, holds other files, or is a submodule | Move your own files out and restore the package with `git checkout -- .copilot-toolkit`, then run it again. To switch from a submodule, remove the submodule first (Scenario 4). |
 | `git submodule update --remote` does nothing | `.gitmodules` has no `branch` entry pinned | `git config -f .gitmodules submodule..copilot-toolkit.branch vX.Y.Z` (then commit). |
 | Subagent fails with "skill file not found" | Wrong `toolkit-root` input | Pass the resolved toolkit runtime directory (`.copilot-toolkit/build`, self-hosted `build`, or the installed plugin directory); missing builds must stop, never fall back to source. |
 | Toolkit slash command (`/pr-review`, `/work`, etc.) starts but no MCP tools fire | The registry names an MCP server the session does not have | Configure that server for the session and use its actual name in the registry entry (see **MCP servers** below). |

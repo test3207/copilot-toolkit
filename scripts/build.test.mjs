@@ -85,6 +85,7 @@ templates/template-skill/SKILL.md
 const expectedBootstrap = `
 install/init.mjs
 install/runtime.mjs
+install/vendor-package.mjs
 install/vendor/jsonc-parser/LICENSE.md
 install/vendor/jsonc-parser/NOTICE.md
 install/vendor/jsonc-parser/README.md

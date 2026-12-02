@@ -8,7 +8,8 @@
 // Mode detection (in order):
 //   sync       - the lockfile exists at the consumer root (retired mode; the report points to migration)
 //   submodule  - .gitmodules at the consumer root has a mount-path entry
-//   none       - neither marker found (error)
+//   vendored   - the mount holds build/provenance.json and is not a Git checkout
+//   none       - no marker found (error)
 //
 // The script never mutates anything. It does not pull, fetch, sync, update submodule pointers,
 // write release notes, or change configuration. It is safe to run from any shell at any time.
@@ -150,25 +151,41 @@ if (isFile(lockFull)) {
   }
 }
 
+const provenanceFull = path.join(mountFull, 'build', 'provenance.json');
+let vendoredCommit = null;
+if (!mode && isFile(provenanceFull) && !fs.existsSync(path.join(mountFull, '.git'))) {
+  mode = 'vendored';
+  try {
+    vendoredCommit = JSON.parse(fs.readFileSync(provenanceFull, 'utf8')).sourceCommit;
+  } catch {}
+  if (typeof vendoredCommit !== 'string' || !/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(vendoredCommit)) {
+    say(`'${provenanceFull}' has no valid sourceCommit. Malformed.`);
+    process.exit(1);
+  }
+  currentCommit = vendoredCommit.slice(0, 7);
+}
+
 if (!mode) {
   if (gitMissing) {
     say('git was not found on PATH, so submodule mode could not be detected.');
     process.exit(1);
   }
   say(`No copilot-toolkit consumer mount detected at '${rootFull}'.`);
-  say(`  Expected either '${lockFile}' (sync mode) or a '${mountPath}' entry in .gitmodules (submodule mode).`);
+  say(`  Expected '${lockFile}' (sync mode), a '${mountPath}' entry in .gitmodules (submodule mode)`);
+  say(`  or '${mountPath}/build/provenance.json' (vendored mode).`);
   process.exit(1);
 }
 
 if (mode === 'sync') {
   say('Sync mode is retired and provides no usable runtime. Follow "Migrating from sync mode" in INSTALL.md,');
-  say('then install the copilot-toolkit plugin or mount the submodule.');
+  say('then install the copilot-toolkit plugin, mount the submodule or vendor the package.');
 }
 
 // --- upstream tag list ---------------------------------------------------
 
 say(`Querying upstream tags (${repo}) ...`);
-const lsRemote = git(['ls-remote', '--tags', '--refs', repo, 'refs/tags/v*']);
+// Without --refs, annotated tags also list their peeled commit as "<tag>^{}".
+const lsRemote = git(['ls-remote', '--tags', repo, 'refs/tags/v*']);
 if (lsRemote === null) {
   if (gitMissing) say('git was not found on PATH.');
   else if (gitTimedOut) say('git ls-remote timed out after 60s. The remote is unreachable or is waiting for credentials.');
@@ -177,9 +194,15 @@ if (lsRemote === null) {
 }
 
 const upstreamTags = [];
+const tagCommits = new Map();
 for (const line of lsRemote.split(/\r?\n/)) {
-  const m = /^[0-9a-f]+\s+refs\/tags\/(v\d+\.\d+\.\d+)$/i.exec(line);
-  if (m) upstreamTags.push(m[1]);
+  const m = /^([0-9a-f]+)\s+refs\/tags\/(v\d+\.\d+\.\d+)(\^\{\})?$/i.exec(line);
+  if (!m) continue;
+  if (!m[3]) upstreamTags.push(m[2]);
+  if (m[3] || !tagCommits.has(m[2])) tagCommits.set(m[2], m[1].toLowerCase());
+}
+if (mode === 'vendored') {
+  currentTag = [...tagCommits].find(([, commit]) => commit === vendoredCommit)?.[0] ?? '<untagged>';
 }
 
 if (upstreamTags.length === 0) {
@@ -221,6 +244,14 @@ if (currentTag === latest) {
   console.log('To upgrade:');
   if (mode === 'sync') {
     console.log(`  Migrate from sync mode first (see the notice above), then install ${latest}.`);
+  } else if (mode === 'vendored') {
+    const packaged = isFile(path.join(mountFull, 'install', 'vendor-package.mjs'));
+    if (!packaged) {
+      console.log(`  Download install/vendor-package.mjs from ${latest} to the consumer root; see "Install as a vendored package" in INSTALL.md.`);
+    }
+    console.log(`  node ${packaged ? `${mountPath}/install/` : ''}vendor-package.mjs --ref ${latest}`);
+    console.log(`  git add ${mountPath} .vscode/settings.json`);
+    console.log(`  git commit -m "Upgrade vendored copilot-toolkit -> ${latest}"`);
   } else {
     console.log(`  git -C ${mountPath} fetch --tags`);
     console.log(`  git -C ${mountPath} checkout ${latest}`);

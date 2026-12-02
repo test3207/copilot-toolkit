@@ -6,9 +6,9 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { test } from 'node:test';
 import jsonc from './vendor/jsonc-parser/lib/umd/main.js';
-import { stageBuild } from '../scripts/build.mjs';
+import { stageBuild, snapshotInputs } from '../scripts/build.mjs';
 import { initialize, prepareSettings, diagnostics } from './init.mjs';
-import { validatePackage, validateActiveRuntime, validateVendor, activateRuntime, hash, identity } from './runtime.mjs';
+import { validatePackage, validateActiveRuntime, validateVendor, activateRuntime, hash, identity, payloadPaths } from './runtime.mjs';
 
 const sourceRoot = fileURLToPath(new URL('../', import.meta.url));
 const diagnose = () => ({ tools: [], warnings: [] });
@@ -701,4 +701,130 @@ test('diagnostics bound probes, never expose captured credentials, and remain wa
   const initialized = await initialize({ ...options, diagnose() { throw new Error('optional failure'); } });
   assert.equal(initialized.ready, true);
   assert.match(initialized.warnings[0], /diagnostics failed/);
+});
+function execute(command, args, cwd, env = process.env) {
+  return spawnSync(command, args, { cwd, encoding: 'utf8', timeout: 180000, windowsHide: true,
+    stdio: ['ignore', 'pipe', 'pipe'], env: { ...env, GIT_TERMINAL_PROMPT: '0' } });
+}
+
+function fixtureGit(cwd, ...args) {
+  const result = execute(process.platform === 'win32' ? 'git.exe' : 'git', ['--no-pager', '-c', 'user.name=Fixture',
+    '-c', 'user.email=fixture@example.invalid', '-c', 'commit.gpgsign=false', '-c', 'tag.gpgsign=false', ...args], cwd);
+  assert.equal(result.status, 0, result.stderr);
+  return result.stdout.trim();
+}
+
+function listFiles(root, relative = '') {
+  return fs.readdirSync(path.join(root, relative), { withFileTypes: true }).flatMap(entry => {
+    const child = relative ? `${relative}/${entry.name}` : entry.name;
+    return entry.isDirectory() ? listFiles(root, child) : [child];
+  }).sort();
+}
+
+function vendorFixture(context) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'toolkit vendor \u6d4b\u8bd5 '));
+  context.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const upstream = path.join(root, 'upstream');
+  fixtureGit(root, 'init', '--quiet', upstream);
+  fixtureGit(upstream, 'config', 'core.autocrlf', 'false');
+  for (const [relative, bytes] of snapshotInputs(sourceRoot)) {
+    fs.mkdirSync(path.dirname(path.join(upstream, relative)), { recursive: true });
+    fs.writeFileSync(path.join(upstream, relative), bytes.toString('utf8').replaceAll('\r\n', '\n'));
+  }
+  const commit = message => {
+    fixtureGit(upstream, 'add', '--all');
+    fixtureGit(upstream, 'commit', '--quiet', '-m', message);
+    return fixtureGit(upstream, 'rev-parse', 'HEAD');
+  };
+  commit('A');
+  fixtureGit(upstream, 'tag', 'v9.9.9');
+  // A standalone copy proves the script runs as the single file a first install downloads.
+  const script = path.join(root, 'download', 'vendor-package.mjs');
+  fs.mkdirSync(path.dirname(script));
+  fs.copyFileSync(path.join(sourceRoot, 'install/vendor-package.mjs'), script);
+  const consumerRoot = path.join(root, 'consumer');
+  fs.mkdirSync(consumerRoot);
+  // A global core.autocrlf=true would turn a plain checkout's LF files into CRLF.
+  const globalConfig = path.join(root, 'global.gitconfig');
+  fs.writeFileSync(globalConfig, '[core]\n\tautocrlf = true\n');
+  const vendor = (entry, ...args) => execute(process.execPath, [entry, '--repo', upstream, '--consumer-root', consumerRoot, ...args],
+    root, { ...process.env, GIT_CONFIG_GLOBAL: globalConfig });
+  return { root, upstream, consumerRoot, mount: path.join(consumerRoot, '.copilot-toolkit'), script, commit, vendor,
+    settings: path.join(consumerRoot, '.vscode/settings.json') };
+}
+
+test('vendored package keeps blob bytes, records the fetched commit and is wired by its own init', async context => {
+  const fixture = vendorFixture(context);
+  const result = fixture.vendor(fixture.script, '--ref', 'v9.9.9');
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /Ready\.[\s\S]*Vendored copilot-toolkit \S+ \([0-9a-f]{40}\) from v9\.9\.9\./);
+  const manifest = validatePackage(fixture.mount);
+  assert.equal(manifest.sourceCommit, fixtureGit(fixture.upstream, 'rev-parse', 'HEAD'));
+  assert.equal(manifest.dirty, false);
+  assert.deepEqual(listFiles(fixture.mount), [...payloadPaths, 'build/provenance.json', '.gitattributes'].sort());
+  assert.equal(fs.readFileSync(path.join(fixture.mount, '.gitattributes'), 'utf8'), '* -text\n');
+  const skill = fs.readFileSync(path.join(fixture.mount, 'build/skills/work/SKILL.md'));
+  assert.deepEqual(skill, fs.readFileSync(path.join(fixture.upstream, '.github/skills/work/SKILL.md')));
+  assert.equal(skill.includes('\r'), false);
+  const settings = JSON.parse(fs.readFileSync(fixture.settings, 'utf8'));
+  assert.equal(settings['chat.agentSkillsLocations']['.copilot-toolkit/build/skills'], true);
+  assert.equal(settings['chat.agentFilesLocations']['.copilot-toolkit/build/agents'], true);
+  assert.deepEqual(fs.readdirSync(fixture.consumerRoot).sort(), ['.copilot-toolkit', '.vscode']);
+});
+
+test('the packaged script upgrades an unmodified package by commit and refuses to replace local work', async context => {
+  const fixture = vendorFixture(context);
+  assert.equal(fixture.vendor(fixture.script, '--ref', 'v9.9.9').status, 0);
+  const settings = fs.readFileSync(fixture.settings);
+  fs.appendFileSync(path.join(fixture.upstream, '.github/skills/work/SKILL.md'), '\nRevision B.\n');
+  const commitB = fixture.commit('B');
+  const upgraded = fixture.vendor(path.join(fixture.mount, 'install/vendor-package.mjs'), '--ref', commitB);
+  assert.equal(upgraded.status, 0, upgraded.stderr);
+  assert.match(upgraded.stdout, /replacing [0-9a-f]{40}\./);
+  assert.equal(validatePackage(fixture.mount).sourceCommit, commitB);
+  assert.match(fs.readFileSync(path.join(fixture.mount, 'build/skills/work/SKILL.md'), 'utf8'), /Revision B\.\n$/);
+  assert.deepEqual(fs.readFileSync(fixture.settings), settings);
+
+  const edited = path.join(fixture.mount, 'build/scripts/parse-input.mjs');
+  const original = fs.readFileSync(edited);
+  fs.appendFileSync(edited, '\n// local edit\n');
+  const changes = fixture.vendor(fixture.script, '--ref', 'v9.9.9');
+  assert.equal(changes.status, 1);
+  assert.match(changes.stderr, /local changes/);
+  assert.match(fs.readFileSync(edited, 'utf8'), /local edit/);
+  fs.writeFileSync(edited, original);
+  fs.writeFileSync(path.join(fixture.mount, 'notes.md'), 'mine\n');
+  const unowned = fixture.vendor(fixture.script, '--ref', 'v9.9.9');
+  assert.equal(unowned.status, 1);
+  assert.match(unowned.stderr, /does not own: notes\.md/);
+  fs.rmSync(path.join(fixture.mount, 'notes.md'));
+  fs.mkdirSync(path.join(fixture.mount, '.git'));
+  const checkout = fixture.vendor(fixture.script, '--ref', 'v9.9.9');
+  assert.equal(checkout.status, 1);
+  assert.match(checkout.stderr, /Git checkout or submodule/);
+  fs.rmSync(path.join(fixture.mount, '.git'), { recursive: true });
+  assert.equal(validatePackage(fixture.mount).sourceCommit, commitB);
+  assert.deepEqual(fs.readdirSync(fixture.consumerRoot).sort(), ['.copilot-toolkit', '.vscode']);
+  for (const args of [[], ['--ref'], ['--ref', 'v1', '--ref', 'v2'], ['--unknown', 'x']]) {
+    assert.equal(execute(process.execPath, [fixture.script, ...args], fixture.root).status, 2, args.join(' '));
+  }
+});
+
+test('a failed init restores the previous package and leaves no partial install', async context => {
+  const fixture = vendorFixture(context);
+  assert.equal(fixture.vendor(fixture.script, '--ref', 'v9.9.9').status, 0);
+  const before = validatePackage(fixture.mount);
+  fs.writeFileSync(fixture.settings, '{ malformed');
+  fs.appendFileSync(path.join(fixture.upstream, '.github/skills/work/SKILL.md'), '\nRevision B.\n');
+  fixture.commit('B');
+  const failed = fixture.vendor(fixture.script, '--ref', 'HEAD');
+  assert.equal(failed.status, 1);
+  assert.match(failed.stderr, /previous package is restored/);
+  assert.deepEqual(validatePackage(fixture.mount), before);
+  assert.equal(fs.readFileSync(fixture.settings, 'utf8'), '{ malformed');
+  fs.rmSync(fixture.mount, { recursive: true });
+  const fresh = fixture.vendor(fixture.script, '--ref', 'HEAD');
+  assert.equal(fresh.status, 1);
+  assert.match(fresh.stderr, /nothing was installed/);
+  assert.deepEqual(fs.readdirSync(fixture.consumerRoot), ['.vscode']);
 });

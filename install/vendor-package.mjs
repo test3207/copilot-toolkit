@@ -1,0 +1,171 @@
+#!/usr/bin/env node
+// Vendor a built copilot-toolkit package into a consumer repository.
+//
+// Usage, from the consumer root:
+//   node vendor-package.mjs --ref <tag|commit> [--consumer-root <path>] [--repo <url>]
+//
+// Fetches <ref> into a temporary checkout without line-ending conversion, builds it with that
+// revision's own builder and replaces <consumer-root>/.copilot-toolkit with the complete package:
+// build/ (the plugin runtime and its provenance) and the install/ bootstrap. A .gitattributes keeps
+// the committed bytes unconverted, so they keep matching the provenance hashes on every checkout.
+// The package's own init then wires discovery. An existing .copilot-toolkit is replaced only when
+// it is an unmodified vendored package.
+//
+// Keep this file self-contained: a first install runs it as a single downloaded file.
+//
+// Exit codes: 0 = vendored, 1 = failed (the previous package is kept), 2 = bad usage.
+
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+const mountName = '.copilot-toolkit';
+const attributes = '* -text\n';
+const repositoryEnv = /^GIT_(DIR|WORK_TREE|COMMON_DIR|INDEX_FILE|OBJECT_DIRECTORY|ALTERNATE_OBJECT_DIRECTORIES|NAMESPACE|CEILING_DIRECTORIES|PREFIX)$/i;
+
+export function parseArguments(values) {
+  const flags = { '--ref': 'ref', '--repo': 'repo', '--consumer-root': 'consumerRoot' };
+  const options = { repo: 'https://github.com/test3207/copilot-toolkit.git', consumerRoot: process.cwd() };
+  const seen = new Set();
+  for (let index = 0; index < values.length; index += 2) {
+    const key = flags[values[index]];
+    const value = values[index + 1];
+    if (!key || seen.has(key) || !value || value.startsWith('--')) throw new Error('Unknown, repeated or valueless option');
+    seen.add(key);
+    options[key] = value;
+  }
+  if (!options.ref) throw new Error('--ref is required');
+  return options;
+}
+
+function git(cwd, args) {
+  const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !repositoryEnv.test(key)));
+  const result = spawnSync(process.platform === 'win32' ? 'git.exe' : 'git', ['--no-pager', ...args], {
+    cwd, encoding: 'utf8', timeout: 120000, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'],
+    env: { ...env, GIT_TERMINAL_PROMPT: '0' },
+  });
+  if (result.error || result.status !== 0) {
+    throw new Error(`git ${args[0]} failed: ${(result.stderr || result.error?.message || '').trim()}`);
+  }
+  return result.stdout.trim();
+}
+
+function listFiles(root, relative = '') {
+  return fs.readdirSync(path.join(root, relative), { withFileTypes: true }).flatMap(entry => {
+    const child = relative ? `${relative}/${entry.name}` : entry.name;
+    if (entry.isSymbolicLink()) throw new Error(`${mountName} contains a link: ${child}`);
+    return entry.isDirectory() ? listFiles(root, child) : [child];
+  });
+}
+
+// Replacing the mount must not lose work: only an unmodified package, its local ignore files and
+// the attributes file written here may be present.
+async function inspectExisting(mount) {
+  const stat = fs.lstatSync(mount, { throwIfNoEntry: false });
+  if (!stat) return null;
+  if (!stat.isDirectory()) throw new Error(`${mountName} is not a directory`);
+  if (fs.existsSync(path.join(mount, '.git'))) throw new Error(`${mountName} is a Git checkout or submodule; remove it before vendoring`);
+  const runtime = path.join(mount, 'install', 'runtime.mjs');
+  if (!fs.existsSync(runtime)) throw new Error(`${mountName} is not a vendored package; remove it before vendoring`);
+  const { validatePackage } = await import(pathToFileURL(runtime).href);
+  let manifest;
+  try {
+    manifest = validatePackage(mount);
+  } catch (error) {
+    throw new Error(`${mountName} has local changes or is incomplete (${error.message}); restore or remove it first`);
+  }
+  const owned = new Set([...manifest.payload.map(entry => entry.path), 'build/provenance.json', 'build/.gitignore', '.gitattributes']);
+  const unowned = listFiles(mount).filter(file => !owned.has(file));
+  if (unowned.length) throw new Error(`${mountName} contains files the package does not own: ${unowned.join(', ')}`);
+  return manifest;
+}
+
+export async function vendorPackage({ ref, repo, consumerRoot }) {
+  if (Number(process.versions.node.split('.')[0]) < 24) throw new Error('Node 24 or newer is required');
+  consumerRoot = fs.realpathSync.native(path.resolve(consumerRoot));
+  const mount = path.join(consumerRoot, mountName);
+  const previous = await inspectExisting(mount);
+  const temporary = fs.mkdtempSync(path.join(os.tmpdir(), 'copilot-toolkit-vendor-'));
+  let next = null;
+  let backup = null;
+  try {
+    const source = path.join(temporary, 'source');
+    git(temporary, ['init', '--quiet', source]);
+    // Local configuration overrides a system or global core.autocrlf, so files keep their blob bytes.
+    git(source, ['config', 'core.autocrlf', 'false']);
+    git(source, ['fetch', '--quiet', '--depth', '1', repo, ref]);
+    git(source, ['checkout', '--quiet', '--detach', 'FETCH_HEAD']);
+    const { stageBuild } = await import(pathToFileURL(path.join(source, 'scripts', 'build.mjs')).href);
+    const { validatePackage } = await import(pathToFileURL(path.join(source, 'install', 'runtime.mjs')).href);
+    const candidate = await stageBuild({ sourceRoot: source, stagingParent: temporary });
+    if (candidate.manifest.dirty) throw new Error('The fetched revision did not build cleanly');
+    next = fs.mkdtempSync(path.join(consumerRoot, `${mountName}-next-`));
+    for (const relative of [...candidate.manifest.payload.map(entry => entry.path), 'build/provenance.json']) {
+      fs.mkdirSync(path.dirname(path.join(next, relative)), { recursive: true });
+      fs.copyFileSync(path.join(candidate.root, relative), path.join(next, relative));
+    }
+    fs.writeFileSync(path.join(next, '.gitattributes'), attributes);
+    validatePackage(next);
+    if (previous) {
+      backup = fs.mkdtempSync(path.join(consumerRoot, `${mountName}-previous-`));
+      fs.renameSync(mount, path.join(backup, mountName));
+    }
+    fs.renameSync(next, mount);
+    next = null;
+    const init = spawnSync(process.execPath, [path.join(mount, 'install', 'init.mjs'), '--consumer-root', consumerRoot], {
+      cwd: consumerRoot, encoding: 'utf8', timeout: 120000, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    if (init.status !== 0) {
+      fs.rmSync(mount, { recursive: true, force: true });
+      if (backup) {
+        fs.renameSync(path.join(backup, mountName), mount);
+        fs.rmSync(backup, { recursive: true, force: true });
+        backup = null;
+      }
+      throw new Error(`Init failed; ${previous ? 'the previous package is restored' : 'nothing was installed'}. ${(init.stderr || init.error?.message || '').trim()}`);
+    }
+    const plugin = JSON.parse(fs.readFileSync(path.join(mount, 'build', 'plugin.json'), 'utf8'));
+    return { version: plugin.version, sourceCommit: candidate.manifest.sourceCommit, previous: previous?.sourceCommit ?? null, init: init.stdout };
+  } catch (error) {
+    if (backup && !fs.existsSync(mount)) {
+      try {
+        fs.renameSync(path.join(backup, mountName), mount);
+        fs.rmSync(backup, { recursive: true, force: true });
+        backup = null;
+      } catch {
+        const kept = backup;
+        backup = null;
+        throw new Error(`${error.message} Restoring the previous package failed; it is kept at ${kept}`, { cause: error });
+      }
+    }
+    throw error;
+  } finally {
+    fs.rmSync(temporary, { recursive: true, force: true });
+    if (next) fs.rmSync(next, { recursive: true, force: true });
+    if (backup) fs.rmSync(backup, { recursive: true, force: true });
+  }
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
+  let options;
+  try {
+    options = parseArguments(process.argv.slice(2));
+  } catch (error) {
+    console.error(`${error.message}. Usage: node vendor-package.mjs --ref <tag|commit> [--consumer-root <path>] [--repo <url>]`);
+    process.exitCode = 2;
+  }
+  if (options) {
+    try {
+      const result = await vendorPackage(options);
+      process.stdout.write(result.init);
+      console.log(`Vendored copilot-toolkit ${result.version} (${result.sourceCommit}) from ${options.ref}`
+        + `${result.previous ? `, replacing ${result.previous}` : ''}.`);
+      console.log(`Commit ${mountName}/ and .vscode/settings.json, then reload VS Code.`);
+    } catch (error) {
+      console.error(`Vendoring failed. ${error.message}`);
+      process.exitCode = 1;
+    }
+  }
+}

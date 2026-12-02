@@ -65,13 +65,18 @@ The toolkit ships no MCP configuration or tool allowlists; see
 
 ## Consume from another repo
 
-Two install channels:
+Three install channels:
 
 * **Plugin** -- install `copilot-toolkit` from the marketplace
   `test3207/agent-plugins-marketplace`; see
-  [Install as a plugin](INSTALL.md#install-as-a-plugin). No mount and no build.
+  [Install as a plugin](INSTALL.md#install-as-a-plugin). No mount and no build,
+  but the install is per user, so a repository cannot pin its version.
 * **Submodule** -- mount at `.copilot-toolkit/` as a git submodule, pin to a
   tag, and build the runtime with shared init. Node 24+ (LTS recommended).
+* **Vendored package** -- `install/vendor-package.mjs --ref <tag>` builds a tag
+  and writes the package to `.copilot-toolkit/` for you to commit; every clone
+  has that exact version with no build. See
+  [Install as a vendored package](INSTALL.md#install-as-a-vendored-package).
 
 Sync mode is retired; see
 [Migrating from sync mode](INSTALL.md#migrating-from-sync-mode).
@@ -110,8 +115,9 @@ ships, delete your copy. See INSTALL.md, Upgrade.
 ## Versioning
 
 Tags are SemVer, and `plugin.json` carries the same version. Submodule
-consumers pin a tag (`git submodule add -b vX.Y.Z`) and bump explicitly; plugin
-consumers receive the version published to the marketplace.
+consumers pin a tag (`git submodule add -b vX.Y.Z`) and vendored consumers vendor
+one (`--ref vX.Y.Z`); both bump explicitly. Plugin consumers receive the version
+published to the marketplace.
 
 ## Contributing
 

@@ -51,7 +51,7 @@ or auth prompt = silent hang.
   pending).
 - Wrap unknown-duration / external commands in `<toolkit-root>/scripts/run-safe.mjs` (hard
   timeout + closed stdin + pager defang). `<toolkit-root>` is `.copilot-toolkit/build` for a
-  submodule mount, or the installed plugin directory (two levels above a toolkit skill's own
+  submodule mount or a vendored package, or the installed plugin directory (two levels above a toolkit skill's own
   directory; it holds `plugin.json` and `scripts/`).
   - Usage: `node "<toolkit-root>/scripts/run-safe.mjs" --command "<cmd>" --timeout-sec <n>`
   - Returns `124` on timeout (process killed).
@@ -94,6 +94,11 @@ This consumer pulls reusable skills, agents, and scripts from the upstream
   "chat.agentSkillsLocations": { ".copilot-toolkit/build/skills":  true },
   "chat.agentFilesLocations":  { ".copilot-toolkit/build/agents":  true }
   ```
+
+- **Vendored package**: the built package is committed at `.copilot-toolkit/`
+  (`build/` and the `install/` bootstrap) and uses the same discovery maps.
+  Update it with `node .copilot-toolkit/install/vendor-package.mjs --ref <tag>`
+  and commit the result; never edit the vendored files.
 
 The runtime `.copilot-toolkit/build/` is a plugin: `plugin.json`, `skills/`,
 `agents/`, `scripts/` and `templates/`. Init migrates old `build/.github/*`
