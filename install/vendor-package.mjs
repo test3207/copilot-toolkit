@@ -7,8 +7,9 @@
 // Fetches <ref> into a temporary checkout without line-ending conversion, builds it with that
 // revision's own builder and replaces <consumer-root>/.copilot-toolkit with the complete package:
 // build/ (the plugin runtime and its provenance) and the install/ bootstrap. A .gitattributes keeps
-// the committed bytes unconverted, so they keep matching the provenance hashes on every checkout.
-// The package's own init then wires discovery. An existing .copilot-toolkit is replaced only when
+// the committed bytes unconverted, so they keep matching the provenance hashes on every checkout,
+// and a .gitignore keeps consumer ignore rules from leaving files out. The package's own init then
+// wires discovery. An existing .copilot-toolkit is replaced only when
 // it is an unmodified vendored package.
 //
 // Keep this file self-contained: a first install runs it as a single downloaded file.
@@ -22,7 +23,9 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const mountName = '.copilot-toolkit';
-const attributes = '* -text\n';
+// Written beside the package and not covered by provenance. The attributes keep committed bytes
+// unconverted; the ignore file re-includes the package when consumer rules ignore, say, build/.
+const localFiles = { '.gitattributes': '* -text\n', '.gitignore': '!*\n' };
 // The same repository and configuration selectors that scripts/build.mjs strips.
 const repositoryEnv = new Set([
   'GIT_DIR', 'GIT_WORK_TREE', 'GIT_COMMON_DIR', 'GIT_INDEX_FILE', 'GIT_OBJECT_DIRECTORY',
@@ -67,8 +70,8 @@ function listFiles(root, relative = '') {
   });
 }
 
-// Replacing the mount must not lose work: only an unmodified package, its local ignore files and
-// the attributes file written here may be present.
+// Replacing the mount must not lose work: only an unmodified package and the local files written
+// here may be present.
 async function inspectExisting(mount) {
   const stat = fs.lstatSync(mount, { throwIfNoEntry: false });
   if (!stat) return null;
@@ -83,12 +86,13 @@ async function inspectExisting(mount) {
   } catch (error) {
     throw new Error(`${mountName} has local changes or is incomplete (${error.message}); restore or remove it first`);
   }
-  // Provenance does not hash .gitattributes, so compare it here.
-  const attributesFile = path.join(mount, '.gitattributes');
-  if (!fs.lstatSync(attributesFile, { throwIfNoEntry: false })?.isFile() || fs.readFileSync(attributesFile, 'utf8') !== attributes) {
-    throw new Error(`${mountName} has local changes (.gitattributes is missing or edited); restore or remove it first`);
+  for (const [name, content] of Object.entries(localFiles)) {
+    const file = path.join(mount, name);
+    if (!fs.lstatSync(file, { throwIfNoEntry: false })?.isFile() || fs.readFileSync(file, 'utf8') !== content) {
+      throw new Error(`${mountName} has local changes (${name} is missing or edited); restore or remove it first`);
+    }
   }
-  const owned = new Set([...manifest.payload.map(entry => entry.path), 'build/provenance.json', 'build/.gitignore', '.gitattributes']);
+  const owned = new Set([...manifest.payload.map(entry => entry.path), 'build/provenance.json', ...Object.keys(localFiles)]);
   const unowned = listFiles(mount).filter(file => !owned.has(file));
   if (unowned.length) throw new Error(`${mountName} contains files the package does not own: ${unowned.join(', ')}`);
   return manifest;
@@ -122,7 +126,7 @@ export async function vendorPackage({ ref, repo, consumerRoot }) {
       fs.mkdirSync(path.dirname(path.join(next, relative)), { recursive: true });
       fs.copyFileSync(path.join(candidate.root, relative), path.join(next, relative));
     }
-    fs.writeFileSync(path.join(next, '.gitattributes'), attributes);
+    for (const [name, content] of Object.entries(localFiles)) fs.writeFileSync(path.join(next, name), content);
     validatePackage(next);
     if (previous) {
       backup = fs.mkdtempSync(path.join(consumerRoot, `${mountName}-previous-`));

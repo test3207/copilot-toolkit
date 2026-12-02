@@ -153,10 +153,12 @@ tag predates the script, download it from `main`; it vendors any tag that has
 
 The script fetches `<tag>` into a temporary checkout without line-ending
 conversion and builds it with that revision's own builder. It writes the package
-to `.copilot-toolkit/`: `build/`, the `install/` bootstrap and a `.gitattributes`
+to `.copilot-toolkit/`: `build/`, the `install/` bootstrap, a `.gitattributes`
 that keeps the committed bytes unconverted, so they match the recorded hashes on
-every checkout. It then runs the package's init, which merges the discovery maps
-into `.vscode/settings.json`. `build/provenance.json` records the source commit.
+every checkout, and a `.gitignore` that keeps your own ignore rules (`build/`, for
+example) from leaving files out. It then runs the package's init, which merges
+the discovery maps into `.vscode/settings.json`. `build/provenance.json` records
+the source commit.
 
 * **Update or roll back**: `node .copilot-toolkit/install/vendor-package.mjs --ref <tag>`,
   then commit `.copilot-toolkit` and `.vscode/settings.json`. The script replaces

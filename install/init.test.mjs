@@ -762,8 +762,16 @@ test('vendored package keeps blob bytes, records the fetched commit and is wired
   const manifest = validatePackage(fixture.mount);
   assert.equal(manifest.sourceCommit, fixtureGit(fixture.upstream, 'rev-parse', 'HEAD'));
   assert.equal(manifest.dirty, false);
-  assert.deepEqual(listFiles(fixture.mount), [...payloadPaths, 'build/provenance.json', '.gitattributes'].sort());
+  assert.deepEqual(listFiles(fixture.mount), [...payloadPaths, 'build/provenance.json', '.gitattributes', '.gitignore'].sort());
   assert.equal(fs.readFileSync(path.join(fixture.mount, '.gitattributes'), 'utf8'), '* -text\n');
+  // A common consumer rule such as build/ must not leave the runtime out of the commit.
+  fixtureGit(fixture.consumerRoot, 'init', '--quiet');
+  fs.writeFileSync(path.join(fixture.consumerRoot, '.gitignore'), 'build/\n');
+  const ignored = execute(process.platform === 'win32' ? 'git.exe' : 'git',
+    ['check-ignore', '--quiet', '.copilot-toolkit/build/skills/work/SKILL.md'], fixture.consumerRoot);
+  assert.equal(ignored.status, 1, ignored.stderr);
+  fs.rmSync(path.join(fixture.consumerRoot, '.git'), { recursive: true, force: true });
+  fs.rmSync(path.join(fixture.consumerRoot, '.gitignore'));
   const skill = fs.readFileSync(path.join(fixture.mount, 'build/skills/work/SKILL.md'));
   assert.deepEqual(skill, fs.readFileSync(path.join(fixture.upstream, '.github/skills/work/SKILL.md')));
   assert.equal(skill.includes('\r'), false);
