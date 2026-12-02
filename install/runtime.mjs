@@ -33,7 +33,7 @@ export const runtimeFiles = [
 ].sort();
 
 export const bootstrapFiles = [
-  'install/init.mjs', 'install/runtime.mjs',
+  'install/init.mjs', 'install/runtime.mjs', 'install/vendor-package.mjs',
   ...['package.json', 'LICENSE.md', 'README.md', 'NOTICE.md', 'lib/umd/main.js', 'lib/umd/main.d.ts',
     ...['edit', 'format', 'parser', 'scanner', 'string-intern'].map(name => `lib/umd/impl/${name}.js`),
   ].map(file => `install/vendor/jsonc-parser/${file}`),
