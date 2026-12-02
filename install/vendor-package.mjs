@@ -99,7 +99,8 @@ export async function vendorPackage({ ref, repo, consumerRoot }) {
   consumerRoot = fs.realpathSync.native(path.resolve(consumerRoot));
   const mount = path.join(consumerRoot, mountName);
   const previous = await inspectExisting(mount);
-  const temporary = fs.mkdtempSync(path.join(os.tmpdir(), 'copilot-toolkit-vendor-'));
+  // The builder refuses linked ancestors, and a temporary directory can sit under one (macOS /var).
+  const temporary = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'copilot-toolkit-vendor-')));
   let next = null;
   let backup = null;
   let swapped = false;
@@ -138,17 +139,27 @@ export async function vendorPackage({ ref, repo, consumerRoot }) {
     return { version: plugin.version, sourceCommit: candidate.manifest.sourceCommit, previous: previous?.sourceCommit ?? null, init: init.stdout };
   } catch (error) {
     if (!backup && !swapped) throw error;
+    const retained = [];
+    const recovery = () => retained.length ? ` Init kept a settings recovery backup at ${retained.join(', ')}.` : '';
     try {
-      if (swapped) fs.rmSync(mount, { recursive: true, force: true });
+      if (swapped) {
+        // A failed init whose own restore failed keeps its settings backup inside the mount.
+        for (const name of fs.readdirSync(mount).filter(entry => entry.startsWith('.runtime-backup-'))) {
+          const kept = path.join(consumerRoot, `${mountName}${name}`);
+          fs.renameSync(path.join(mount, name), kept);
+          retained.push(kept);
+        }
+        fs.rmSync(mount, { recursive: true, force: true });
+      }
       if (backup) fs.renameSync(path.join(backup, mountName), mount);
     } catch (restoreError) {
       // The backup is the only intact copy of the previous package; never let cleanup delete it.
       const kept = backup;
       backup = null;
       throw new Error(`${error.message} Restoring failed: ${restoreError.message}.`
-        + `${kept ? ` The previous package is kept at ${path.join(kept, mountName)}.` : ''}`, { cause: error });
+        + `${kept ? ` The previous package is kept at ${path.join(kept, mountName)}.` : ''}${recovery()}`, { cause: error });
     }
-    throw new Error(`${error.message} ${previous ? 'The previous package is restored.' : 'Nothing was installed.'}`, { cause: error });
+    throw new Error(`${error.message} ${previous ? 'The previous package is restored.' : 'Nothing was installed.'}${recovery()}`, { cause: error });
   } finally {
     for (const leftover of [temporary, next, backup]) {
       if (!leftover) continue;

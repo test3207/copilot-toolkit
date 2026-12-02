@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import childProcess, { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
+import { syncBuiltinESMExports } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -859,6 +860,34 @@ test('vendoring ignores inherited Git repository and configuration selectors', a
   assert.equal(result.status, 0, result.stderr);
   assert.equal(fs.readFileSync(foreign, 'utf8'), '');
   assert.equal(validatePackage(fixture.mount).sourceCommit, fixtureGit(fixture.upstream, 'rev-parse', 'HEAD'));
+});
+
+test('a settings recovery backup left by a failed init survives removal of the failed package', async context => {
+  const fixture = vendorFixture(context);
+  assert.equal(fixture.vendor(fixture.script, '--ref', 'v9.9.9').status, 0);
+  const before = validatePackage(fixture.mount);
+  const { vendorPackage } = await import('./vendor-package.mjs');
+  const spawn = childProcess.spawnSync;
+  context.mock.method(childProcess, 'spawnSync', (command, args, options) => {
+    if (command !== process.execPath || !String(args[0]).endsWith(path.join('install', 'init.mjs'))) return spawn(command, args, options);
+    const recovery = path.join(path.dirname(path.dirname(args[0])), '.runtime-backup-test');
+    fs.mkdirSync(recovery);
+    fs.writeFileSync(path.join(recovery, 'settings.json'), 'original settings');
+    return { status: 1, stdout: '', stderr: 'Activation failed; restoration failed.' };
+  });
+  syncBuiltinESMExports();
+  try {
+    await assert.rejects(vendorPackage({ ref: 'v9.9.9', repo: fixture.upstream, consumerRoot: fixture.consumerRoot }), error => {
+      assert.match(error.message, /The previous package is restored\. Init kept a settings recovery backup at /);
+      const kept = error.message.match(/recovery backup at (.+)\.$/)[1];
+      assert.equal(fs.readFileSync(path.join(kept, 'settings.json'), 'utf8'), 'original settings');
+      return true;
+    });
+  } finally {
+    context.mock.restoreAll();
+    syncBuiltinESMExports();
+  }
+  assert.deepEqual(validatePackage(fixture.mount), before);
 });
 
 test('a failed restore keeps the previous package instead of cleaning up its backup', async context => {
