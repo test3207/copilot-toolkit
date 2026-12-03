@@ -1,8 +1,9 @@
 #!/usr/bin/env node
-// Scan files for private/business markers that must not appear in public toolkit content.
+// Scan files for private/business markers and emoji, neither of which may appear in public toolkit
+// content.
 //
 // Walks one or more paths (file or directory) and matches each line of every included file
-// against the marker regex defined below.
+// against the marker regex and the emoji ranges defined below.
 //
 // Markers flagged:
 //   - msazure                       (ADO org)
@@ -15,13 +16,21 @@
 //   - @microsoft.com                (corp email domain)
 //   - .kusto.windows.net            (internal kusto cluster host)
 //   - .kusto.net                    (internal kusto cluster host, short form)
+//   - emoji and pictographs         (U+1F000-1FAFF, U+2600-27BF, U+2B00-2BFF, U+FE0F, plus any
+//                                   character that displays as emoji by default, such as U+231A),
+//                                   reported as "emoji U+XXXX". These ranges include dingbat marks
+//                                   (U+2713) and arrows (U+2794-27BF, U+2B00-2BFF); the em dash,
+//                                   the Arrows block (U+2190-21FF) and the multiplication sign are
+//                                   outside them.
 //
 // Documented-public allowlist:
 //   Values that MATCH the regex but are explicitly public (in Microsoft's published docs) are
 //   exempted via --allow-value (one entry per value, case-insensitive). The default allowlist
 //   carries the publicly documented ADO REST API resource GUID (Azure DevOps OAuth scope ID, see
 //   learn.microsoft.com). Do NOT add ANYTHING else without an MS-public-docs URL in the same
-//   commit.
+//   commit. An emoji is exempted by its code point as printed (--allow-value U+2713) or by the
+//   character itself, and only with a reason in the same commit. Allowing U+FE0F exempts every
+//   symbol written with that selector, anywhere in the scan; drop the selector instead.
 //
 // Usage:
 //   node scripts/lint-public.mjs --path .github,scripts,templates,install,INSTALL.md,README.md,plugin.json
@@ -35,12 +44,13 @@
 //   --exclude <glob>        glob matched against the full path (* and ? only, case-insensitive;
 //                           PowerShell's [abc] classes are not supported). Repeatable.
 //   --allow-value <value>   literal matched-string value to exempt (case-insensitive string
-//                           equality, NOT regex). Repeatable.
+//                           equality, NOT regex); an emoji also by its code point, e.g. U+2713.
+//                           Repeatable.
 //   --include-self          by default this script auto-excludes its own file, because the marker
 //                           regex literal triggers every marker on itself. Pass this to scan it
 //                           anyway (e.g. when verifying the regex).
 //
-// Output format: <file>:<line>: <matched-text>
+// Output format: <file>:<line>: <matched-text>, or <file>:<line>: emoji U+XXXX
 // Exit code:     0 = clean, 1 = at least one match, 2 = bad usage.
 
 import fs from 'node:fs';
@@ -111,7 +121,7 @@ const pattern = [
   '\\.kusto\\.windows\\.net',
   '\\.kusto\\.net',
 ].join('|');
-const regex = new RegExp(pattern, 'gi');
+const markerRegex = new RegExp(pattern, 'gi');
 
 const selfPath = path.resolve(fileURLToPath(import.meta.url));
 
@@ -305,17 +315,38 @@ function forEachLine(file, scan) {
   }
 }
 
+// Emoji and pictographs, which the toolkit's text must not contain: the ranges, plus anything
+// shown as emoji by default (Emoji_Presentation, e.g. U+231A). Neither covers the house style's
+// em dash, Arrows block or multiplication sign.
+const emojiRegex = /[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{FE0F}]|\p{Emoji_Presentation}/gu;
+// The code point, not the character: a console without an emoji font shows only a box.
+const codePoint = (character) => `U+${character.codePointAt(0).toString(16).toUpperCase().padStart(4, '0')}`;
+const checks = [
+  { regex: markerRegex, describe: (text) => text, allowed: (text) => allowlist.has(text.toLowerCase()) },
+  {
+    regex: emojiRegex,
+    describe: (text) => `emoji ${codePoint(text)}`,
+    allowed: (text) => allowlist.has(text.toLowerCase()) || allowlist.has(codePoint(text).toLowerCase()),
+  },
+];
+
 let matchCount = 0;
 for (const file of files) {
   forEachLine(file, (text, lineNumber, from, until) => {
     let resume = until;
-    regex.lastIndex = from;
-    for (let m; (m = regex.exec(text));) {
-      if (m.index >= until) break;
-      // A match that runs past the window's end must not be found again, in part, by the next one.
-      resume = Math.max(resume, m.index + m[0].length);
-      if (allowlist.has(m[0].toLowerCase())) continue;
-      console.log(`${file}:${lineNumber}: ${m[0]}`);
+    const hits = [];
+    for (const { regex, describe, allowed } of checks) {
+      regex.lastIndex = from;
+      for (let m; (m = regex.exec(text));) {
+        if (m.index >= until) break;
+        // A match that runs past the window's end must not be found again, in part, by the next one.
+        resume = Math.max(resume, m.index + m[0].length);
+        if (allowed(m[0])) continue;
+        hits.push([m.index, describe(m[0])]);
+      }
+    }
+    for (const [, hit] of hits.sort((a, b) => a[0] - b[0])) {
+      console.log(`${file}:${lineNumber}: ${hit}`);
       matchCount++;
     }
     return resume;
