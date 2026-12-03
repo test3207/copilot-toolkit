@@ -37,7 +37,7 @@ Concatenates `sections/*.md` (filename order) into `review.md` with an explicit 
 
 ### 9.1b File-link + auto-link sanity check (HARD GATE before posting)
 
-Write the provider's `forbiddenAutoLinkPatterns` (built in Step 5) to a JSON file, then run the gate:
+Write the provider's `forbiddenAutoLinkPatterns` (built in Step 5) to a JSON file with a file-writing tool (not a shell echo, which can mangle the regex escapes), then run the gate:
 
 ```sh
 node "{toolkit-root}/scripts/pr-review-assemble.mjs" lint --repo {repo} --pr-id {prId} \

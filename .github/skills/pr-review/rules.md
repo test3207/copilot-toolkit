@@ -49,8 +49,8 @@ Quick reference for PR review criteria, code smells, and consumer-gated rules.
 
 | Smell | Description | Detection |
 | ----- | ----------- | --------- |
-| Unused Imports | Dead imports not cleaned up | Editor diagnostics (ESLint) |
-| Unused Variables | Variables declared but not used | Editor diagnostics (ESLint) |
+| Unused Imports | Dead imports not cleaned up | Diagnostics or the linter (ESLint) |
+| Unused Variables | Variables declared but not used | Diagnostics or the linter (ESLint) |
 
 ---
 
