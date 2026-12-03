@@ -29,7 +29,7 @@ This skill is its own entry point: `/tool-dev <action> <name> [user request text
 
 ## **WARNING**: Run Every Step
 
-**Run every step of the chosen action's list below, in order (For "create": 6 steps; For "update": 6 steps; For "review": 7 steps).** The task is done only when the last step's outcome holds — for "update", an open PR — so do not stop after the last code edit. A todo list is optional: keep one when it helps or the user asks for it, but no step waits on it, and a ticked-off checklist is not the completion criterion.
+**Run every step of the chosen action's list below, in order (For "create": 6 steps; For "update": 6 steps; For "review": 7 steps).** The task is done only when every step has run or its condition did not apply — for "update" that includes the open PR of step 6 — so do not stop after the last code edit. A todo list is optional: keep one when it helps or the user asks for it, but no step waits on it, and every gate applies whether or not you track it.
 
 ## Rules
 

@@ -117,7 +117,7 @@ Orchestration entry point is [workflow.md](./workflow.md); it indexes three step
 3. Execute steps 0–9 of the Flow Summary ONE BY ONE, in order. Never skip a step.
 ```
 
-A todo list is optional: keep one when it helps or the user asks for it. No step waits on it, and the review is finished when Step 9 has run, not when a checklist is ticked off.
+The review is finished when all of Step 9 has run, including the 9.3 worktree cleanup, which runs even when posting is declined, skipped or fails. A todo list is optional: keep one when it helps or the user asks for it, but no step waits on it, and every gate applies whether or not you track it.
 
 **Key Principle**: Check out the PR source branch into an isolated git worktree (parallel-safe; never touches the user's working tree); subagents do deep analysis in their own contexts and write directly to section files. Main agent never reads source files inline; main agent never reads back full subagent payloads.
 

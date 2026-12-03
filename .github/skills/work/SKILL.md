@@ -60,11 +60,7 @@ This skill is its own entry point; run Step 0 before anything else.
 
 ## Phases (in order, never skip)
 
-The matching workflow file has the exact phase list. A todo list is optional:
-keep one when it helps or the user asks for it, but no phase waits on it, and
-the work is finished when the deliverables are done and every gate below has
-passed, not when a checklist is ticked off. A confirmation, a mandatory
-dispatch or closure validation applies whether or not you track it.
+The work is finished when the PR phase is done (PR created and linked) and every gate below has passed. A todo list is optional: keep one when it helps or the user asks for it, but no step waits on it, and every gate applies whether or not you track it.
 
 | Workflow | Phases |
 | -------- | ------ |
