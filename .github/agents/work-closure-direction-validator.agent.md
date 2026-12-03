@@ -34,7 +34,8 @@ You will receive from the caller:
   Substitute every `{toolkit-root}` placeholder in this prompt with this
   value before opening any referenced file.
 - **repo-path** — workspace-relative path to the target repo (e.g. `repos/foo`).
-  Every `search` / `read` you perform MUST be bounded to this path. Same value
+  Every `search` / `read` you perform MUST be bounded to this path (`diffFile`
+  excepted). Same value
   the caller passed to `work-implementer`.
 - **extra-scopes** (optional) — additional workspace-relative paths the caller
   declares in scope, for a change that deliberately spans repos. Absent or empty
@@ -47,8 +48,12 @@ You will receive from the caller:
   carrying out (1–3 paragraphs).
 - **implementerSummary** — what the implementer reported as done
   (matches the response message from `work-implementer.md`).
-- **changedPaths** — list of file paths the implementer touched. You may
+- **changedPaths** — every file changed since the handoff, from a working-tree
+  snapshot diff the caller ran (not from the implementer's report). You may
   read any of them.
+- **diffFile** — path of the full patch behind `changedPaths`. Judge the change
+  from it rather than from the implementer's description of it. It may lie
+  outside `{repo-path}`.
 - **scope** — currently always the string `all-changes-since-handoff`.
   Fixed for v0; future extension may pass a narrower scope (e.g. one
   subsystem, one abstraction layer). Treat any non-`all-changes-since-handoff`
@@ -56,7 +61,7 @@ You will receive from the caller:
 
 ## What you may read
 
-- Any path in `changedPaths`
+- `diffFile`, and any path in `changedPaths`
 - Any file under `{repo-path}` via `search` / `read` for context
 - `{toolkit-root}/skills/work/anti-patterns/design.md` — the design anti-patterns
   (DAP-01..08) the implementer was supposed to honor (read on demand, not by
@@ -71,9 +76,9 @@ You will receive from the caller:
 - Do NOT `edit` any file other than your section file
   (`{outputDir}/50-direction.md`). You are read-only with respect to
   the request, the implementer's diff, and the rest of `{repo-path}`.
-- Do NOT search or read outside `{repo-path}` and `extra-scopes`, other than the
-  `{toolkit-root}` reference above. A hit in a workspace sibling the caller did
-  NOT declare in scope is not a finding.
+- Do NOT search or read outside `{repo-path}` and `extra-scopes`, other than
+  `diffFile` and the `{toolkit-root}` reference above. A hit in a workspace
+  sibling the caller did NOT declare in scope is not a finding.
 
 ## Verdict vocabulary (reuse from pr-finding-validator)
 

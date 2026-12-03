@@ -76,6 +76,19 @@ names is a rename the detail validator never checks.
 
 ### 2. Dispatch `work-implementer`
 
+Record the working tree before dispatching, so closure validation can learn what
+the implementer changed without relying on its own report:
+
+- Before the **first** dispatch for this item only:
+  `node "{toolkit-root}/scripts/work-snapshot.mjs" take --repo-path <repo-path> --out tmp/work/<item-id>/snapshot-base.json`.
+  Never retake it: every round is measured from the original handoff.
+- Before **every** dispatch, including the first and any re-dispatch after
+  `blocked` or an auto-bounce:
+  `node "{toolkit-root}/scripts/work-snapshot.mjs" take --repo-path <repo-path> --out tmp/work/<item-id>/snapshot-round.json`.
+
+If `take` fails (exit 1, for example `repo-path` is not a git work tree), STOP
+and Surface to user before dispatching.
+
 Pass in the prompt: `toolkit-root` (from main agent), `spec-path`, `repo-path`, `registry-path`, `coding-standards`
 list, `feature-gating-file` (or `N/A`), `anti-patterns-file`
 (`{toolkit-root}/skills/work/anti-patterns/design.md`). The implementer reads
@@ -105,9 +118,10 @@ to validate; resolve the question and re-dispatch the implementer instead.
 Self-check, on those same two branches: if your next planned action is anything
 other than reading [closure-validation.md](./closure-validation.md) and
 dispatching both validators, **STOP** and do that. Firing the dispatch from
-memory without opening the contract loses `repo-path`, `extra-scopes`, and
-`oldForms` — and a subject the detail validator never identifies produces zero
-checks that read as a clean result.
+memory without opening the contract loses `repo-path`, `extra-scopes`,
+`oldForms` and the snapshot diff behind `changedPaths` — and a subject the
+detail validator never identifies produces zero checks that read as a clean
+result.
 
 ---
 

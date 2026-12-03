@@ -38,7 +38,8 @@ You will receive from the caller:
   Substitute every `{toolkit-root}` placeholder in this prompt with this
   value before opening any referenced file.
 - **repo-path** — workspace-relative path to the target repo (e.g. `repos/foo`).
-  Every `search` / `read` you perform MUST be bounded to this path. Same value
+  Every `search` / `read` you perform MUST be bounded to this path (`diffFile`
+  excepted). Same value
   the caller passed to `work-implementer`.
 - **extra-scopes** (optional) — additional workspace-relative paths the caller
   declares in scope, for a change that deliberately spans repos (e.g. a file
@@ -52,22 +53,30 @@ You will receive from the caller:
   to understand what "the change" semantically is, not just what files
   were touched.
 - **implementerSummary** — what the implementer reported as done.
-- **changedPaths** — list of file paths the implementer touched. Your
-  job is largely to find things OUTSIDE this list that should have been
-  in it.
+- **changedPaths** — every file changed since the handoff, from a working-tree
+  snapshot diff the caller ran, one `<status> <path>` per line (`A` added,
+  `M` modified, `D` deleted, `T` type changed, `R <from> -> <path>` renamed).
+  It does not come from the implementer, so it includes files the implementer
+  did not report. Your job is largely to find things OUTSIDE this list that
+  should have been in it.
+- **roundChangedPaths** — the same, limited to what the latest implementer
+  dispatch changed. Used only by the coverage check.
+- **diffFile** — path of the full patch behind `changedPaths`. Read it to
+  learn what each change actually was. It may lie outside `{repo-path}`.
 - **oldForms** (optional but strongly recommended) — explicit list of the OLD
   names / paths / version literals this change replaced, with their new
   counterparts. The caller has this from the implementation spec's Touch Points;
-  you do NOT have it from `changedPaths` alone, which carries only final-state
-  paths. When it is absent you must derive old forms from the request and the
-  implementer summary, and say so — see `## Mandatory checks`.
+  `changedPaths` and the diff name a renamed file but not a renamed symbol or a
+  relocated literal inside an edited file. When it is absent you must derive old
+  forms from the request, the diff and the implementer summary, and say so — see
+  `## Mandatory checks`.
 - **scope** — currently always the string `all-changes-since-handoff`.
   Fixed for v0; future extension may pass a narrower scope. Treat any
   non-`all-changes-since-handoff` value as an error and refuse.
 
 ## What you may read
 
-- Any path in `changedPaths` (to learn what the change actually was)
+- `diffFile`, and any path in `changedPaths` (to learn what the change actually was)
 - Any file under `{repo-path}` via `search` / `read` for context — and you SHOULD
   search widely WITHIN that path; that's your value
 - `{toolkit-root}/skills/coding-standards/common.md`, plus the language file for
@@ -84,9 +93,9 @@ You will receive from the caller:
   in `oldForms`, and for every rename / move / new-config / new-version-literal
   you can additionally infer from `changedPaths`, you MUST search the rest of
   `{repo-path}` for the OLD form and report the count.
-- Do NOT search or read outside `{repo-path}` and `extra-scopes`, other than the
-  `{toolkit-root}` reference above. A hit in a workspace sibling the caller did
-  NOT declare in scope is not a finding.
+- Do NOT search or read outside `{repo-path}` and `extra-scopes`, other than
+  `diffFile` and the `{toolkit-root}` reference above. A hit in a workspace
+  sibling the caller did NOT declare in scope is not a finding.
 
 ## Mandatory checks (always run these, regardless of request)
 
@@ -109,6 +118,23 @@ For each subject:
    `unverifiable` rather than guessing either way.
 
 Report the result of every check even when count = 0 (prove you ran them).
+
+### Coverage check (always run)
+
+Compare `roundChangedPaths` with the "Files Modified" table in
+`implementerSummary`; both cover only the latest dispatch. Before comparing,
+bring the table's paths to the workspace-relative form of `roundChangedPaths`:
+use `/`, drop a leading `./`, and prefix `{repo-path}/` to a path given
+relative to the repo.
+
+- A path in `roundChangedPaths` that the table does not list is a finding: the
+  implementer changed something it did not report.
+- A path the table lists that `roundChangedPaths` does not contain is a
+  finding: the implementer reported a change that is not in the working tree.
+
+Rate each `confirmed`, Medium, `confidence=high`, `impact=medium`: the user's
+record of the change is wrong either way, and whether the change itself is wanted
+is the user's call. Group several paths of one kind into one finding.
 
 ### You may not report "clean" for something you did not actually check
 
@@ -247,6 +273,7 @@ Section file: {outputDir}/51-detail.md
 
 Mandatory checks: {M} run, {m_findings} produced findings, {m_retained} deliberate retentions, {m_na} n/a
 Subjects: {k_given} given via oldForms, {k_inferred} inferred
+Coverage: {u} changed but unreported, {r} reported but unchanged
 Findings: {N} ({n_confirmed} confirmed, {n_upgraded} upgraded, {n_theoretical} theoretical, {n_unverifiable} unverifiable)
 Top severity: {High|Medium|Low|Nit|none}
 Auto-bounce candidates (confidence=high AND impact=low, verdict not unverifiable): {N}
