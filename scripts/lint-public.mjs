@@ -234,7 +234,10 @@ function createDecoder(kind) {
 const CHUNK_BYTES = 64 * 1024;
 // A line longer than WINDOW_CHARS is matched in windows, so a file with no line breaks (minified
 // JSON) cannot outgrow the heap either. Each window keeps its last OVERLAP_CHARS for the next one,
-// so a marker that straddles two windows is still seen whole.
+// so a marker that straddles two windows is still seen whole if it is at most OVERLAP_CHARS long.
+// Every marker is a few dozen characters except "PR <number>", whose whitespace run is unbounded;
+// inside a line over WINDOW_CHARS, a run longer than OVERLAP_CHARS can be split and missed. That
+// is the price of bounded memory, and such a run is not a PR reference anyone wrote.
 const WINDOW_CHARS = 1024 * 1024;
 const OVERLAP_CHARS = 4096;
 
