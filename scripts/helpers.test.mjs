@@ -779,3 +779,144 @@ test('lint-links requires a shipped document to link only to files that ship wit
     `${skill}:2: ../../../README.md (not in the built runtime)`,
   ]);
 });
+
+// A host workspace holding a clone of a repository with a PR branch, as /pr-review runs in L2 mode.
+function reviewWorkspace(context) {
+  const workspace = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'pr-review-worktree-')));
+  context.after(() => fs.rmSync(workspace, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }));
+  fixtureGit(workspace, 'init', '--quiet');
+  const source = path.join(workspace, 'source');
+  fs.mkdirSync(source);
+  fixtureGit(source, 'init', '--quiet');
+  fixtureGit(source, 'symbolic-ref', 'HEAD', 'refs/heads/main');
+  fs.writeFileSync(path.join(source, 'README.md'), 'base\n');
+  fixtureGit(source, 'add', '--all');
+  fixtureGit(source, 'commit', '--quiet', '-m', 'base');
+  fixtureGit(source, 'checkout', '--quiet', '-b', 'feature');
+  fs.writeFileSync(path.join(source, 'sentinel.txt'), 'pr-head-sentinel\n');
+  fixtureGit(source, 'add', '--all');
+  fixtureGit(source, 'commit', '--quiet', '-m', 'feature');
+  fixtureGit(source, 'checkout', '--quiet', 'main');
+  fixtureGit(workspace, 'clone', '--quiet', source, 'repo');
+  const worktreeCommand = (command, prId, extra = []) => {
+    const result = run('pr-review-worktree.mjs', [command, '--repo-path', 'repo', '--repo', 'r', '--pr-id', prId, ...extra], workspace);
+    assert.equal(result.status, 0, result.stderr);
+    return JSON.parse(result.stdout);
+  };
+  return {
+    workspace,
+    setup: (prId) => worktreeCommand('setup', prId, ['--source', 'feature', '--target', 'main']),
+    cleanup: (prId) => worktreeCommand('cleanup', prId),
+    // --ignored lists what .gitignore files hide (!!), the same rules workspace search applies.
+    status: () => fixtureGit(workspace, 'status', '--porcelain', '--untracked-files=all', '--ignored'),
+    registered: () => fixtureGit(path.join(workspace, 'repo'), 'worktree', 'list', '--porcelain'),
+  };
+}
+
+const leafStamp = (msAgo) => new Date(Date.now() - msAgo).toISOString().replace(/\D/g, '').slice(0, 14);
+
+test('pr-review-worktree gives every review a new leaf and sweeps leftovers by the age in their name', (context) => {
+  const { workspace, setup, cleanup, status, registered } = reviewWorkspace(context);
+  const seed = (rel) => {
+    const dir = path.join(workspace, 'pr-review-worktree', rel);
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, 'file.txt'), 'x\n');
+    return dir;
+  };
+  const hour = 60 * 60 * 1000;
+  const expired = seed(`other/9/${leafStamp(25 * hour)}-aaaa`);
+  const concurrent = seed(`other/9/${leafStamp(hour)}-bbbb`);
+  const legacy = seed('other/8/worktree-2');
+  const samePr = seed(`r/1/${leafStamp(hour)}-cccc`);
+  const notALeaf = seed('other/9/notes');
+  // A real worktree another repository registered, past its time.
+  fixtureGit(workspace, 'clone', '--quiet', path.join(workspace, 'source'), 'other-repo');
+  const foreign = path.join(workspace, 'pr-review-worktree', 'other', '7', `${leafStamp(25 * hour)}-dddd`);
+  fixtureGit(path.join(workspace, 'other-repo'), 'worktree', 'add', '--quiet', '--detach', foreign);
+
+  const first = setup('1');
+  assert.match(path.basename(first.worktree), /^\d{14}-[0-9a-f]{4}$/);
+  assert.equal(path.dirname(first.worktree), path.join(workspace, 'pr-review-worktree', 'r', '1'));
+  assert.equal(first.searchGlob, `${path.relative(workspace, first.worktree).replace(/\\/g, '/')}/**`);
+  assert.match(fs.readFileSync(path.join(first.worktree, 'sentinel.txt'), 'utf8'), /^pr-head-sentinel\r?\n$/);
+  assert.equal(first.orphans, undefined);
+  assert.deepEqual(first.warnings.filter((w) => /leftover/.test(w)), []);
+  for (const gone of [expired, legacy, samePr, foreign]) assert.equal(fs.existsSync(gone), false, gone);
+  assert.doesNotMatch(fixtureGit(path.join(workspace, 'other-repo'), 'worktree', 'list', '--porcelain'), /dddd/);
+  for (const kept of [concurrent, notALeaf]) assert.equal(fs.existsSync(kept), true, kept);
+  assert.equal(fs.existsSync(path.join(concurrent, '.gitignore')), false);
+  assert.match(status(), new RegExp(`^\\?\\? pr-review-worktree/r/1/${path.basename(first.worktree)}/$`, 'm'));
+  assert.doesNotMatch(status(), /^!! pr-review-worktree/m);
+
+  // A re-review of the same PR after a run that never cleaned up.
+  const second = setup('1');
+  assert.notEqual(second.worktree, first.worktree);
+  assert.equal(fs.existsSync(first.worktree), false);
+  assert.doesNotMatch(registered(), new RegExp(path.basename(first.worktree)));
+  assert.match(registered(), new RegExp(path.basename(second.worktree)));
+
+  assert.deepEqual(cleanup('1'), { removed: true, paths: [second.worktree] });
+  assert.equal(fs.existsSync(path.join(workspace, 'pr-review-worktree', 'r')), false);
+  assert.doesNotMatch(registered(), new RegExp(path.basename(second.worktree)));
+});
+
+test('pr-review-worktree hides a leaf it cannot delete and never hides a live one', {
+  // A directory without write permission is the portable way to make a delete fail; Windows ignores it and root bypasses it.
+  skip: process.platform === 'win32' || process.getuid?.() === 0,
+}, (context) => {
+  const { setup, cleanup, status } = reviewWorkspace(context);
+  const first = setup('1');
+  const held = path.join(first.worktree, 'held');
+  fs.mkdirSync(held);
+  fs.writeFileSync(path.join(held, 'file.txt'), 'x\n');
+  fs.chmodSync(held, 0o555);
+  const line = (marker, tree) => new RegExp(`^${marker} pr-review-worktree/r/\\d/${path.basename(tree)}/`, 'm');
+  // A live tree is listed as untracked and nothing in it is ignored; a hidden leftover is only ignored.
+  const assertLive = (tree) => { const s = status(); assert.match(s, line('\\?\\?', tree)); assert.doesNotMatch(s, line('!!', tree)); };
+  const assertHidden = (tree) => { const s = status(); assert.match(s, line('!!', tree)); assert.doesNotMatch(s, line('\\?\\?', tree)); };
+  try {
+    const cleaned = cleanup('1');
+    assert.equal(cleaned.removed, false);
+    assert.deepEqual(cleaned.leaked.map(({ path: p, hidden }) => ({ path: p, hidden })), [{ path: first.worktree, hidden: true }]);
+    assert.match(cleaned.hint, /hidden/);
+    assert.equal(fs.readFileSync(path.join(first.worktree, '.gitignore'), 'utf8'), '*\n');
+    assertHidden(first.worktree);
+
+    // A concurrent review of another PR: its live tree is visible; the young leftover stays, still hidden.
+    const other = setup('2');
+    assert.equal(fs.existsSync(first.worktree), true);
+    assertLive(other.worktree);
+    assertHidden(first.worktree);
+
+    // The same PR again: the leftover still cannot go and stays hidden; the new live tree is visible.
+    const again = setup('1');
+    assert.match(again.warnings.join('\n'), /hidden from git and search by a leaf \.gitignore/);
+    assertLive(again.worktree);
+    assertLive(other.worktree);
+    assertHidden(first.worktree);
+  } finally {
+    fs.chmodSync(held, 0o755);
+  }
+  // Once released, the next review of the PR deletes it.
+  setup('1');
+  assert.equal(fs.existsSync(first.worktree), false);
+});
+
+test('pr-review-worktree never follows a .gitignore symlink from the PR when it hides a leftover', {
+  skip: process.platform === 'win32' || process.getuid?.() === 0,
+}, (context) => {
+  const { workspace, setup, cleanup } = reviewWorkspace(context);
+  const first = setup('1');
+  const outside = path.join(workspace, 'outside.txt');
+  fs.writeFileSync(outside, 'keep\n');
+  fs.symlinkSync(outside, path.join(first.worktree, '.gitignore'));
+  // A leaf whose own entries cannot be removed keeps the symlink after the failed delete.
+  fs.chmodSync(first.worktree, 0o555);
+  try {
+    const cleaned = cleanup('1');
+    assert.deepEqual(cleaned.leaked.map(({ hidden }) => hidden), [false]);
+    assert.equal(fs.readFileSync(outside, 'utf8'), 'keep\n');
+  } finally {
+    fs.chmodSync(first.worktree, 0o755);
+  }
+});

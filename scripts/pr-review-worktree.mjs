@@ -12,6 +12,14 @@
 // only reach in-workspace, non-ignored files) so subagents can search it directly -- no
 // ignored-files options. Review OUTPUT artifacts stay under the self-ignored pr-review/ tree.
 //
+// Leftover lifecycle: every setup gets a new leaf pr-review-worktree/<repo>/<prId>/<UTC yyyyMMddHHmmss>-<4 hex>
+// and never reuses one, so a leftover never blocks a later review and deletion can stay best effort.
+// Cleanup deletes the PR's leaves; a leaf it cannot delete (a process still holds a file in it) gets a
+// .gitignore of `*`, which hides the leftover from git status and workspace search. Setup deletes every
+// leaf of the same PR, and the leaves of other PRs and repos once the time in their name is older than
+// LEAF_TTL_MS. Legacy `worktree` / `worktree-N` leaves carry no time and are deleted on sight. The script
+// does not guarantee that no leftover remains and does not coordinate concurrent reviews of the same PR.
+//
 // git is invoked with execFileSync + an args ARRAY (no shell), so there is no cross-platform
 // quoting/escaping hazard.
 //
@@ -30,22 +38,24 @@
 //
 // stdout (setup) = one JSON object:
 //   { worktree, searchGlob, outDir, diffFile, changedFiles, additions, deletions,
-//     submoduleBumps: [{ path, from, to, commits? }], enrichment: {...}, warnings: [],
-//     orphans?: { count, paths } }
+//     submoduleBumps: [{ path, from, to, commits? }], enrichment: {...}, warnings: [] }
 // stdout (cleanup) = one JSON object:
 //   { removed: boolean, paths: string[],
-//     leaked?: [{ path, remainingFiles: number|null, error, markerError? }], errors?: [{ path, error }], hint?: string }
+//     leaked?: [{ path, error, hidden: boolean }], errors?: [{ path, error }], hint?: string }
 // Exit: 0 = ok; 1 = usage/precondition error; 2 = git setup failure (worktree unavailable / fetch / add).
 
 import { execFileSync, execSync } from 'node:child_process';
-import { mkdirSync, writeFileSync, readFileSync, existsSync, rmSync, rmdirSync, statSync, readdirSync } from 'node:fs';
-import { resolve, relative } from 'node:path';
+import { randomBytes } from 'node:crypto';
+import { mkdirSync, writeFileSync, readFileSync, existsSync, rmSync, rmdirSync, readdirSync } from 'node:fs';
+import { basename, resolve, relative } from 'node:path';
 import { parseCli, UsageError } from './cli-args.mjs';
 
-// Single source for the marker contract -- it is written, classified and swept from three different
-// places, and drift between them silently disables reclaim.
-const ORPHAN_MARKER = '.pr-review-orphan';
-const LEAF_NAME_RE = /^worktree(-\d+)?$/;
+// Lower bound: the longest review plus any enrichment build it runs. A leftover is harmless once
+// hidden, so a wider value costs nothing but disk.
+const LEAF_TTL_MS = 24 * 60 * 60 * 1000;
+const LEAF_NAME_RE = /^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})-[0-9a-f]{4}$/;
+const LEGACY_LEAF_NAME_RE = /^worktree(-\d+)?$/;
+const LEAF_NAME_ATTEMPTS = 5;
 const DELETE_RETRIES = 5;
 const DELETE_RETRY_MS = 200;
 
@@ -107,92 +117,77 @@ function gitAt(dir, args) {
   } catch (e) { return { ok: false, out: (e.stdout || '').toString(), err: (e.stderr || e.message || '').toString() }; }
 }
 
-// 'live' | 'orphan' | 'unknown'. A linked worktree's .git is a file holding 'gitdir: <path>';
-// after worktree remove --force succeeds the admin dir is gone, so a surviving leaf reads orphan.
-// A leaf carrying .pr-review-orphan classifies orphan even when .git is absent (unknown state).
-function leafState(leafDir) {
-  const gitFile = resolve(leafDir, '.git');
-  const markerFile = resolve(leafDir, ORPHAN_MARKER);
-  let stat, content;
-  try { stat = statSync(gitFile); } catch { return existsSync(markerFile) ? 'orphan' : 'unknown'; }
-  if (!stat.isFile()) return existsSync(markerFile) ? 'orphan' : 'unknown';
-  try { content = readFileSync(gitFile, 'utf8'); } catch { return existsSync(markerFile) ? 'orphan' : 'unknown'; }
-  const m = content.match(/^gitdir:\s*(.+)/m);
-  if (!m) return existsSync(markerFile) ? 'orphan' : 'unknown';
-  const target = m[1].trim();
-  if (existsSync(resolve(leafDir, target))) return 'live';
-  // An MSYS-style "/c/..." target cannot be resolved here, and reading it as dead would let the sweep
-  // delete a LIVE worktree. Fall back to the marker, whose absence yields 'unknown' -- never deleted.
-  if (process.platform === 'win32' && /^\/[A-Za-z]\//.test(target)) return existsSync(markerFile) ? 'orphan' : 'unknown';
-  return 'orphan';
+const isLeafName = (name) => LEAF_NAME_RE.test(name) || LEGACY_LEAF_NAME_RE.test(name);
+
+// Creation time encoded in a leaf name, or null for a legacy name. A file mtime cannot stand in:
+// editors and indexers keep writing into a leftover tree, so a genuine leak looks as fresh as a new leaf.
+function leafCreatedMs(name) {
+  const m = LEAF_NAME_RE.exec(name);
+  return m ? Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]) : null;
 }
 
-function retryDelete(dir) {
-  let lastErr = null;
-  try { rmSync(dir, { recursive: true, force: true, maxRetries: DELETE_RETRIES, retryDelay: DELETE_RETRY_MS }); }
-  catch (e) { lastErr = (e.message || String(e)).slice(0, 200); }
-  return lastErr;
+function newLeafName() {
+  const stamp = new Date().toISOString().replace(/\D/g, '').slice(0, 14);
+  return `${stamp}-${randomBytes(2).toString('hex')}`;
 }
 
-// MUST be called from every path that fails to delete a leaf. A recursive delete removes the marker
-// before it throws on the held entry, so an unmarked survivor classifies unknown -- which the sweep
-// never matches and the report never lists, making the leak permanent and invisible.
-function markOrphan(leafDir) {
-  try {
-    writeFileSync(resolve(leafDir, ORPHAN_MARKER), 'This directory was not fully deleted by pr-review cleanup.\n');
-    return null;
-  } catch (e) {
-    return `marker write failed -- this leaf will not be auto-reclaimed: ${(e.message || String(e)).slice(0, 100)}`;
+// Best effort; returns null once the leaf is gone, else { path, error, hidden }. The .git pointer goes
+// first so a survivor is not a nested repository, which git status lists whatever the leaf ignores.
+// The .gitignore is written AFTER the failed delete, which would otherwise have removed it, and only
+// into a leaf being discarded -- a hidden live tree would make every subagent search come back empty.
+function removeLeaf(leafDir) {
+  // Deregister in the repository that owns the leaf; for another repo's leaf that is not {repoPath}.
+  const common = existsSync(resolve(leafDir, '.git')) ? gitAt(leafDir, ['rev-parse', '--git-common-dir']) : { ok: false };
+  if (common.ok && common.out.trim()) {
+    try {
+      execFileSync('git', ['--git-dir', resolve(leafDir, common.out.trim()), 'worktree', 'remove', '--force', leafDir], {
+        stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true,
+      });
+    } catch { /* best effort */ }
+  } else {
+    gitTry(['worktree', 'remove', '--force', leafDir]);
   }
+  try { rmSync(resolve(leafDir, '.git'), { force: true }); } catch { /* best effort */ }
+  let error = null;
+  try { rmSync(leafDir, { recursive: true, force: true, maxRetries: DELETE_RETRIES, retryDelay: DELETE_RETRY_MS }); }
+  catch (e) { error = (e.message || String(e)).slice(0, 200); }
+  if (!existsSync(leafDir)) return null;
+  // The checkout came from the PR, so a surviving .gitignore may be a symlink to a file outside the leaf:
+  // unlink it (never followed) and create the new one exclusively, which refuses any existing entry.
+  const ignoreFile = resolve(leafDir, '.gitignore');
+  let hidden = true;
+  try { rmSync(ignoreFile, { force: true }); writeFileSync(ignoreFile, '*\n', { flag: 'wx' }); } catch { hidden = false; }
+  return { path: leafDir, error: error || 'directory still exists after delete (cause unknown)', hidden };
 }
 
-function scanLeaves(base) {
-  const leaves = [];
-  if (!existsSync(base)) return leaves;
-  let repoEntries;
-  try { repoEntries = readdirSync(base, { withFileTypes: true }); } catch { return leaves; }
-  for (const re of repoEntries) {
-    if (!re.isDirectory()) continue;
-    const repoDir = resolve(base, re.name);
-    let prEntries;
-    try { prEntries = readdirSync(repoDir, { withFileTypes: true }); } catch { continue; }
-    for (const pe of prEntries) {
-      if (!pe.isDirectory()) continue;
-      const pd = resolve(repoDir, pe.name);
-      let leafEntries;
-      try { leafEntries = readdirSync(pd, { withFileTypes: true }); } catch { continue; }
-      for (const le of leafEntries) {
-        if (le.isDirectory() && LEAF_NAME_RE.test(le.name)) leaves.push(resolve(pd, le.name));
+function listDirs(dir) {
+  try { return readdirSync(dir, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => resolve(dir, e.name)); }
+  catch { return []; }
+}
+
+// Every leaf of this PR (a re-review after an aborted run), and any other leaf whose name is older
+// than LEAF_TTL_MS or carries no time. Returns the leaves that survived deletion.
+function sweepLeaves() {
+  const now = Date.now();
+  const leftovers = [];
+  for (const repoDir of listDirs(resolve(process.cwd(), 'pr-review-worktree'))) {
+    for (const pd of listDirs(repoDir)) {
+      let removedAny = false;
+      const samePr = relative(pd, prDir) === '';
+      for (const leaf of listDirs(pd)) {
+        const name = basename(leaf);
+        if (!isLeafName(name)) continue;
+        const created = leafCreatedMs(name);
+        if (!samePr && created !== null && now - created <= LEAF_TTL_MS) continue;
+        const left = removeLeaf(leaf);
+        if (left) leftovers.push(left); else removedAny = true;
+      }
+      if (removedAny && !samePr) {
+        try { rmdirSync(pd); rmdirSync(repoDir); } catch { /* still in use */ }
       }
     }
   }
-  return leaves;
-}
-
-function orphanSweep() {
-  const swept = [];
-  const remaining = [];
-  for (const p of scanLeaves(resolve(process.cwd(), 'pr-review-worktree'))) {
-    if (leafState(p) === 'orphan') {
-      retryDelete(p);
-      if (!existsSync(p)) swept.push(p);
-      else { markOrphan(p); remaining.push(p); }
-    }
-  }
-  return { swept, remaining };
-}
-
-function countFiles(dir) {
-  let files = 0;
-  const walk = (d) => {
-    const entries = readdirSync(d, { withFileTypes: true });
-    for (const e of entries) {
-      if (e.isDirectory()) { walk(resolve(d, e.name)); }
-      else { files++; }
-    }
-  };
-  try { walk(dir); } catch { return null; }
-  return files;
+  return leftovers;
 }
 
 function readJson(p) {
@@ -231,43 +226,29 @@ function resolveWorktreeConfig() {
 
 if (command === 'cleanup') {
   const removedPaths = [];
-  const leakedEntries = [];
+  const leaked = [];
   const errors = [];
 
   if (existsSync(prDir)) {
-    let entries = [];
-    let enumErr = null;
-    try { entries = readdirSync(prDir, { withFileTypes: true }); } catch (e) { enumErr = (e.message || String(e)).slice(0, 200); }
-    if (enumErr) {
-      errors.push({ path: prDir, error: enumErr });
-    } else {
-      for (const e of entries.filter((x) => x.isDirectory() && LEAF_NAME_RE.test(x.name))) {
-        const leafDir = resolve(prDir, e.name);
-        gitTry(['worktree', 'remove', '--force', leafDir]);
-        try { rmSync(resolve(leafDir, '.git'), { force: true }); } catch { /* best effort */ }
-        const deleteErr = retryDelete(leafDir);
-        if (!existsSync(leafDir)) {
-          removedPaths.push(leafDir);
-        } else {
-          const entry = { path: leafDir, remainingFiles: countFiles(leafDir), error: deleteErr || 'directory still exists after delete (cause unknown)' };
-          const markerErr = markOrphan(leafDir);
-          if (markerErr) entry.markerError = markerErr;
-          leakedEntries.push(entry);
-        }
-      }
+    let entries = null;
+    try { entries = readdirSync(prDir, { withFileTypes: true }); }
+    catch (e) { errors.push({ path: prDir, error: (e.message || String(e)).slice(0, 200) }); }
+    for (const e of (entries || []).filter((x) => x.isDirectory() && isLeafName(x.name))) {
+      const leafDir = resolve(prDir, e.name);
+      const left = removeLeaf(leafDir);
+      if (left) leaked.push(left); else removedPaths.push(leafDir);
     }
   }
 
-  gitTry(['worktree', 'prune', '--expire=now']);
   try { rmdirSync(prDir); } catch { /* non-empty ok */ }
   try { rmdirSync(resolve(process.cwd(), 'pr-review-worktree', repo)); } catch { /* non-empty ok */ }
 
-  const removed = leakedEntries.length === 0 && errors.length === 0;
+  const removed = leaked.length === 0 && errors.length === 0;
   const out = { removed, paths: removedPaths };
-  if (leakedEntries.length > 0) out.leaked = leakedEntries;
+  if (leaked.length > 0) out.leaked = leaked;
   if (errors.length > 0) out.errors = errors;
-  if (!removed) {
-    out.hint = 'One or more worktree directories are still on disk -- restart the editor to release held handles so a later setup can reclaim the path.';
+  if (leaked.length > 0) {
+    out.hint = 'A process still holds files in a worktree directory, so it stays on disk. A leaked leaf with hidden: true is hidden from git status and workspace search; the next review of this PR, or any review after 24 hours, deletes it once the handles are released (restart the editor to release them now).';
   }
   console.log(JSON.stringify(out));
   process.exit(0);
@@ -290,47 +271,23 @@ if (!gitTry(['worktree', 'list']).ok) {
 // Scaffold the self-ignored OUTPUT tree (diff.txt etc. land here regardless of provider overrides).
 mkdirSync(outDir, { recursive: true });
 writeFileSync(resolve(process.cwd(), 'pr-review', '.gitignore'), '*\n');
+
+for (const left of sweepLeaves()) {
+  warnings.push(`leftover review worktree could not be deleted, ${left.hidden ? 'hidden from git and search by a leaf .gitignore' : 'still visible to git and search'}; a later setup retries: ${left.path} (${left.error})`);
+}
+
 mkdirSync(prDir, { recursive: true });
-
-// P4: sweep orphan leaves across all repos before allocating a path
-const { swept, remaining: sweepRemaining } = orphanSweep();
-for (const p of swept) warnings.push(`orphan sweep deleted: ${p}`);
-
-// P1: allocate a worktree path; candidates worktree, worktree-2, ... worktree-<MAX_LEAF_CANDIDATES>
-const MAX_LEAF_CANDIDATES = 10;
-const leafCandidates = Array.from({ length: MAX_LEAF_CANDIDATES }, (_, i) => (i === 0 ? 'worktree' : `worktree-${i + 1}`));
 let worktree = null;
-const blockedCandidates = [];
-for (const name of leafCandidates) {
-  const candidate = resolve(prDir, name);
-  if (!existsSync(candidate)) { worktree = candidate; break; }
-  // Unconditional reclaim: an aborted prior run leaves a live registration at the primary path;
-  // skipping it would strand the checkout and burn a slot on every subsequent run.
-  gitTry(['worktree', 'remove', '--force', candidate]);
-  // Same .git-first order as cleanup, so a survivor is never left classifying live with an inert marker.
-  try { rmSync(resolve(candidate, '.git'), { force: true }); } catch { /* best effort */ }
-  const candidateErr = retryDelete(candidate);
-  if (!existsSync(candidate)) { worktree = candidate; break; }
-  markOrphan(candidate);
-  blockedCandidates.push({ path: candidate, error: candidateErr || 'directory still exists after delete (cause unknown)' });
+for (let attempt = 0; attempt < LEAF_NAME_ATTEMPTS && !worktree; attempt++) {
+  const candidate = resolve(prDir, newLeafName());
+  if (!existsSync(candidate)) worktree = candidate;
 }
 if (!worktree) {
-  fail(2, `all ${MAX_LEAF_CANDIDATES} worktree paths are occupied -- editor handles still held; restart the editor and retry: ${leafCandidates.map((n) => resolve(prDir, n)).join(', ')}`);
+  fail(2, `could not allocate an unused worktree path under ${prDir}`);
 }
 
 // Workspace-relative POSIX glob for search tools that take only a glob (an absolute path there matches nothing).
 const searchGlob = relative(process.cwd(), worktree).replace(/\\/g, '/') + '/**';
-
-// Every leaf a delete failed on, from the sweep and from allocation alike -- all are marked, so all
-// are reclaimable and all must be reported, each with the error that blocked it.
-const residualByPath = new Map();
-for (const p of sweepRemaining) residualByPath.set(p, { path: p, error: 'orphan sweep could not delete this leaf' });
-for (const b of blockedCandidates) residualByPath.set(b.path, b);
-const residualLeaves = [...residualByPath.values()].filter((r) => existsSync(r.path));
-if (residualLeaves.length > 0) {
-  warnings.push(`${residualLeaves.length} worktree ${residualLeaves.length === 1 ? 'leaf is' : 'leaves are'} still on disk and visible to git and search -- restart the editor to release held handles; for the same PR a later setup reclaims the path, for other repos or PR ids the orphan sweep reclaims the path once handles are released`);
-}
-gitTry(['worktree', 'prune', '--expire=now']);
 
 // Fetch both refs. Source fetch is fatal (can't build the worktree); target fetch is a warning
 // (diff base may be stale -- B-031 -- but the worktree still builds).
@@ -349,9 +306,7 @@ const add = gitTry(['worktree', 'add', '--detach', worktree, `origin/${source}`]
 if (!add.ok) {
   const addErr = add.err.trim();
   let addHint = '';
-  if (/already exists|already registered/i.test(addErr)) {
-    addHint = ' -- the path is occupied or still registered and setup could not reclaim it; close the editor holding it and retry';
-  } else if (/filename too long|max_path|longpaths/i.test(addErr)) {
+  if (/filename too long|max_path|longpaths/i.test(addErr)) {
     addHint = ' -- on Windows a MAX_PATH error needs core.longpaths=true';
   }
   fail(2, `git worktree add failed${addHint}: ${addErr}`);
@@ -442,5 +397,4 @@ console.log(JSON.stringify({
   submoduleBumps,
   enrichment,
   warnings,
-  ...(residualLeaves.length > 0 ? { orphans: { count: residualLeaves.length, paths: residualLeaves } } : {}),
 }));
