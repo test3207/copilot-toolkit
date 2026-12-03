@@ -1,12 +1,12 @@
 ---
 name: onboard-repo
-description: Onboard a new repository as a git submodule with a registry entry, host-aware metadata, and downstream-prompt tool wiring. Dispatches to a VCS-host provider (ADO / GitHub / generic git) for URL parsing, repo metadata, and ownership resolution. Use when asked to onboard a repo, add a submodule, register a new repo for the toolkit, or mount an external project.
+description: Onboard a new repository as a git submodule with a registry entry and host-aware metadata. Dispatches to a VCS-host provider (ADO / GitHub / generic git) for URL parsing, repo metadata, and ownership resolution. Use when asked to onboard a repo, add a submodule, register a new repo for the toolkit, or mount an external project.
 argument-hint: "[repo URL]"
 ---
 
 # Onboard Repo
 
-Add a new repository as a git submodule with registry entry and tool integration. Host-agnostic body; VCS-host-specific recipes (URL detection, parseRepoUrl / getRepoMetadata / resolveOwnership / registryTemplate, optional `mcpTools` / `downstreamPromptUpdates`) come from a provider file under [providers/](./providers/).
+Add a new repository as a git submodule with a registry entry. Host-agnostic body; VCS-host-specific recipes (URL detection, parseRepoUrl / getRepoMetadata / resolveOwnership / registryTemplate) come from a provider file under [providers/](./providers/).
 
 ## When to use this skill
 
@@ -30,10 +30,10 @@ Ask the user for:
 
 | Item | Value |
 | ---- | ----- |
-| Skill version | `v1.1` (skill conversion of onboard-repo tool v2.0; own `/onboard-repo` entry in v1.1) |
+| Skill version | `v1.2` (skill conversion of onboard-repo tool v2.0; own `/onboard-repo` entry in v1.1; no MCP in v1.2) |
 | Providers | [providers/ado.md](./providers/ado.md), [providers/github.md](./providers/github.md), [providers/generic-git.md](./providers/generic-git.md). Add a new file under `providers/` for new hosts; no workflow edits required. |
 | Subagents | None — all steps sequential / deterministic. |
-| Hand-off | Step 8 dispatches [`distill-submodule-rules`](../distill-submodule-rules/SKILL.md) to surface the submodule's own Copilot rules in the host workspace. |
+| Hand-off | Step 7 dispatches [`distill-submodule-rules`](../distill-submodule-rules/SKILL.md) to surface the submodule's own Copilot rules in the host workspace. |
 
 ## Steps
 
@@ -45,7 +45,7 @@ Read [providers/_index.md](./providers/_index.md). Walk the dispatch list in ord
 
 If no provider matches and the URL does not look like a git remote at all, STOP and ask the user for a valid URL. If the URL parses but no host-specific provider matches, fall back to `generic-git`.
 
-Load `providers/{provider}.md`. It defines `parseRepoUrl`, `getRepoMetadata`, `resolveOwnership`, `registryTemplate`, and optional `mcpTools` / `downstreamPromptUpdates` recipes used in Steps 1-7 below.
+Load `providers/{provider}.md`. It defines `parseRepoUrl`, `getRepoMetadata`, `resolveOwnership` and `registryTemplate` recipes used in the steps below.
 
 ### 1. Parse URL (provider)
 
@@ -63,9 +63,7 @@ Prints `{ name, path, cloneUrl, branch }`.
 
 ### 3. Get repo metadata (provider)
 
-Run the **getRepoMetadata** recipe. Record the platform identifiers it returns (`repo-guid` for ADO, `defaultBranch` for any provider, etc.) for use in the registry entry.
-
-If the provider declares `mcpTools` and any required tool is unavailable in the current session, STOP and surface the gap. The toolkit ships no MCP configuration, so this gate fires for every provider that needs MCP until the consumer configures that server for the session.
+Run the **getRepoMetadata** recipe. Record the platform identifiers it returns (`repo-guid` for ADO, `defaultBranch` for any provider, etc.) for use in the registry entry. If the recipe fails (for example `ado-rest.mjs` exits non-zero because `az` is not signed in to the org's tenant), STOP and show its message: a registry entry without these identifiers cannot drive `/pr-review` or `/work`.
 
 ### 4. Resolve ownership (provider)
 
@@ -103,27 +101,23 @@ Append a row to `.github/prompts/workflows/registry/index.md` Repos table:
 
 For non-ADO providers, leave the ADO columns empty (`-`).
 
-### 7. Update consuming-prompt tool declarations (provider)
-
-Run the provider's **downstreamPromptUpdates** recipe. The toolkit ships no `tools:` allowlists; this only applies to consumer-owned prompt or agent files. For `ado`: if such files gate ADO MCP access, append any required `{server}/<tool>` entries to their `tools:` allowlists when the new repo introduces a new ADO MCP server. For `github` / `generic-git`: no edits required.
-
-### 8. Distill submodule rules
+### 7. Distill submodule rules
 
 VS Code only auto-loads the host workspace's root `.github/copilot-instructions.md`. If the newly mounted submodule carries its own `.github/copilot-instructions.md` (or any `.github/instructions/*.instructions.md`), the host agent will NOT see those rules and may violate the submodule's red lines.
 
 Dispatch [`distill-submodule-rules`](../distill-submodule-rules/SKILL.md) with the just-onboarded `repoName`. It writes `.github/instructions/repos-<repoName>.instructions.md` with frontmatter `applyTo: "repos/<repoName>/**"` so the submodule's hard rules auto-load whenever the agent touches a file under that path.
 
-If the submodule has no `.github/copilot-instructions.md` and no companion instructions files, the distill skill reports "nothing to distill" and writes nothing. That is the expected outcome for repos with no agent rules; continue to Step 9.
+If the submodule has no `.github/copilot-instructions.md` and no companion instructions files, the distill skill reports "nothing to distill" and writes nothing. That is the expected outcome for repos with no agent rules; continue to Step 8.
 
-### 9. Commit
+### 8. Commit
 
 ```text
 feat: onboard <repoName> submodule + registry entry (provider: <provider>)
 ```
 
-Include the distilled `.github/instructions/repos-<repoName>.instructions.md` (if Step 8 produced one) in this same commit.
+Include the distilled `.github/instructions/repos-<repoName>.instructions.md` (if Step 7 produced one) in this same commit.
 
-### 10. Report
+### 9. Report
 
 Show:
 
@@ -142,7 +136,7 @@ Show:
 ## References
 
 - [providers/_index.md](./providers/_index.md) — provider contract (required sections, `repoInput` shape, `resolveOwnership` shape, dispatch order, defaulting).
-- [providers/ado.md](./providers/ado.md) — ADO provider (MCP primary + REST fallback; WI-or-area-path ownership).
+- [providers/ado.md](./providers/ado.md) — ADO provider (`az` + REST; WI-or-area-path ownership).
 - [providers/github.md](./providers/github.md) — GitHub provider (`gh` CLI primary; CODEOWNERS-based ownership).
 - [providers/generic-git.md](./providers/generic-git.md) — fallback provider for any git remote.
-- [../distill-submodule-rules/SKILL.md](../distill-submodule-rules/SKILL.md) — host-side rule distillation invoked from Step 8.
+- [../distill-submodule-rules/SKILL.md](../distill-submodule-rules/SKILL.md) — host-side rule distillation invoked from Step 7.

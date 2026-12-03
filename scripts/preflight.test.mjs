@@ -30,7 +30,7 @@ require('node:module').syncBuiltinESMExports();
     const env = Object.fromEntries(Object.entries(process.env)
       .filter(([key]) => !/^(NODE_OPTIONS$|GH_|GITHUB_)/i.test(key)));
     const result = spawnSync(process.execPath, [
-      '--require', preload, preflight, '--platform', 'github', '--mcp-configured', 'false',
+      '--require', preload, preflight, '--platform', 'github',
     ], {
       cwd: temporary, env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'],
       timeout: 10000, windowsHide: true,

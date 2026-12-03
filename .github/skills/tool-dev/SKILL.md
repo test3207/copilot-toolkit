@@ -45,12 +45,11 @@ This skill is its own entry point: `/tool-dev <action> <name> [user request text
   - **Subagent-loaded / on-demand** (reference, rules, anti-patterns, decision tables, schemas): no hard limit — fresh window per dispatch. Budget by readability instead.
 - **Anti-patterns / rules / catalogs live in separate files** — NEVER inline anti-pattern catalogs, smell lists, or rule sets into a main-agent-loaded workflow or prompt. They go in `<skill>/anti-patterns/*.md` or `rules.md` and are loaded by subagents (or by the main agent on explicit step-scoped trigger).
 - **Least-privilege tools** — each agent file declares only needed tools (skills cannot declare tools).
-- **External-endpoint integration (runtime ≠ metadata)** — adding or changing an external endpoint the agent must reach (new Kusto cluster / database, new ADO org, new ICM tenant, new MCP service) requires updates in **all four** layers in the same commit:
-  1. `.vscode/mcp.json` — server entry (separate entry per fixed endpoint is preferred over a re-prompted `${input:...}`)
-  2. `.github/copilot-instructions.md` — `## MCP Server Mapping` table
-  3. The consuming agent's `tools:` frontmatter, when it restricts tools — exact tool names (e.g. `<kusto-server-name>/execute_query`)
-  4. The registry / reference doc — point to the new server by name
-  Registry metadata alone is **not** enough — without the MCP server entry the agent cannot reach the endpoint at runtime. Self-check: "If I asked a fresh agent to act on this new metadata, would it have a working tool call?" — if no, layers 1-3 are missing.
+- **External-endpoint integration (runtime ≠ metadata)** — adding or changing an external endpoint the agent must reach (new Kusto cluster / database, new ADO org, new ICM tenant, new service) requires, in the same commit:
+  1. A working runtime path — the script or CLI call the recipe runs against the endpoint (for example `scripts/ado-rest.mjs` with the new `--org`), and the credential it needs. A consumer may reach its own endpoints through an MCP server it configures; toolkit tools do not ship, name or require one.
+  2. Whatever restricts the consuming agent, updated to allow that path (for example its `tools:` frontmatter).
+  3. The registry / reference doc — point to the endpoint.
+  Registry metadata alone is **not** enough — without a runtime path the agent cannot reach the endpoint. Self-check: "If I asked a fresh agent to act on this new metadata, would it have a working call?" — if no, layer 1 or 2 is missing.
 - **Extensibility gate (two triggers)**:
   1. Before creating a new knowledge file: will it grow? Open-ended + subset access -> directory + index from start.
   2. **IF a tool already has 3+ files under a workflow / skill dir (flat) AND you are adding another → must restructure into a subdir first.** Flat accumulation is the #1 source of tool-dir drift.

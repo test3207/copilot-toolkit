@@ -60,8 +60,8 @@ must move to a `scripts/<name>.mjs` (tool-dev's "recipe glue = Node script" rule
 The `--exclude` switch exists for documented exceptions only -- never use it to
 silence a real leak.
 
-The toolkit ships no MCP configuration or tool allowlists; see
-[INSTALL.md](INSTALL.md#mcp-servers) for how workflows find MCP servers.
+The toolkit depends on no MCP server: Azure DevOps steps use `az` and REST, GitHub
+steps use `gh`; see [INSTALL.md](INSTALL.md#mcp-servers).
 
 ## Consume from another repo
 

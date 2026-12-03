@@ -79,7 +79,7 @@ gh issue comment <id> --repo <github-owner>/<github-repo> --body "<body>"
 
 ### `linkPR(itemId, prUrl)`
 
-GitHub auto-links by writing `Closes #<itemId>` (or `Refs #<itemId>` for non-closing link) in the PR body. The `gh pr create` call in `shared.md` PR step already accepts a `--body` flag — include the line there.
+GitHub auto-links by writing `Closes #<itemId>` (or `Refs #<itemId>` for non-closing link) in the PR body. The `gh pr create` call in `shared.md` PR step takes the body from `--body-file` — include the line in that file.
 
 `prDescriptionLink` below carries the literal text; provider does NOT need a separate API call.
 

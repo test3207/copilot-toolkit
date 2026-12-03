@@ -19,6 +19,7 @@
 //                         [--commit-id <sha>] [--path <file>] [--pr-file raw-pr.json] [--diff-file diff.txt]
 //                         Anchors to the PR head commit + first changed file (subject_type=file). Falls back
 //                         to a plain issue comment if the anchor cannot be resolved or the POST is rejected.
+//     list-prs                                           the authenticated user's open PRs: [{id,title,created,isDraft,sourceBranch,targetBranch}]
 //
 //   common opts: [--out <path>]
 //
@@ -92,7 +93,7 @@ function firstChangedFile(diffText) { const m = /^\+\+\+ b\/(.+)$/m.exec(diffTex
 
 async function main() {
   const { op, opts } = parseArgs(process.argv.slice(2));
-  if (!op || op === 'help' || opts.help) fail(op ? 0 : 2, 'ops: get-repo | get-pr | get-threads | get-diff | post-comment | post-review-comment (see header for args)');
+  if (!op || op === 'help' || opts.help) fail(op ? 0 : 2, 'ops: get-repo | get-pr | get-threads | get-diff | post-comment | post-review-comment | list-prs (see header for args)');
 
   const owner = opts.owner;
   const repo = opts.repo;
@@ -221,8 +222,27 @@ async function main() {
       }
       return;
     }
+    case 'list-prs': {
+      let prs;
+      if (useGh) {
+        prs = JSON.parse(tryExec(`gh pr list --repo ${repoFlag} --author @me --state open --limit 100 --json number,title,createdAt,isDraft,headRefName,baseRefName`))
+          .map((p) => ({ id: p.number, title: p.title, created: p.createdAt, isDraft: p.isDraft, sourceBranch: p.headRefName, targetBranch: p.baseRefName }));
+      } else {
+        const me = await ghFetch(`${apiBase(host)}/user`);
+        const open = [];
+        for (let page = 1; ; page++) {
+          const batch = await ghFetch(`${apiBase(host)}/repos/${owner}/${repo}/pulls?state=open&per_page=100&page=${page}`);
+          open.push(...batch);
+          if (batch.length < 100) break;
+        }
+        prs = open.filter((p) => p.user?.login === me.login)
+          .map((p) => ({ id: p.number, title: p.title, created: p.created_at, isDraft: !!p.draft, sourceBranch: p.head?.ref, targetBranch: p.base?.ref }));
+      }
+      output(prs, opts.out);
+      return;
+    }
     default:
-      fail(2, `unknown op "${op}". One of: get-repo | get-pr | get-threads | get-diff | post-comment | post-review-comment`);
+      fail(2, `unknown op "${op}". One of: get-repo | get-pr | get-threads | get-diff | post-comment | post-review-comment | list-prs`);
   }
 }
 

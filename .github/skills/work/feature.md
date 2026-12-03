@@ -93,7 +93,7 @@ confirmation before proceeding.**
 
 - Identify impact scope (already in touch-point table)
 - Estimate effort
-- If large: split into sub tasks via provider `addChildren(parentId, [{ title, body }, ...])`. Provider handles native hierarchy (ADO `wit_add_child_work_items`) or substitute (GitHub task-list checkbox in parent body).
+- If large: split into sub tasks via provider `addChildren(parentId, [{ title, body }, ...])`. Provider handles native hierarchy (ADO parent links) or substitute (GitHub task-list checkbox in parent body).
 
 ### Safe Rollout for Large / Breaking Changes
 
