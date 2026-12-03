@@ -226,18 +226,26 @@ function lastByte(file, size) {
   }
 }
 
+// Relays the first `size` bytes. A background grandchild may still append after the child exits;
+// bounding the read keeps what is relayed equal to what the separator check below looked at.
+async function relay(file, size) {
+  if (size === 0) return;
+  await pipeline(fs.createReadStream(file, { start: 0, end: size - 1 }), process.stdout, { end: false });
+}
+
 // Stream the captured files rather than loading them: this wraps arbitrary commands, and a large
 // `git show` must not exhaust the heap. Bytes pass through unchanged.
 async function relayCaptured() {
   const outSize = fs.statSync(outputFile).size;
-  await pipeline(fs.createReadStream(outputFile), process.stdout, { end: false });
-  if (fs.statSync(errFile).size === 0) return;
+  const errSize = fs.statSync(errFile).size;
+  await relay(outputFile, outSize);
+  if (errSize === 0) return;
   // The PowerShell version wrote this block with Write-Host, i.e. to stdout and always on a fresh
   // line. Keep both, so a caller redirecting stdout to a file still captures stderr and the heading
   // never runs into the last line of stdout.
   const sep = outSize > 0 && lastByte(outputFile, outSize) !== 0x0a ? '\n' : '';
   process.stdout.write(`${sep}--- stderr ---\n`);
-  await pipeline(fs.createReadStream(errFile), process.stdout, { end: false });
+  await relay(errFile, errSize);
 }
 
 child.on('close', async (code, signal) => {

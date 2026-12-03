@@ -232,42 +232,71 @@ function createDecoder(kind) {
 }
 
 const CHUNK_BYTES = 64 * 1024;
+// A line longer than WINDOW_CHARS is matched in windows, so a file with no line breaks (minified
+// JSON) cannot outgrow the heap either. Each window keeps its last OVERLAP_CHARS for the next one,
+// so a marker that straddles two windows is still seen whole.
+const WINDOW_CHARS = 1024 * 1024;
+const OVERLAP_CHARS = 4096;
 
 // Streams a file line by line (File.ReadLines did, so a large generated file under a caller's
 // --path cannot exhaust the heap). File.ReadLines treats a lone CR as a line break too; /\r?\n/
 // would fold a CR-only file into one line and report every hit at line 1.
-function forEachLine(file, onLine) {
+//
+// scan(text, lineNumber, from, until) reports the matches that start in [from, until) and returns
+// where the next window must resume. A whole line arrives with until = Infinity. A window of a
+// longer line arrives with a finite until; the next window starts one character before the
+// resume point, at from = 1, so that character gives \b its context.
+function forEachLine(file, scan) {
   const fd = fs.openSync(file, 'r');
   try {
     const buf = Buffer.alloc(CHUNK_BYTES);
     let read = fs.readSync(fd, buf, 0, CHUNK_BYTES, null);
     const { kind, skip } = detectEncoding(buf.subarray(0, read));
     const decode = createDecoder(kind);
-    let pending = '';
-    let scanFrom = 0;
-    let lineNumber = 0;
+    // The unfinished line, as fragments: joining once per line avoids re-flattening a growing
+    // string on every read.
+    let parts = [];
+    let length = 0;
+    let from = 0;
+    let lineNumber = 1;
+    let heldCR = false;
+    const endLine = (last) => {
+      parts.push(last);
+      scan(parts.join(''), lineNumber++, from, Infinity);
+      parts = [];
+      length = 0;
+      from = 0;
+    };
     const lineBreak = /\r\n|\r|\n/g;
     let text = decode(buf.subarray(Math.min(skip, read), read));
     for (;;) {
-      pending += text;
+      const more = read > 0;
+      if (heldCR) text = `\r${text}`;
+      // A CR at the end of what has been read may be the first half of a CRLF.
+      heldCR = more && text.endsWith('\r');
+      if (heldCR) text = text.slice(0, -1);
       let start = 0;
-      lineBreak.lastIndex = scanFrom;
-      let m;
-      while ((m = lineBreak.exec(pending))) {
-        // A CR at the end of what has been read may be the first half of a CRLF.
-        if (read > 0 && m[0] === '\r' && m.index === pending.length - 1) break;
-        onLine(pending.slice(start, m.index), ++lineNumber);
+      lineBreak.lastIndex = 0;
+      for (let m; (m = lineBreak.exec(text));) {
+        endLine(text.slice(start, m.index));
         start = lineBreak.lastIndex;
       }
-      pending = pending.slice(start);
-      // Resume at the held-back CR, or after the text already searched, so a long line is not
-      // rescanned from its start on every read.
-      scanFrom = pending.endsWith('\r') ? pending.length - 1 : pending.length;
-      if (read === 0) break;
+      if (start < text.length) {
+        parts.push(text.slice(start));
+        length += text.length - start;
+      }
+      if (length > WINDOW_CHARS) {
+        const window = parts.join('');
+        const resume = scan(window, lineNumber, from, window.length - OVERLAP_CHARS);
+        parts = [window.slice(resume - 1)];
+        length = parts[0].length;
+        from = 1;
+      }
+      if (!more) break;
       read = fs.readSync(fd, buf, 0, CHUNK_BYTES, null);
       text = read > 0 ? decode(buf.subarray(0, read)) : '';
     }
-    onLine(pending, ++lineNumber);
+    endLine('');
   } finally {
     fs.closeSync(fd);
   }
@@ -275,12 +304,18 @@ function forEachLine(file, onLine) {
 
 let matchCount = 0;
 for (const file of files) {
-  forEachLine(file, (line, lineNumber) => {
-    for (const m of line.matchAll(regex)) {
+  forEachLine(file, (text, lineNumber, from, until) => {
+    let resume = until;
+    regex.lastIndex = from;
+    for (let m; (m = regex.exec(text));) {
+      if (m.index >= until) break;
+      // A match that runs past the window's end must not be found again, in part, by the next one.
+      resume = Math.max(resume, m.index + m[0].length);
       if (allowlist.has(m[0].toLowerCase())) continue;
       console.log(`${file}:${lineNumber}: ${m[0]}`);
       matchCount++;
     }
+    return resume;
   });
 }
 
