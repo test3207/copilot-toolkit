@@ -29,8 +29,10 @@ try {
     console.error(`preflight: ${error.message}`);
     process.exit(1);
   }
-  const i = process.argv.indexOf('--platform');
-  if (i >= 0 && process.argv[i + 1]) platform = process.argv[i + 1].toLowerCase();
+  const args = process.argv.slice(2);
+  const i = args.findIndex(arg => arg === '--platform' || arg.startsWith('--platform='));
+  const value = i < 0 ? '' : args[i].includes('=') ? args[i].slice(args[i].indexOf('=') + 1) : args[i + 1] ?? '';
+  if (value) platform = value.toLowerCase();
 }
 
 // Run a FIXED command (constant -- no user input, so shell use is safe). Returns
