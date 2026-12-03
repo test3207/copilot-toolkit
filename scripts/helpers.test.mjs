@@ -989,10 +989,16 @@ test('kusto-rest reads the primary result, caps its rows and explains a refused 
 
   // HTTP 200 with incomplete rows: a limit hit is reported in Exceptions, an error in the QueryStatus table.
   kusto.assertComplete(response);
-  const status = (severity) => ({ Tables: [response.Tables[0], {
-    Columns: [{ ColumnName: 'Severity' }, { ColumnName: 'StatusDescription' }], Rows: [[4, 'Query completed successfully'], [severity, 'Low memory condition']],
-  }] });
+  const statusColumns = [{ ColumnName: 'Severity' }, { ColumnName: 'StatusDescription' }];
+  const contents = (...kinds) => ({ Columns: [{ ColumnName: 'Ordinal' }, { ColumnName: 'Kind' }], Rows: kinds.map((k, i) => [i, k]) });
+  const status = (severity) => ({ Tables: [response.Tables[0],
+    { Columns: statusColumns, Rows: [[4, 'Query completed successfully'], [severity, 'Low memory condition']] },
+    contents('QueryResult', 'QueryStatus')] });
   kusto.assertComplete(status(3));
+  // Result tables with the same column names are data, not status.
+  const logRows = { Columns: statusColumns, Rows: [[2, 'Application error']] };
+  kusto.assertComplete({ Tables: [logRows] });
+  kusto.assertComplete({ Tables: [logRows, logRows, contents('QueryResult', 'QueryResult')] });
   assert.throws(() => kusto.assertComplete(status(2)), { code: 4, message: /did not complete.*Low memory condition/ });
   assert.throws(() => kusto.assertComplete({ ...response, Exceptions: [{ error: { message: 'exceed the set limit of 500000 records' } }] }),
     { code: 4, message: /did not complete.*500000 records/ });

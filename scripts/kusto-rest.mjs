@@ -74,14 +74,20 @@ export function isControlCommand(kql) {
 
 // A query that hit a limit or failed part-way still answers HTTP 200: the rows it returned are incomplete,
 // and the reason is in a top-level Exceptions list or in a QueryStatus row with severity Error or worse
-// (0 critical .. 2 error, 3 warning, 4 info). Report it instead of the rows.
+// (0 critical .. 2 error, 3 warning, 4 info). Report it instead of the rows. Only tables the final
+// table of contents marks QueryStatus are status: a result table may have the same column names.
 export function assertComplete(response) {
   const exceptions = Array.isArray(response?.Exceptions) ? response.Exceptions : [];
   const describe = (e) => (typeof e === 'string' ? e : e?.error?.['@message'] || e?.error?.message || JSON.stringify(e));
   if (exceptions.length) fail(4, `the query did not complete, so its rows are incomplete: ${describe(exceptions[0]).slice(0, 800)}`);
   const tables = Array.isArray(response?.Tables) ? response.Tables : [];
-  for (const table of tables) {
-    const names = (table.Columns || []).map((c) => c.ColumnName);
+  const columnsOf = (table) => (table?.Columns || []).map((c) => c.ColumnName);
+  const contents = tables.length > 1 ? tables[tables.length - 1] : undefined;
+  const [ordinal, kind] = ['Ordinal', 'Kind'].map((name) => columnsOf(contents).indexOf(name));
+  const statusTables = ordinal < 0 || kind < 0 ? []
+    : (contents.Rows || []).filter((row) => row[kind] === 'QueryStatus').map((row) => tables[row[ordinal]]).filter(Boolean);
+  for (const table of statusTables) {
+    const names = columnsOf(table);
     const severity = names.indexOf('Severity');
     const description = names.indexOf('StatusDescription');
     if (severity < 0 || description < 0) continue;
