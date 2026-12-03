@@ -236,6 +236,9 @@ async function relay(file, size) {
 // Stream the captured files rather than loading them: this wraps arbitrary commands, and a large
 // `git show` must not exhaust the heap. Bytes pass through unchanged.
 async function relayCaptured() {
+  // A reader that closes early (EPIPE) also fails the plain heading write, which has no pipeline
+  // around it; without a listener that error would end the wrapper with 1 instead of the child's code.
+  process.stdout.on('error', () => {});
   const outSize = fs.statSync(outputFile).size;
   const errSize = fs.statSync(errFile).size;
   await relay(outputFile, outSize);

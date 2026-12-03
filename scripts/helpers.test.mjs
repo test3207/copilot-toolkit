@@ -493,7 +493,7 @@ test('toolkit-check lists references in tracked consumer files that the pinned v
       'Reported once per line: [sync](.copilot-toolkit/install/sync.ps1#top) runs .copilot-toolkit/install/sync.ps1.',
       'Root-relative: node ./.copilot-toolkit/scripts/gone.mjs; pwsh .\\.copilot-toolkit\\scripts\\gone.ps1',
       'Generated with the build: .copilot-toolkit/build/provenance.json. Placeholder: .copilot-toolkit/scripts/...',
-      'Decorated: **.copilot-toolkit/scripts/bold.mjs**, and does .copilot-toolkit/install/init.mjs:42 exist?',
+      'Decorated: **.copilot-toolkit/scripts/bold.mjs**, and does .copilot-toolkit/install/init.mjs:42 exist? See **.copilot-toolkit/scripts/bold-end.mjs**.',
     ].join('\n'),
     '.github/agents/helper.md': '[from a subfolder](../../.copilot-toolkit/scripts/linked.mjs) and [outside the repo](../../../.copilot-toolkit/scripts/elsewhere.mjs)\n[back](..\\..\\.copilot-toolkit\\scripts\\back.mjs) and a glob, .copilot-toolkit/scripts/*\n',
     '.vscode/tasks.json': '{ "command": "node .copilot-toolkit/scripts/task.mjs" }\n',
@@ -513,6 +513,7 @@ test('toolkit-check lists references in tracked consumer files that the pinned v
     '  .github/copilot-instructions.md:7: ./.copilot-toolkit/scripts/gone.mjs',
     '  .github/copilot-instructions.md:7: .\\.copilot-toolkit\\scripts\\gone.ps1',
     '  .github/copilot-instructions.md:9: .copilot-toolkit/scripts/bold.mjs',
+    '  .github/copilot-instructions.md:9: .copilot-toolkit/scripts/bold-end.mjs',
     '  .vscode/tasks.json:1: .copilot-toolkit/scripts/task.mjs',
   ];
   for (const mount of [[], ['--mount-path', './.copilot-toolkit']]) {
@@ -521,7 +522,7 @@ test('toolkit-check lists references in tracked consumer files that the pinned v
     assert.match(result.stdout, /Mode {10}: vendored/);
     assert.match(result.stdout, /Status {8}: UP TO DATE/);
     assert.deepEqual(staleLines(result.stdout), expected, mount.join(' '));
-    assert.match(result.stdout, /Stale refs {4}: 9 reference\(s\)/);
+    assert.match(result.stdout, /Stale refs {4}: 10 reference\(s\)/);
   }
 
   // The scan is local, so a failed upstream query still reports it.
