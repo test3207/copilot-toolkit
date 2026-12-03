@@ -168,21 +168,29 @@ function executable(name) {
   return null;
 }
 
+// A Windows .cmd shim runs through cmd.exe. Its command line must reach cmd.exe verbatim: Node's
+// default argument quoting escapes the inner quotes with backslashes, which cmd.exe does not read.
+export function probeInvocation(full, args, platform = process.platform) {
+  if (platform !== 'win32' || !full.toLowerCase().endsWith('.cmd')) return { command: full, args, verbatim: false };
+  if (/["%!\r\n]/.test(full)) return null;
+  return { command: path.join(process.env.SystemRoot || 'C:\\Windows', 'System32/cmd.exe'),
+    args: ['/d', '/s', '/c', `""${full}" ${args.join(' ')}"`], verbatim: true };
+}
+
+// `az --version` also checks online for a newer release, which can take several seconds.
+const versionArguments = { sh: ['-c', 'exit 0'], az: ['version', '--output', 'json'] };
+
 export function diagnostics({ probe = spawnSync } = {}) {
   const warnings = [];
   const tools = [{ name: 'node', path: process.execPath, version: process.version }];
   const deadline = Date.now() + 15000;
   function run(full, args) {
     if (Date.now() >= deadline) return null;
-    let command = full;
-    let argumentsList = args;
-    if (process.platform === 'win32' && full.endsWith('.cmd')) {
-      command = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32/cmd.exe');
-      if (/["%!\r\n]/.test(full)) return null;
-      argumentsList = ['/d', '/s', '/c', `""${full}" ${args.join(' ')}"`];
-    }
-    const result = probe(command, argumentsList, { timeout: Math.max(1, Math.min(2500, deadline - Date.now())),
-      encoding: 'utf8', maxBuffer: 65536, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'],
+    const invocation = probeInvocation(full, args);
+    if (!invocation) return null;
+    const result = probe(invocation.command, invocation.args, { timeout: Math.max(1, Math.min(5000, deadline - Date.now())),
+      encoding: 'utf8', maxBuffer: 65536, windowsHide: true, windowsVerbatimArguments: invocation.verbatim,
+      stdio: ['ignore', 'pipe', 'pipe'],
       env: { ...process.env, GIT_TERMINAL_PROMPT: '0', GH_PROMPT_DISABLED: '1', AZURE_CORE_ONLY_SHOW_ERRORS: 'true' } });
     return !result.error && result.status === 0 ? result.stdout : null;
   }
@@ -192,7 +200,7 @@ export function diagnostics({ probe = spawnSync } = {}) {
       warnings.push(`${name} unavailable on PATH; configure it before workflows that require it.`);
       continue;
     }
-    const version = run(full, name === 'sh' ? ['-c', 'exit 0'] : ['--version']);
+    const version = run(full, versionArguments[name] ?? ['--version']);
     tools.push({ name, path: full, version: version?.match(/\d+\.\d+(?:\.\d+)?/)?.[0] ?? 'unverified' });
     if (version === null) warnings.push(`${name} version probe failed or exceeded the diagnostic budget.`);
     if (name === 'gh' && run(full, ['auth', 'status']) === null) warnings.push('GitHub authentication unavailable or unverified; check gh auth status before GitHub tasks.');

@@ -8,7 +8,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { test } from 'node:test';
 import jsonc from './vendor/jsonc-parser/lib/umd/main.js';
 import { stageBuild, snapshotInputs } from '../scripts/build.mjs';
-import { initialize, prepareSettings, diagnostics } from './init.mjs';
+import { initialize, prepareSettings, diagnostics, probeInvocation } from './init.mjs';
 import { validatePackage, validateActiveRuntime, validateVendor, activateRuntime, hash, identity, payloadPaths } from './runtime.mjs';
 
 const sourceRoot = fileURLToPath(new URL('../', import.meta.url));
@@ -696,12 +696,45 @@ test('diagnostics bound probes, never expose captured credentials, and remain wa
   } });
   assert.equal(result.budgetMs, 15000);
   assert.doesNotMatch(JSON.stringify(result), /secret-do-not-log/);
-  assert.ok(calls.every(call => call.options.timeout <= 2500 && call.options.stdio[0] === 'ignore'));
+  assert.ok(calls.every(call => call.options.timeout <= 5000 && call.options.stdio[0] === 'ignore'));
   assert.ok(calls.every(call => !call.args.includes('login') && !call.args.includes('get-access-token')));
   const options = await fixture(context);
   const initialized = await initialize({ ...options, diagnose() { throw new Error('optional failure'); } });
   assert.equal(initialized.ready, true);
   assert.match(initialized.warnings[0], /diagnostics failed/);
+});
+
+test('diagnostics run a Windows .cmd shim verbatim and probe az without its online version check', context => {
+  const shim = 'C:\\Program Files\\Tool\\wbin\\az.cmd';
+  const invocation = probeInvocation(shim, ['version', '--output', 'json'], 'win32');
+  assert.equal(invocation.verbatim, true);
+  assert.match(invocation.command, /cmd\.exe$/i);
+  assert.deepEqual(invocation.args, ['/d', '/s', '/c', `""${shim}" version --output json"`]);
+  assert.deepEqual(probeInvocation('/usr/bin/az', ['--version'], 'linux'), { command: '/usr/bin/az', args: ['--version'], verbatim: false });
+  assert.equal(probeInvocation('C:\\a"b\\az.cmd', ['--version'], 'win32'), null);
+
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'toolkit probe '));
+  context.after(() => fs.rmSync(directory, { recursive: true, force: true }));
+  const fake = path.join(directory, process.platform === 'win32' ? 'az.cmd' : 'az');
+  fs.writeFileSync(fake, process.platform === 'win32' ? '@echo args: %*\r\n' : '#!/bin/sh\necho "args: $*"\n', { mode: 0o755 });
+  if (process.platform === 'win32') {
+    const real = probeInvocation(fake, ['version', '--output', 'json']);
+    const result = spawnSync(real.command, real.args, { encoding: 'utf8', windowsHide: true, windowsVerbatimArguments: real.verbatim, timeout: 10000 });
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(result.stdout.trim(), 'args: version --output json');
+  }
+  const savedPath = process.env.PATH;
+  context.after(() => { process.env.PATH = savedPath; });
+  process.env.PATH = directory;
+  const calls = [];
+  diagnostics({ probe(command, args, options) {
+    calls.push({ command, args, options });
+    return { status: 0, stdout: '{"azure-cli": "2.94.0"}', stderr: '' };
+  } });
+  const azCalls = calls.filter(call => [call.command, ...call.args].some(part => part.includes(directory)));
+  assert.ok(azCalls.length >= 1);
+  assert.ok(azCalls.every(call => !call.args.join(' ').includes('--version')));
+  assert.ok(azCalls.every(call => call.options.windowsVerbatimArguments === (process.platform === 'win32')));
 });
 function execute(command, args, cwd, env = process.env) {
   return spawnSync(command, args, { cwd, encoding: 'utf8', timeout: 180000, windowsHide: true,
