@@ -65,7 +65,7 @@ Run `create-work-item` once per child with `--parent-id <parentId>` and `--type`
 
 ### `addComment(id, body)`
 
-`node "{toolkit-root}/scripts/ado-rest.mjs" comment-work-item <wi> --id <id> --body-file <html file>` prints `{ commentId }`.
+`node "{toolkit-root}/scripts/ado-rest.mjs" comment-work-item <wi> --id <id> --body-file <file> [--format markdown]` prints `{ commentId }`. The body is HTML unless `--format markdown` is given; a published spec is markdown, so pass it.
 
 ### `linkPR(itemId, prUrl)`
 

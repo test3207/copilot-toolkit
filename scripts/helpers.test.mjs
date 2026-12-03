@@ -105,14 +105,17 @@ test('work-snapshot attributes only post-handoff changes, includes new files and
   fixtureGit(repo, 'add', 'staged.txt');
   // An assume-unchanged file is still the implementer's change when it edits it.
   fixtureGit(repo, 'update-index', '--assume-unchanged', 'flagged.txt');
-  write('metrics/work/7/spec.md', 'spec\n');
+  // The caller's bookkeeping: the self-ignored tmp/work/ (as SKILL.md has /work create it) and a note it keeps elsewhere.
+  write('tmp/work/.gitignore', '*\n');
+  write('tmp/work/7/spec.md', 'spec\n');
+  write('notes/7.md', 'note\n');
   const statusBefore = fixtureGit(repo, 'status', '--porcelain');
 
   // From the workspace root, as /work runs it in a submodule mount; bookkeeping inside the repo.
   const taken = run('work-snapshot.mjs', ['take', '--repo-path', 'repos/one', '--out', 'repos/one/tmp/work/7/snapshot-base.json'], workspace);
   assert.equal(taken.status, 0, taken.stderr);
   assert.match(JSON.parse(taken.stdout).tree, /^[0-9a-f]{40}$/);
-  assert.equal(fixtureGit(repo, 'status', '--porcelain').replace(/^\?\? tmp\/\n/m, ''), statusBefore);
+  assert.equal(fixtureGit(repo, 'status', '--porcelain'), statusBefore);
 
   // The implementer's changes, plus the caller's own bookkeeping.
   write('a.txt', 'a, edited again by the implementer\n');
@@ -120,7 +123,8 @@ test('work-snapshot attributes only post-handoff changes, includes new files and
   write('new.txt', 'n\n');
   write('flagged.txt', 'f, edited by the implementer\n');
   fs.renameSync(path.join(repo, 'c.txt'), path.join(repo, 'd.txt'));
-  write('metrics/work/7/spec.md', 'spec\nauto-bounce round 1: note\n');
+  write('tmp/work/7/spec.md', 'spec\nauto-bounce round 1: note\n');
+  write('notes/7.md', 'note, edited by the caller\n');
   write('tmp/work/7/51-detail.md', 'section\n');
 
   const expected = [
@@ -132,7 +136,7 @@ test('work-snapshot attributes only post-handoff changes, includes new files and
   ];
   const byPath = (x, y) => x.path.localeCompare(y.path);
   const diffed = run('work-snapshot.mjs', ['diff', '--repo-path', 'repos/one', '--base', 'repos/one/tmp/work/7/snapshot-base.json',
-    '--out-dir', 'repos/one/tmp/work/7', '--exclude', 'repos/one/metrics/work/7'], workspace);
+    '--out-dir', 'repos/one/tmp/work/7', '--exclude', 'repos/one/notes/7.md'], workspace);
   assert.equal(diffed.status, 0, diffed.stderr);
   const report = JSON.parse(diffed.stdout);
   const prefixed = (entry) => ({ ...entry, path: `repos/one/${entry.path}`, ...(entry.from ? { from: `repos/one/${entry.from}` } : {}) });
@@ -141,13 +145,13 @@ test('work-snapshot attributes only post-handoff changes, includes new files and
   const patch = fs.readFileSync(path.join(repo, 'tmp/work/7/diff.txt'), 'utf8');
   assert.match(patch, /^\+\+\+ b\/repos\/one\/b\.txt$/m);
   assert.match(patch, /edited again by the implementer/);
-  assert.doesNotMatch(patch, /untracked-before|auto-bounce|staged before/);
+  assert.doesNotMatch(patch, /untracked-before|auto-bounce|staged before|edited by the caller/);
   assert.equal(fixtureGit(repo, 'diff', '--cached', '--name-only'), 'staged.txt\n');
   assert.match(fixtureGit(repo, 'ls-files', '-v', 'flagged.txt'), /^h /);
 
   // From inside the repository the same change reads with repository-relative paths.
   const inside = run('work-snapshot.mjs', ['diff', '--base', 'tmp/work/7/snapshot-base.json',
-    '--out-dir', 'tmp/work/7', '--exclude', 'metrics/work/7'], repo);
+    '--out-dir', 'tmp/work/7', '--exclude', 'notes/7.md'], repo);
   assert.equal(inside.status, 0, inside.stderr);
   assert.deepEqual(JSON.parse(inside.stdout).changed.sort(byPath), expected);
 });
@@ -219,6 +223,8 @@ test('ado-rest rejects bad usage with exit 2 before asking az for a token', () =
     [['create-work-item', ...scope, '--type', 'Bug', '--title', '--body-file', 'b.html'], /'--title' argument is ambiguous/],
     [['link-pr', ...scope, '--id', '7'], /link-pr needs --pr-id/],
     [['get-work-item', ...scope, '--id', 'abc'], /--id must be a number/],
+    [['comment-work-item', ...scope, '--id', '7', '--body-file', 'b.md', '--format', 'rtf'], /--format must be html or markdown/],
+    [['get-work-item', ...scope, '--id', '7', '--format', 'markdown'], /--format applies only to comment-work-item/],
   ]) {
     const result = run('ado-rest.mjs', args);
     assert.equal(result.status, 2, `${args.join(' ')}: ${result.stderr}`);

@@ -72,6 +72,13 @@ After subagents return, the main agent assembles and presents these.
 6. **Code architecture** (Full only) — component structure, file organization,
    data flow between components
 
+When the registry entry has `publish-design: true`, a tracked item exists and the
+change will go through a spec (any depth but Light), the confirm request also says
+that the implementation spec will be posted to the item (give its URL) and that the
+user can decline for this item. Everyone who can see the item can read the comment.
+A Light change writes no spec, so nothing is posted. See [shared.md](./shared.md)
+Implement step 1.
+
 **Subagent-fidelity rule** (Medium + Full only): each artifact above must
 either (a) cite a specific section of the subagent's return that supports it
 (e.g. `architect-explorer §Touch-points row 2`), or (b) be explicitly marked

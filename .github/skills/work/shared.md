@@ -31,7 +31,11 @@ one-line typo, a single-value config tweak — MAY be applied inline by the main
 agent without writing a spec. Everything Medium / Full / Standard / Deep MUST be
 dispatched.
 
-### 1. Write spec to `metrics/work/<item-id>/spec.md`
+### 1. Write spec to `tmp/work/<item-id>/spec.md`
+
+`tmp/work/` self-ignores (see SKILL.md Working dir); create `tmp/work/.gitignore`
+first if it is missing. The spec is a working file: `work-implementer` reads it, a
+`blocked` resolution updates it, and auto-bounce records its rounds in Notes.
 
 Template (~25 lines):
 
@@ -73,6 +77,18 @@ the `oldForms` input that [closure-validation.md](./closure-validation.md) needs
 and at spec time the old-to-new pair is the substance of what you are describing.
 Reconstructed from memory at dispatch time it gets forgotten, and a rename nobody
 names is a rename the detail validator never checks.
+
+**Publish the confirmed design (opt-in).** Only when the registry entry has
+`publish-design: true`, a tracked item exists, and the user did not decline at the
+confirm gate (feature.md §2.3, bugfix.md §3.1): right after writing the spec, post
+it as written to the item with provider `addComment(itemId, <spec file>)`, before
+the first dispatch. That frozen copy is the design record that stays with the
+item; the local spec keeps changing (Notes, `blocked` updates) and is not posted
+again. A design that goes back through the confirm gate is published again after
+the new confirmation. Never truncate: if the host rejects the comment (its size limit
+is in the provider file) or the call fails, tell the user, keep the local spec, and
+continue. Publication never blocks implementation. With
+`publish-design` absent or `false`, or with no tracked item, nothing is posted.
 
 ### 2. Dispatch `work-implementer`
 

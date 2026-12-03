@@ -90,6 +90,7 @@ After the generic header (name, path, tech, branch), the provider's block:
 | coding-standards | `TODO` |
 | icm-teams | `TODO`  <!-- omit if consumer does not use ICM -->
 | kusto | `TODO`     <!-- omit if consumer does not use Kusto -->
+| publish-design | `false`  <!-- true: /work posts the confirmed design to the tracked item -->
 ```
 
 The orchestrator may append `monorepo` and other optional rows from user input.

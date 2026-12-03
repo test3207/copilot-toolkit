@@ -13,7 +13,7 @@ not see each other's output, which is deliberate.
 Before dispatching the validators, compare the working tree with the snapshots
 [shared.md](./shared.md) Implement step 2 took:
 
-`node "{toolkit-root}/scripts/work-snapshot.mjs" diff --repo-path <repo-path> --base tmp/work/<item-id>/snapshot-base.json --round-base tmp/work/<item-id>/snapshot-round.json --out-dir tmp/work/<item-id> --exclude metrics/work/<item-id>`
+`node "{toolkit-root}/scripts/work-snapshot.mjs" diff --repo-path <repo-path> --base tmp/work/<item-id>/snapshot-base.json --round-base tmp/work/<item-id>/snapshot-round.json --out-dir tmp/work/<item-id>`
 
 It writes the full patch since the handoff to `tmp/work/<item-id>/diff.txt` and
 prints `changed` (every file changed since the handoff) and `roundChanged` (only
