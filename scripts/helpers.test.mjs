@@ -901,3 +901,22 @@ test('pr-review-worktree hides a leaf it cannot delete and never hides a live on
   setup('1');
   assert.equal(fs.existsSync(first.worktree), false);
 });
+
+test('pr-review-worktree never follows a .gitignore symlink from the PR when it hides a leftover', {
+  skip: process.platform === 'win32' || process.getuid?.() === 0,
+}, (context) => {
+  const { workspace, setup, cleanup } = reviewWorkspace(context);
+  const first = setup('1');
+  const outside = path.join(workspace, 'outside.txt');
+  fs.writeFileSync(outside, 'keep\n');
+  fs.symlinkSync(outside, path.join(first.worktree, '.gitignore'));
+  // A leaf whose own entries cannot be removed keeps the symlink after the failed delete.
+  fs.chmodSync(first.worktree, 0o555);
+  try {
+    const cleaned = cleanup('1');
+    assert.deepEqual(cleaned.leaked.map(({ hidden }) => hidden), [false]);
+    assert.equal(fs.readFileSync(outside, 'utf8'), 'keep\n');
+  } finally {
+    fs.chmodSync(first.worktree, 0o755);
+  }
+});

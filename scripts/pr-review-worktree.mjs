@@ -152,8 +152,11 @@ function removeLeaf(leafDir) {
   try { rmSync(leafDir, { recursive: true, force: true, maxRetries: DELETE_RETRIES, retryDelay: DELETE_RETRY_MS }); }
   catch (e) { error = (e.message || String(e)).slice(0, 200); }
   if (!existsSync(leafDir)) return null;
+  // The checkout came from the PR, so a surviving .gitignore may be a symlink to a file outside the leaf:
+  // unlink it (never followed) and create the new one exclusively, which refuses any existing entry.
+  const ignoreFile = resolve(leafDir, '.gitignore');
   let hidden = true;
-  try { writeFileSync(resolve(leafDir, '.gitignore'), '*\n'); } catch { hidden = false; }
+  try { rmSync(ignoreFile, { force: true }); writeFileSync(ignoreFile, '*\n', { flag: 'wx' }); } catch { hidden = false; }
   return { path: leafDir, error: error || 'directory still exists after delete (cause unknown)', hidden };
 }
 
@@ -170,15 +173,16 @@ function sweepLeaves() {
   for (const repoDir of listDirs(resolve(process.cwd(), 'pr-review-worktree'))) {
     for (const pd of listDirs(repoDir)) {
       let removedAny = false;
+      const samePr = relative(pd, prDir) === '';
       for (const leaf of listDirs(pd)) {
         const name = basename(leaf);
         if (!isLeafName(name)) continue;
         const created = leafCreatedMs(name);
-        if (pd !== prDir && created !== null && now - created <= LEAF_TTL_MS) continue;
+        if (!samePr && created !== null && now - created <= LEAF_TTL_MS) continue;
         const left = removeLeaf(leaf);
         if (left) leftovers.push(left); else removedAny = true;
       }
-      if (removedAny && pd !== prDir) {
+      if (removedAny && !samePr) {
         try { rmdirSync(pd); rmdirSync(repoDir); } catch { /* still in use */ }
       }
     }
