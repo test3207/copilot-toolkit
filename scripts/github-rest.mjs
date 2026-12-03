@@ -12,7 +12,7 @@
 //   ops:
 //     get-repo           -> {defaultBranch, repoNodeId, isPrivate, visibility}  (onboard-repo metadata)
 //     get-pr             -> --out (default raw-pr.json)   PR object (selected fields)
-//     get-threads        -> --out (default raw-threads.json)  { issueComments, reviewComments }
+//     get-threads        -> --out (default raw-threads.json)  { issueComments, reviewComments, reviews }
 //     get-diff           -> --out (default diff.txt)      unified PR patch (text)
 //     post-comment       --body-file <p>                 top-level PR comment (Conversation tab, NOT resolvable); prints {url}
 //     post-review-comment --body-file <p>                file-anchored review comment (RESOLVABLE thread); prints {url,resolvable}
@@ -162,23 +162,34 @@ async function main() {
     case 'get-pr': {
       if (!prId) fail(2, 'get-pr needs --pr-id');
       let pr;
-      if (useGh) pr = JSON.parse(gh(['pr', 'view', prId, '--repo', repoFlag, '--json', PR_FIELDS]));
-      else pr = await ghFetch(`${apiBase(host)}/repos/${owner}/${repo}/pulls/${prId}`);
+      if (useGh) {
+        pr = JSON.parse(gh(['pr', 'view', prId, '--repo', repoFlag, '--json', PR_FIELDS]));
+        // Only who reviewed and how feeds the reviewers list. Review bodies are prior PR comments:
+        // Step 2 reads those through get-threads, and clean mode must not get them here instead.
+        if (Array.isArray(pr.reviews)) pr.reviews = pr.reviews.map(({ author, state }) => ({ author: { login: author?.login }, state }));
+      } else {
+        pr = await ghFetch(`${apiBase(host)}/repos/${owner}/${repo}/pulls/${prId}`);
+      }
       output(pr, opts.out || 'raw-pr.json');
       return;
     }
     case 'get-threads': {
       if (!prId) fail(2, 'get-threads needs --pr-id');
-      let issueComments;
-      let reviewComments;
-      if (useGh) {
-        issueComments = JSON.parse(ghApi(`repos/${owner}/${repo}/issues/${prId}/comments`));
-        reviewComments = JSON.parse(ghApi(`repos/${owner}/${repo}/pulls/${prId}/comments`));
-      } else {
-        issueComments = await ghFetch(`${apiBase(host)}/repos/${owner}/${repo}/issues/${prId}/comments`);
-        reviewComments = await ghFetch(`${apiBase(host)}/repos/${owner}/${repo}/pulls/${prId}/comments`);
-      }
-      output({ issueComments, reviewComments }, opts.out || 'raw-threads.json');
+      // Each list is paged (30 items by default); a heavily iterated PR has more than one page.
+      const listAll = async (apiPath) => {
+        const all = [];
+        for (let page = 1; ; page++) {
+          const paged = `${apiPath}?per_page=100&page=${page}`;
+          const batch = useGh ? JSON.parse(ghApi(paged)) : await ghFetch(`${apiBase(host)}/${paged}`);
+          if (!Array.isArray(batch)) fail(4, `expected a list from ${apiPath}`);
+          all.push(...batch);
+          if (batch.length < 100) return all;
+        }
+      };
+      const issueComments = await listAll(`repos/${owner}/${repo}/issues/${prId}/comments`);
+      const reviewComments = await listAll(`repos/${owner}/${repo}/pulls/${prId}/comments`);
+      const reviews = await listAll(`repos/${owner}/${repo}/pulls/${prId}/reviews`);
+      output({ issueComments, reviewComments, reviews }, opts.out || 'raw-threads.json');
       return;
     }
     case 'get-diff': {

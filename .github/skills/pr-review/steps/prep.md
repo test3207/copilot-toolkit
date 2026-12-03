@@ -12,7 +12,7 @@ If `providers/{pr-platform}.md` does not exist, STOP and ask the user to author 
 
 **Preflight + access method**: run `node "{toolkit-root}/scripts/preflight.mjs" --platform {pr-platform}` (SKILL.md Step 0 normally did this already; reuse its result). If the report's `blocking` is non-empty (node / git / the platform credential `az` or `gh` missing) STOP and surface its `remediation` -- there is no offline mode. ADO always uses REST; for GitHub resolve `gh-access` = explicit `.github/pr-review.json` override, else the report's `access.recommended`. Steps 1, 2, and 9 run the recipe variant for the resolved method. See `providers/{pr-platform}.md` -> `accessMethods`.
 
-**Resolve post-mode** (gates Step 9.2): `node "{toolkit-root}/scripts/pr-review-config.mjs" resolve --repo-path {repoContext.path} [--post-mode auto|confirm|skip, translated from a caller flag --auto/--confirm/--skip-post]`. Capture `postMode` (`confirm` default | `auto` | `skip`). If the JSON has `firstRun: true`, surface its `notice` ONCE (non-blocking: three modes + the `auto` safety warning). SKILL.md Step 0 normally resolved this already -- if so, skip. Precedence and the machine-local `.github/pr-review.local/` file are documented in SKILL.md.
+**Resolve post-mode** (gates Step 9.2): `node "{toolkit-root}/scripts/pr-review-config.mjs" resolve --repo-path {repoContext.path} [--post-mode auto|confirm|skip, translated from a caller flag --auto/--confirm/--skip-post] [--prior-comments ignore|read, translated from a caller flag --clean/--with-comments]`. Capture `postMode` (`confirm` default | `auto` | `skip`) and `priorComments` (`read` default | `ignore`; gates Step 2). If the JSON has a `notice`, surface it (non-blocking): on `firstRun: true` it is the one-time introduction (three post modes + the `auto` safety warning + the `prior-comments` switch); otherwise it names a config value that was ignored. SKILL.md Step 0 normally resolved this already -- if so, skip. Precedence and the machine-local `.github/pr-review.local/` file are documented in SKILL.md.
 
 ## Step 1: Get PR Info
 
@@ -20,7 +20,9 @@ Run the **getPrInfo** recipe from `providers/{pr-platform}.md`. Extract the stan
 
 ## Step 2: Get Existing PR Comments
 
-Run the **getThreads** recipe from `providers/{pr-platform}.md`. Filter out bot/system messages per the provider's filtering guidance. Note existing feedback and open issues to avoid duplicate comments.
+**Clean mode** (`priorComments` is `ignore`, from `--clean` or `config.json`): skip this step. Do not run getThreads and do not read the PR's comments by any other route; the review rests on the PR description and the diff alone, and does not try to avoid repeating earlier feedback. Step 8 puts the clean-mode line in the TL;DR (see [reference.md](../reference.md#tldr-section-file-template)), so the reader knows.
+
+Otherwise run the **getThreads** recipe from `providers/{pr-platform}.md`. Filter out bot/system messages per the provider's filtering guidance. Note existing feedback and open issues to avoid duplicate comments.
 
 ## Step 3: Create Isolated Worktree (parallel-safe)
 

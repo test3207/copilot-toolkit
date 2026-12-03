@@ -31,7 +31,7 @@ Each op below documents a `gh` recipe and a REST recipe. `cli` runs `gh`; `rest`
 
 ## getPrInfo
 
-`node "{toolkit-root}/scripts/github-rest.mjs" get-pr --owner {github-owner} --repo {github-repo} --pr-id {prId} --out pr-review/{repo}/{prId}/raw-pr.json` (add `--host {github-host}` for GHES) — prefers the authenticated `gh` CLI, falls back to REST + `GITHUB_TOKEN` automatically. Saves the PR object with the fields the mapping below needs.
+`node "{toolkit-root}/scripts/github-rest.mjs" get-pr --owner {github-owner} --repo {github-repo} --pr-id {prId} --out pr-review/{repo}/{prId}/raw-pr.json` (add `--host {github-host}` for GHES) — prefers the authenticated `gh` CLI, falls back to REST + `GITHUB_TOKEN` automatically. Saves the PR object with the fields the mapping below needs. Each entry in `reviews` keeps only `author.login` and `state`: review bodies are prior PR comments, which Step 2 fetches through getThreads (and clean mode skips).
 
 ### Mapping to standard `prInfo`
 
@@ -53,9 +53,9 @@ Each op below documents a `gh` recipe and a REST recipe. `cli` runs `gh`; `rest`
 
 ## getThreads
 
-GitHub PRs have two distinct comment surfaces — the script fetches BOTH into one file:
+GitHub PRs have three comment surfaces — the script fetches ALL of them into one file:
 
-`node "{toolkit-root}/scripts/github-rest.mjs" get-threads --owner {github-owner} --repo {github-repo} --pr-id {prId} --out pr-review/{repo}/{prId}/raw-threads.json` (add `--host {github-host}` for GHES) → `{ issueComments: [...], reviewComments: [...] }`. `issueComments` = general PR conversation ("Add a comment"); `reviewComments` = file-anchored ("Review changes").
+`node "{toolkit-root}/scripts/github-rest.mjs" get-threads --owner {github-owner} --repo {github-repo} --pr-id {prId} --out pr-review/{repo}/{prId}/raw-threads.json` (add `--host {github-host}` for GHES) → `{ issueComments: [...], reviewComments: [...], reviews: [...] }`. `issueComments` = general PR conversation ("Add a comment"); `reviewComments` = file-anchored ("Review changes"); `reviews` = each submitted review with its summary `body` and `state` (an empty body is a bare approval or a container for file-anchored comments). getPrInfo's `get-pr` keeps only each review's author and state, so this is the only place review summaries are read, and clean mode skips it.
 
 ### Filtering
 

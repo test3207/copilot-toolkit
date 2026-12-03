@@ -34,6 +34,8 @@ Write to `pr-review/{repo}/{prId}/sections/05-tldr.md`:
 | Test Coverage | OK / Gap / N/A |
 | Blocking Issues | {count or 0} |
 
+{If priorComments = ignore (clean mode), add this line: "> Clean mode: earlier PR comments were not read, so this review may repeat feedback already given."}
+
 ## Action Items
 
 {count} items for author response (tags per tags.md — Severity -> Kind -> Confidence):
@@ -90,6 +92,8 @@ If PR size >= 200 lines, check for **recording** in:
 - PR description
 - PR comments
 - Thread replies
+
+In clean mode (`priorComments: ignore`) only the description is checked; say so if no recording is found there.
 
 **Recording** = screen recording / video walkthrough explaining the changes.
 

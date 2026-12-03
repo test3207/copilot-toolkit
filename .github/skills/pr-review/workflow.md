@@ -73,7 +73,7 @@ Do NOT:
 
 ```text
 0:   Resolve provider (registry.pr-platform -> providers/{name}.md)
-1-4: PR info (provider getPrInfo) + comments (provider getThreads) + isolated worktree + diff
+1-4: PR info (provider getPrInfo) + comments (provider getThreads; skipped in clean mode) + isolated worktree + diff
   v
 5:   Create sections dir + write 00-header.md (main agent)
   v
