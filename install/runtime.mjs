@@ -12,7 +12,7 @@ const skills = {
     'steps/prep.md', 'steps/analyze.md', 'steps/finalize.md',
     'providers/_index.md', 'providers/ado.md', 'providers/github.md',
     'anti-patterns/index.md', 'anti-patterns/async-types.md', 'anti-patterns/control-flow.md',
-    'anti-patterns/semantic.md', 'anti-patterns/lang/typescript-react.md',
+    'anti-patterns/semantic.md', 'anti-patterns/dataflow.md', 'anti-patterns/lang/typescript-react.md',
   ],
   'tool-dev': ['SKILL.md', 'context-engineering.md', 'subagent-design.md', 'update-design-gate.md'],
   'work': ['SKILL.md', 'shared.md', 'feature.md', 'bugfix.md', 'closure-validation.md',

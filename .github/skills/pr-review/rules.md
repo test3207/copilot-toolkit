@@ -32,6 +32,7 @@ Quick reference for PR review criteria, code smells, and consumer-gated rules.
 | Guard Side-Effect Skip | Early-return guard skips needed side effects | See [BAP-04](anti-patterns/control-flow.md#bap-04-guard-side-effect-skip) |
 | Guard State Reachability | Guard fires on a control that becomes visible | See [BAP-05](anti-patterns/control-flow.md#bap-05-guard-state-reachability) |
 | Default Parameter Widening | Default value changes restrictive → permissive | See [BAP-08](anti-patterns/semantic.md#bap-08-default-parameter-widening) |
+| Cross-Boundary Identifier Consistency | Two sites build or read the same identifier in different forms (sibling builder, encoded vs decoded lookup key) | See [BAP-13](anti-patterns/dataflow.md#bap-13-cross-boundary-identifier-consistency) |
 
 > **Behavioral anti-patterns**: Patterns marked "See BAP-xx" have full detection guides in [anti-patterns/](anti-patterns/index.md).
 
