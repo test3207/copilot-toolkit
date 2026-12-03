@@ -274,7 +274,7 @@ function collectStale() {
         const shown = emphasis ? match[0].slice(0, -trail.length) : match[0];
         const raw = emphasis ? match[2].slice(0, -trail.length) : match[2];
         if (/[<>{}*$]|\.\.\./.test(raw)) continue;
-        const rel = raw.replace(/\\/g, '/').replace(/[.:?!]+$/, '').replace(/(?::\d+)+$/, '').split('#')[0].replace(/\/+$/, '');
+        const rel = raw.replace(/\\/g, '/').replace(/[.:?!]+$/, '').replace(/(?::\d+(?:-\d+)?)+$/, '').split('#')[0].split('?')[0].replace(/\/+$/, '');
         if (seen.has(rel) || resolves(rel)) continue;
         seen.add(rel);
         stale.push(`  ${file}:${index + 1}: ${shown.replace(/[.:?!]+$/, '')}`);

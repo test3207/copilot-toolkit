@@ -240,6 +240,7 @@ test('helper scripts reject unknown options, missing values and stray arguments 
     ['lint-public.mjs', ['--path', 'scripts', '--path', ''], 2, /--path was given no usable values/],
     ['lint-recipes.mjs', ['--strict', '.github'], 2, /Unknown option '--strict'/],
     ['run-safe.mjs', ['--command', 'git status', '--timeout', '5'], 2, /Unknown option '--timeout'/],
+    ['lint-links.mjs', ['--fix'], 2, /Unknown option '--fix'/],
     ['toolkit-check.mjs', ['--consumer-root', ''], 2, /--consumer-root requires a value/],
     ['parse-input.mjs', ['https://example.invalid/a', 'b'], 1, /unexpected argument \\"b\\"/],
     ['parse-git-remote.mjs', ['--x'], 1, /Unknown option '--x'/],
@@ -638,4 +639,142 @@ test('pr-review-config resolves post-mode as before for every kind of config.jso
     else assert.equal(resolved.notice, undefined, label);
     assert.equal(fs.readFileSync(path.join(localDir, 'config.json'), 'utf8'), content, `${label}: the file must not be rewritten`);
   }
+});
+
+test('lint-links reports missing link targets and toolkit paths that do not exist or do not ship', (context) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'toolkit-lint-links-'));
+  context.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  fs.writeFileSync(path.join(dir, 'present.md'), '# Present\n');
+  const doc = path.join(dir, 'doc.md');
+  fs.writeFileSync(doc, [
+    'Fine: [here](present.md#present), [site](https://example.com/x.md), [top](#top), ![img](./present.md).',
+    'Broken link: [gone](missing.md) and [also](sub/missing.md "title").',
+    'Inside a code span the link is an example: `[x](nowhere.md)`.',
+    'Shipped: `node "{toolkit-root}/scripts/run-safe.mjs"`, {toolkit-root}/skills/work/SKILL.md, `{toolkit-root}/agents/`.',
+    'Source only, not shipped: `node "{toolkit-root}/scripts/lint-public.mjs"`.',
+    'Mounted: .copilot-toolkit/install/init.mjs, .copilot-toolkit/scripts/lint-public.mjs, .copilot-toolkit/build/skills/pr-review/SKILL.md.',
+    'Mounted runtime without it: .copilot-toolkit/build/scripts/lint-public.mjs.',
+    'Source paths: scripts/run-safe.mjs, `scripts/gone.mjs`, .github/agents/work-implementer.agent.md, .github/skills/nope/SKILL.md.',
+    'Placeholders are skipped: {toolkit-root}/scripts/<name>.mjs, .github/agents/{name}.agent.md, .copilot-toolkit/build/skills/*/SKILL.md.',
+    'Not toolkit paths: repos/x/scripts/gone.mjs, .github/pr-review.json, providers/gone.md, https://github.com/o/r/blob/main/scripts/gone.mjs.',
+    '```pwsh',
+    'node "{toolkit-root}/scripts/gone-in-fence.mjs" [not a link](gone.md)',
+    '```',
+    '<!-- lint-links: allow describes a file that ships later -->',
+    'Planned: `{toolkit-root}/scripts/planned.mjs`.',
+    'Titles: [a](missing-single.md \'t\'), [b](missing-paren.md (t)), [c](<missing space.md> "t").',
+    'A double-backtick span is an example too: `` [x](nowhere.md) ``; so is {toolkit-root}/skills/future/...',
+    'Fragments on toolkit paths: .github/skills/pr-review/SKILL.md#inputs and [ok](present.md#anchor).',
+    'Reference style: [guide][g] and [ok][p].',
+    '[g]: missing-ref.md',
+    '[p]: present.md "Present"',
+    '[^1]: A footnote, not a link.',
+    'Template spelling: <toolkit-root>/scripts/run-safe.mjs and <toolkit-root>/scripts/lint-public.mjs.',
+    'Emphasis and line suffixes: **{toolkit-root}/scripts/lint-public.mjs** and .github/skills/work/SKILL.md:42.',
+    'More source paths: .copilot-toolkit/scripts/gone.mjs, install/gone.mjs, install/init.mjs.',
+    '<!-- LINT-LINKS: Allow a fenced example of an older layout -->',
+    '```pwsh',
+    'node {toolkit-root}/scripts/old-one.mjs',
+    'node {toolkit-root}/scripts/old-two.mjs',
+    '```',
+    'After the fence the check resumes: {toolkit-root}/scripts/after-fence.mjs',
+    '',
+    'Balanced parentheses: [g](guide(v2).md), and a code span that wraps: `[x](nowhere.md)',
+    'continues here` before a link that [wraps',
+    'across lines](missing-wrapped.md). A glob is a placeholder: {toolkit-root}/skills/future/*',
+    'Nested text: [array[index]](missing-nested.md), [![badge](missing-badge.svg)](present.md), [![ok](present.md)](missing-outer.md).',
+    'Dot segments: {toolkit-root}/./scripts/run-safe.mjs, .copilot-toolkit/build/skills/work/../pr-review/SKILL.md, {toolkit-root}/scripts/../../outside.mjs; [site](//example.com/docs).',
+    '~~~markdown',
+    '~~~js',
+    '[example](missing-in-tilde-fence.md)',
+    '~~~',
+    'After the tilde fence: [y](missing-after-tilde.md)',
+    'Queries and escapes: [q](present.md?plain=1), \\[literal](missing-escaped.md), \\\\[real](missing-after-backslash.md), \\![not an image](missing-link.md).',
+    'Punctuation: did you run install/init.mjs? Run **{toolkit-root}/scripts/lint-public.mjs**. See scripts/run-safe.mjs?v=1, .github/skills/work/SKILL.md:12-20, .copilot-toolkit/build/provenance.json!',
+    '<!-- lint-links: allow a link to a file that is written later -->',
+    'Allowed link: [later](missing-allowed.md)',
+    '- A list item with a stray ` backtick',
+    '- and a later item whose [link](missing-in-list.md) must still be checked `',
+    '<!-- lint-links: allow a definition written later -->',
+    '[later]: missing-allowed-definition.md',
+    'Escaped ticks: \\`[t](missing-escaped-tick.md)\\` are not a code span.',
+    '[g2]:',
+    '  missing-next-line.md',
+    '- ~~~markdown',
+    '  [example](missing-in-list-fence.md)',
+    '  ~~~',
+    'After the list fence: [z](missing-after-list-fence.md)',
+    '```text',
+    'An unclosed fence: [not checked](missing-in-open-fence.md), but {toolkit-root}/scripts/in-open-fence.mjs is',
+  ].join('\n'));
+
+  const result = run('lint-links.mjs', [dir]);
+  assert.equal(result.status, 1, result.stderr);
+  assert.deepEqual(result.stdout.trim().split(/\r?\n/), [
+    `${doc}:2: missing.md`,
+    `${doc}:2: sub/missing.md`,
+    `${doc}:5: {toolkit-root}/scripts/lint-public.mjs`,
+    `${doc}:7: .copilot-toolkit/build/scripts/lint-public.mjs`,
+    `${doc}:8: scripts/gone.mjs`,
+    `${doc}:8: .github/skills/nope/SKILL.md`,
+    `${doc}:12: {toolkit-root}/scripts/gone-in-fence.mjs`,
+    `${doc}:16: missing-single.md`,
+    `${doc}:16: missing-paren.md`,
+    `${doc}:16: missing space.md`,
+    `${doc}:20: missing-ref.md`,
+    `${doc}:23: <toolkit-root>/scripts/lint-public.mjs`,
+    `${doc}:24: {toolkit-root}/scripts/lint-public.mjs`,
+    `${doc}:25: .copilot-toolkit/scripts/gone.mjs`,
+    `${doc}:25: install/gone.mjs`,
+    `${doc}:31: {toolkit-root}/scripts/after-fence.mjs`,
+    `${doc}:33: guide(v2).md`,
+    `${doc}:34: missing-wrapped.md`,
+    `${doc}:36: missing-nested.md`,
+    `${doc}:36: missing-badge.svg`,
+    `${doc}:36: missing-outer.md`,
+    `${doc}:37: {toolkit-root}/scripts/../../outside.mjs`,
+    `${doc}:42: missing-after-tilde.md`,
+    `${doc}:43: missing-after-backslash.md`,
+    `${doc}:43: missing-link.md`,
+    `${doc}:44: {toolkit-root}/scripts/lint-public.mjs`,
+    `${doc}:48: missing-in-list.md`,
+    `${doc}:51: missing-escaped-tick.md`,
+    `${doc}:52: missing-next-line.md`,
+    `${doc}:57: missing-after-list-fence.md`,
+    `${doc}:59: {toolkit-root}/scripts/in-open-fence.mjs`,
+  ]);
+
+  assert.equal(run('lint-links.mjs', [path.join(dir, 'present.md')]).status, 0);
+  assert.equal(run('lint-links.mjs', [path.join(dir, 'absent')]).status, 2);
+});
+
+test('lint-links requires a shipped document to link only to files that ship with it', (context) => {
+  // A copy of the gate with its own root, so the fixture can be a shipped path such as
+  // .github/skills/work/SKILL.md without touching this checkout.
+  const toolkit = fs.mkdtempSync(path.join(os.tmpdir(), 'toolkit-lint-links-runtime-'));
+  context.after(() => fs.rmSync(toolkit, { recursive: true, force: true }));
+  const copy = (rel, text = fs.readFileSync(fileURLToPath(new URL(`../${rel}`, import.meta.url)))) => {
+    fs.mkdirSync(path.dirname(path.join(toolkit, rel)), { recursive: true });
+    fs.writeFileSync(path.join(toolkit, rel), text);
+  };
+  for (const rel of ['scripts/lint-links.mjs', 'scripts/cli-args.mjs', 'install/runtime.mjs']) copy(rel);
+  copy('README.md', '# Source only\n');
+  copy('.github/skills/work/shared.md', '# Shipped\n');
+  copy('.github/skills/work/draft.md', '# In source, not in runtimeFiles\n');
+  copy('.github/skills/work/SKILL.md', [
+    'Ships with it: [shared](shared.md), [rules](../pr-review/rules.md).',
+    'Exists in source only: [draft](draft.md), [readme](../../../README.md).',
+  ].join('\n'));
+  copy('.github/skills/pr-review/rules.md', '# Shipped\n');
+
+  const skill = path.join(toolkit, '.github', 'skills', 'work', 'SKILL.md');
+  const result = spawnSync(process.execPath, [path.join(toolkit, 'scripts', 'lint-links.mjs'), skill], {
+    encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 30000, windowsHide: true,
+  });
+  assert.ifError(result.error);
+  assert.equal(result.status, 1, result.stderr);
+  assert.deepEqual(result.stdout.trim().split(/\r?\n/), [
+    `${skill}:2: draft.md (not in the built runtime)`,
+    `${skill}:2: ../../../README.md (not in the built runtime)`,
+  ]);
 });
