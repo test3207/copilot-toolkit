@@ -173,25 +173,40 @@ function executable(name) {
 // default argument quoting escapes the inner quotes with backslashes, which cmd.exe does not read.
 export function probeInvocation(full, args, platform = process.platform) {
   if (platform !== 'win32' || !full.toLowerCase().endsWith('.cmd')) return { command: full, args, verbatim: false };
-  if (/["%!\r\n]/.test(full)) return null;
+  // cmd.exe would interpret these in the path or in an argument.
+  if (/["%!\r\n]/.test(full) || args.some(arg => /["%!&|<>^()\s]/.test(arg))) return null;
   return { command: path.join(process.env.SystemRoot || 'C:\\Windows', 'System32/cmd.exe'),
     args: ['/d', '/s', '/c', `""${full}" ${args.join(' ')}"`], verbatim: true };
 }
 
 // `az --version` also checks online for a newer release, which can take several seconds.
 const versionArguments = { sh: ['-c', 'exit 0'], az: ['version', '--output', 'json'] };
+// The Azure CLI starts a Python interpreter for every call; the other tools answer well within 2.5 s.
+const probeCapMs = { az: 5000 };
+
+function versionOf(name, stdout) {
+  if (stdout === null) return 'unverified';
+  if (name === 'az') {
+    try {
+      return JSON.parse(stdout)['azure-cli'] ?? 'unverified';
+    } catch {
+      return 'unverified';
+    }
+  }
+  return stdout.match(/\d+\.\d+(?:\.\d+)?/)?.[0] ?? 'unverified';
+}
 
 export function diagnostics({ probe = spawnSync } = {}) {
   const warnings = [];
   const tools = [{ name: 'node', path: process.execPath, version: process.version }];
   const deadline = Date.now() + 15000;
-  function run(full, args) {
+  function run(name, full, args) {
     if (Date.now() >= deadline) return null;
     const invocation = probeInvocation(full, args);
     if (!invocation) return null;
     // A probe can leave a process behind (a timed-out shim's child, az's telemetry uploader). Running
     // it from the temporary directory keeps such a process from pinning the consumer directory on Windows.
-    const result = probe(invocation.command, invocation.args, { timeout: Math.max(1, Math.min(5000, deadline - Date.now())),
+    const result = probe(invocation.command, invocation.args, { timeout: Math.max(1, Math.min(probeCapMs[name] ?? 2500, deadline - Date.now())),
       cwd: os.tmpdir(), encoding: 'utf8', maxBuffer: 65536, windowsHide: true, windowsVerbatimArguments: invocation.verbatim,
       stdio: ['ignore', 'pipe', 'pipe'],
       env: { ...process.env, GIT_TERMINAL_PROMPT: '0', GH_PROMPT_DISABLED: '1', AZURE_CORE_ONLY_SHOW_ERRORS: 'true',
@@ -204,11 +219,11 @@ export function diagnostics({ probe = spawnSync } = {}) {
       warnings.push(`${name} unavailable on PATH; configure it before workflows that require it.`);
       continue;
     }
-    const version = run(full, versionArguments[name] ?? ['--version']);
-    tools.push({ name, path: full, version: version?.match(/\d+\.\d+(?:\.\d+)?/)?.[0] ?? 'unverified' });
+    const version = run(name, full, versionArguments[name] ?? ['--version']);
+    tools.push({ name, path: full, version: versionOf(name, version) });
     if (version === null) warnings.push(`${name} version probe failed or exceeded the diagnostic budget.`);
-    if (name === 'gh' && run(full, ['auth', 'status']) === null) warnings.push('GitHub authentication unavailable or unverified; check gh auth status before GitHub tasks.');
-    if (name === 'az' && run(full, ['account', 'show', '--output', 'none']) === null) warnings.push('Azure authentication unavailable or unverified; check az account show before Azure tasks.');
+    if (name === 'gh' && run(name, full, ['auth', 'status']) === null) warnings.push('GitHub authentication unavailable or unverified; check gh auth status before GitHub tasks.');
+    if (name === 'az' && run(name, full, ['account', 'show', '--output', 'none']) === null) warnings.push('Azure authentication unavailable or unverified; check az account show before Azure tasks.');
   }
   if (['HTTPS_PROXY', 'HTTP_PROXY', 'ALL_PROXY', 'https_proxy', 'http_proxy', 'all_proxy'].some(key => process.env[key])) {
     warnings.push('Proxy configuration detected; verify reachability for the selected workflow endpoint. Proxy values are not displayed.');

@@ -80,7 +80,8 @@ guarantees, not concurrent-operation or crash-proof atomicity guarantees.
 Exit `0` means completion, possibly with capability warnings; `2` means invalid
 arguments; required failures are nonzero. Failed attempts report runtime
 availability separately. Environment probes are read-only, at most 2.5 seconds
-each within a 15-second budget. Missing task-specific tools/authentication and
+each (5 seconds for the slower Azure CLI) within a 15-second budget.
+Missing task-specific tools/authentication and
 unverified endpoint/proxy reachability warn rather than gate all tools. No
 software installation, login, token printing or remote-update probe is performed.
 

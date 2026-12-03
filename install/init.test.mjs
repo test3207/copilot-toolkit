@@ -713,7 +713,9 @@ test('diagnostics run a Windows .cmd shim verbatim and probe az without its onli
   assert.match(invocation.command, /cmd\.exe$/i);
   assert.deepEqual(invocation.args, ['/d', '/s', '/c', `""${shim}" version --output json"`]);
   assert.deepEqual(probeInvocation('/usr/bin/az', ['--version'], 'linux'), { command: '/usr/bin/az', args: ['--version'], verbatim: false });
+  assert.deepEqual(probeInvocation('C:\\Tools\\gh.exe', ['auth', 'status'], 'win32'), { command: 'C:\\Tools\\gh.exe', args: ['auth', 'status'], verbatim: false });
   assert.equal(probeInvocation('C:\\a"b\\az.cmd', ['--version'], 'win32'), null);
+  assert.equal(probeInvocation(shim, ['account', 'show & calc'], 'win32'), null);
 
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'toolkit probe '));
   context.after(() => fs.rmSync(directory, { recursive: true, force: true }));
@@ -729,14 +731,16 @@ test('diagnostics run a Windows .cmd shim verbatim and probe az without its onli
   context.after(() => { process.env.PATH = savedPath; });
   process.env.PATH = directory;
   const calls = [];
-  diagnostics({ probe(command, args, options) {
+  const report = diagnostics({ probe(command, args, options) {
     calls.push({ command, args, options });
-    return { status: 0, stdout: '{"azure-cli": "2.94.0"}', stderr: '' };
+    return { status: 0, stdout: '{"azure-core": "1.2.3", "azure-cli": "2.94.0"}', stderr: '' };
   } });
   const azCalls = calls.filter(call => [call.command, ...call.args].some(part => part.includes(directory)));
-  assert.ok(azCalls.length >= 1);
+  assert.equal(azCalls.length, 2);
   assert.ok(azCalls.every(call => !call.args.join(' ').includes('--version')));
   assert.ok(azCalls.every(call => call.options.windowsVerbatimArguments === (process.platform === 'win32')));
+  assert.ok(azCalls.every(call => call.options.timeout <= 5000));
+  assert.equal(report.tools.find(tool => tool.name === 'az').version, '2.94.0');
 });
 function execute(command, args, cwd, env = process.env) {
   return spawnSync(command, args, { cwd, encoding: 'utf8', timeout: 180000, windowsHide: true,
