@@ -269,11 +269,15 @@ function collectStale() {
         // Drop emphasis only when it mirrors the characters in front (**path**), so a trailing glob
         // star stays a placeholder; test placeholders before trimming sentence punctuation, which
         // would turn "..." into nothing; then drop a :line suffix and a #fragment.
-        const trail = match[0].match(/[*_]+$/)?.[0] ?? '';
+        if (/\.\.\./.test(match[2])) continue;
+        // Sentence punctuation after the closing emphasis (**path**.) would hide it from the check.
+        const unpunctuated = match[0].replace(/[.:?!]+$/, '');
+        const trail = unpunctuated.match(/[*_]+$/)?.[0] ?? '';
         const emphasis = trail && line.slice(match.index - trail.length, match.index) === trail;
-        const shown = emphasis ? match[0].slice(0, -trail.length) : match[0];
-        const raw = emphasis ? match[2].slice(0, -trail.length) : match[2];
-        if (/[<>{}*$]|\.\.\./.test(raw)) continue;
+        const shown = emphasis ? unpunctuated.slice(0, -trail.length) : match[0];
+        const cut = match[0].length - shown.length;
+        const raw = cut > 0 ? match[2].slice(0, -cut) : match[2];
+        if (/[<>{}*$]/.test(raw)) continue;
         const rel = raw.replace(/\\/g, '/').replace(/[.:?!]+$/, '').replace(/(?::\d+(?:-\d+)?)+$/, '').split('#')[0].split('?')[0].replace(/\/+$/, '');
         if (seen.has(rel) || resolves(rel)) continue;
         seen.add(rel);
