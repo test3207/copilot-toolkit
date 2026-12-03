@@ -56,12 +56,11 @@ This skill is its own entry point; run Step 0 before anything else.
 4. Read the matching workflow file + shared steps:
    - Feature: [feature.md](./feature.md) + [shared.md](./shared.md)
    - Bug: [bugfix.md](./bugfix.md) + [shared.md](./shared.md)
-5. **MUST: create todo list FIRST** via `manage_todo_list` — plan all phases before any work.
-6. Execute todos one at a time (in-progress → complete).
+5. Work through the phases below in order, one at a time.
 
-## Phase Todos (create at start, one in-progress at a time, never skip)
+## Phases (in order, never skip)
 
-Load the matching workflow file for the exact phase list; mirror it into the todo list.
+The work is finished when the PR phase is done (PR created and linked) and every gate below has passed. A todo list is optional: keep one when it helps or the user asks for it, but no step waits on it, and every gate applies whether or not you track it.
 
 | Workflow | Phases |
 | -------- | ------ |

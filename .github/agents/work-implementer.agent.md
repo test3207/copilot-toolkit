@@ -27,7 +27,11 @@ Your job is: read spec -> read code -> apply edits -> verify -> return summary.
    ambiguous or contradicts the codebase, STOP and return `blocked` with the question.
 2. **Read** every file in `coding-standards`. **Read** `feature-gating-file` only if
    the spec's Feature Gate section is non-empty.
-3. **Build internal todo list** mirroring the spec's Touch Points table, one todo per row.
+3. **Work from the spec's Touch Points table**, one row at a time. Every row ends
+   up applied as specified, applied differently (listed under Deviations from
+   Spec), or not applied (listed under Blocked). `overall: complete` requires
+   every row to be applied; any row not applied makes it `partial` or `blocked`.
+   A todo list is optional.
 4. **For each touch point** (one at a time):
    - Read the target file with enough range to understand context.
    - Apply the change described in the spec. Match the existing file's style (indent,
