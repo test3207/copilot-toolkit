@@ -74,7 +74,7 @@ function parseVerdict(tldr) {
 
 if (command === 'init') {
   mkdirSync(sectionsDir, { recursive: true });
-  // Clean any prior section files so a subagent's create_file doesn't collide on re-run.
+  // Clean any prior section files so a subagent's new section file doesn't collide with a prior run's.
   for (const f of readdirSync(sectionsDir)) {
     if (f.endsWith('.md')) rmSync(join(sectionsDir, f), { force: true });
   }

@@ -8,9 +8,9 @@
 // the reviewed repo is the workspace root (plugin mode, path ".") or a git submodule
 // (L2 mode, path "repos/<name>").
 //
-// The worktree lands at a NON-ignored, in-workspace path (VS Code grep/file/semantic search
+// The worktree lands at a NON-ignored, in-workspace path (workspace search tools
 // only reach in-workspace, non-ignored files) so subagents can search it directly -- no
-// includeIgnoredFiles hacks. Review OUTPUT artifacts stay under the self-ignored pr-review/ tree.
+// ignored-files options. Review OUTPUT artifacts stay under the self-ignored pr-review/ tree.
 //
 // git is invoked with execFileSync + an args ARRAY (no shell), so there is no cross-platform
 // quoting/escaping hazard.
@@ -311,7 +311,7 @@ if (!worktree) {
   fail(2, `all ${MAX_LEAF_CANDIDATES} worktree paths are occupied -- editor handles still held; restart the editor and retry: ${leafCandidates.map((n) => resolve(prDir, n)).join(', ')}`);
 }
 
-// Workspace-relative POSIX glob for includePattern (an absolute path there matches nothing).
+// Workspace-relative POSIX glob for search tools that take only a glob (an absolute path there matches nothing).
 const searchGlob = relative(process.cwd(), worktree).replace(/\\/g, '/') + '/**';
 
 // Every leaf a delete failed on, from the sweep and from allocation alike -- all are marked, so all

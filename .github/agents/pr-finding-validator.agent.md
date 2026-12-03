@@ -29,8 +29,8 @@ You will receive:
 - **Action items**: consolidated list of Medium+ findings (from the 3 prior subagent summaries: severity, file link, one-line description) -- file links already follow the URL rule; preserve them as-is when echoing.
 - **Section files of the 3 prior subagents**: `pr-review/{repo}/{prId}/sections/20-logic.md`, `30-impact.md`, `40-quality.md` -- read these for the call-chain tables and per-caller analyses already built (don't re-trace).
 - **Intent summary**: what the PR does
-- **Repo path**: the absolute worktree path given in your dispatch prompt -- use with `read_file` and any absolute-path tool call (it reflects the PR head; reading it never disturbs the user's live tree).
-- **Search glob**: the workspace-relative POSIX glob given in your dispatch prompt -- use as `includePattern` for `grep_search`, `file_search`, and `semantic_search` (no `includeIgnoredFiles` needed). These two values must not be swapped: `includePattern` requires a workspace-relative glob, not an absolute path. **Search division**: grep/file/semantic search with this glob for discovery and cross-references; read a file's full content with `read_file` at the repo path; read the exact change set from `pr-review/{repo}/{prId}/diff.txt` (do NOT re-run `git diff`).
+- **Repo path**: the absolute worktree path given in your dispatch prompt -- read files under it by absolute path (it reflects the PR head; reading it never disturbs the user's live tree).
+- **Search glob**: the workspace-relative POSIX glob given in your dispatch prompt -- it matches the same worktree. Scope every search (text, file name or semantic) to the worktree: give the repo path to a search tool that takes a path (only the path, if it also takes a glob), or this glob to one that takes only a workspace-relative glob, and never an absolute path where a workspace-relative glob is expected. Drop any hit outside the worktree from a search you could not scope. The worktree is not ignored, so no ignored-files option is needed. **Search division**: search the worktree for discovery and cross-references; read a file's full content at the repo path; read the exact change set from `pr-review/{repo}/{prId}/diff.txt` (do NOT re-run `git diff`).
 
 ## File Reference URL Rule
 
@@ -90,7 +90,7 @@ If you are unsure whether a pattern will trigger, prefer the safe replacement â€
 Two outputs:
 
 1. **Section file**: `pr-review/{repo}/{prId}/sections/50-validation.md` -- full validation table + chains + repros.
-   - Use `create_file` (or `replace_string_in_file` if it already exists).
+   - Create the file; if it already exists, replace its whole content.
    - Top-level heading: `## Finding Validation`.
    - **Only file you write is `pr-review/{repo}/{prId}/sections/50-validation.md`.**
 

@@ -67,7 +67,7 @@ Write to `pr-review/{repo}/{prId}/pr-comment.md` (NOT inside `sections/` -- live
 
 **Collapsible curated comment (since v3.6.0)**: the posted comment is one togglable block per review round. Always-visible = AI header + `## AI Code Review` title + TL;DR (verdict, metrics, validator-curated Action Items). The curated detail sections — Intent and Finding Validation — are each emitted as a nested `<details>` block, collapsed by default, so the reader opens only what they need. The whole comment is wrapped in an outer `<details open>` (default-expanded; click the summary to collapse the entire round — this is what keeps a multi-round PR readable). The raw subagent analyses `20-logic` / `30-impact` / `40-quality` are **NOT** posted — they duplicate each validated finding 2-3x and, being pre-validation, can contradict the Finding Validation verdicts (e.g. show a claim the validator later refuted); they stay in `review.md` for local exploration (`cat pr-review/{repo}/{prId}/review.md`).
 
-Write the review metadata to a JSON file with `create_file` (avoids shell-quoting the model name), then build the curated comment:
+Write the review metadata to a JSON file with a file-writing tool (avoids shell-quoting the model name), then build the curated comment:
 
 ```sh
 node "{toolkit-root}/scripts/pr-review-assemble.mjs" comment --repo {repo} --pr-id {prId} \

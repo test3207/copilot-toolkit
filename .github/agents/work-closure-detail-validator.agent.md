@@ -208,7 +208,7 @@ count ≥ 1 to point at", not "I feel certain".
 
 ### 1. Section file: `{outputDir}/51-detail.md`
 
-Use `create_file` (or `replace_string_in_file` if it already exists).
+Create the file; if it already exists, replace its whole content.
 
 Top-level heading: `## Detail Findings`.
 

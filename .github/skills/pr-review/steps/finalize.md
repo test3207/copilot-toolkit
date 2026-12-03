@@ -1,10 +1,10 @@
 # Step 8–9: Verdict, Assemble, Post
 
-Sourced from [workflow.md](../workflow.md). Step 8 operates only on Step 7 summaries (no `read_file` of section files). Step 9 assembles by terminal concat and posts.
+Sourced from [workflow.md](../workflow.md). Step 8 operates only on Step 7 summaries (no reading of section files). Step 9 assembles by terminal concat and posts.
 
 ## Step 8: Verdict + TL;DR + Action Items + Comments
 
-The main agent operates ONLY on the compact summaries returned by 7a-7d. Do NOT `read_file` the section files in this step.
+The main agent operates ONLY on the compact summaries returned by 7a-7d. Do NOT read the section files in this step.
 
 1. **Determine verdict** using [decision.md](../decision.md):
    - Scan ALL findings in the summaries (apply validator severity changes)
@@ -37,7 +37,7 @@ Concatenates `sections/*.md` (filename order) into `review.md` with an explicit 
 
 ### 9.1b File-link + auto-link sanity check (HARD GATE before posting)
 
-Write the provider's `forbiddenAutoLinkPatterns` (built in Step 5) to a JSON file with `create_file`, then run the gate:
+Write the provider's `forbiddenAutoLinkPatterns` (built in Step 5) to a JSON file with a file-writing tool (not a shell echo, which can mangle the regex escapes), then run the gate:
 
 ```sh
 node "{toolkit-root}/scripts/pr-review-assemble.mjs" lint --repo {repo} --pr-id {prId} \
@@ -46,7 +46,7 @@ node "{toolkit-root}/scripts/pr-review-assemble.mjs" lint --repo {repo} --pr-id 
 
 `link-patterns.json` is a JSON array `[{ "pattern", "autoLinksTo", "safeReplacement" }, ...]` copied from the provider's `autoLinkForbiddenPatterns` table (omit `--patterns` only if the provider defines none). The gate checks (1) any markdown link whose target is not an absolute URL / anchor (workspace-relative -- forbidden), and (2) each provider pattern.
 
-Exit `0` = clean, proceed. Exit `3` = the JSON stdout lists `relativeLinks` and `autoLinks` (each with line numbers + the safe replacement) -> STOP: edit the offending section file(s) with `replace_string_in_file`, re-run 9.1 to rebuild `review.md`, then re-run 9.1b. Do NOT proceed to 9.2 with violations.
+Exit `0` = clean, proceed. Exit `3` = the JSON stdout lists `relativeLinks` and `autoLinks` (each with line numbers + the safe replacement) -> STOP: edit the offending section file(s), re-run 9.1 to rebuild `review.md`, then re-run 9.1b. Do NOT proceed to 9.2 with violations.
 
 ### 9.2 Post PR Comment (gated by `post-mode` from Step 0)
 

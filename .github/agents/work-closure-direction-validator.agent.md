@@ -133,7 +133,7 @@ Two outputs.
 
 ### 1. Section file: `{outputDir}/50-direction.md`
 
-Use `create_file` (or `replace_string_in_file` if it already exists).
+Create the file; if it already exists, replace its whole content.
 
 Top-level heading: `## Direction Findings`.
 

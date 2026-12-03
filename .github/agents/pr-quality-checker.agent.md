@@ -22,8 +22,8 @@ You will receive:
 - **forbiddenAutoLinkPatterns** -- list of `{ pattern, autoLinksTo, safeReplacement }` rows from the provider. Never emit text that matches `pattern`; use the safe replacement shown for that pattern. Examples vary by host (ADO `#\d+` -> work item; GitHub `#\d+` -> issue/PR, `@user` -> mention, bare SHA -> commit).
 - **Changed files**: list of modified files with diff content
 - **Change summary**: brief description of what was changed
-- **Repo path**: the absolute worktree path given in your dispatch prompt -- use with `read_file` and any absolute-path tool call (it reflects the PR head; reading it never disturbs the user's live tree).
-- **Search glob**: the workspace-relative POSIX glob given in your dispatch prompt -- use as `includePattern` for `grep_search`, `file_search`, and `semantic_search` (no `includeIgnoredFiles` needed). These two values must not be swapped: `includePattern` requires a workspace-relative glob, not an absolute path. **Search division**: grep/file/semantic search with this glob for discovery and cross-references; read a changed file's full content with `read_file` at the repo path; read the exact change set from `pr-review/{repo}/{prId}/diff.txt` (do NOT re-run `git diff`).
+- **Repo path**: the absolute worktree path given in your dispatch prompt -- read files under it by absolute path (it reflects the PR head; reading it never disturbs the user's live tree).
+- **Search glob**: the workspace-relative POSIX glob given in your dispatch prompt -- it matches the same worktree. Scope every search (text, file name or semantic) to the worktree: give the repo path to a search tool that takes a path (only the path, if it also takes a glob), or this glob to one that takes only a workspace-relative glob, and never an absolute path where a workspace-relative glob is expected. Drop any hit outside the worktree from a search you could not scope. The worktree is not ignored, so no ignored-files option is needed. **Search division**: search the worktree for discovery and cross-references; read a changed file's full content at the repo path; read the exact change set from `pr-review/{repo}/{prId}/diff.txt` (do NOT re-run `git diff`).
 - **Coding-standards files to load**: list from the registry entry, or language-autodetected in derive mode (e.g. `common.md`, `typescript.md`)
 
 ## File Reference URL Rule
@@ -80,7 +80,7 @@ If you are unsure whether a pattern will trigger, prefer the safe replacement â€
 Two outputs:
 
 1. **Section file**: `pr-review/{repo}/{prId}/sections/40-quality.md` -- full similar-code analysis and smell table.
-   - Use `create_file` (or `replace_string_in_file` if it already exists).
+   - Create the file; if it already exists, replace its whole content.
    - Top-level headings: `## Similar Code Analysis`, `## Code Smells`.
    - **Only file you write is `pr-review/{repo}/{prId}/sections/40-quality.md`.**
 
@@ -96,8 +96,8 @@ Two distinct purposes:
 
 Are there other places that need the same fix?
 
-1. `grep_search` for the same pattern/string being modified
-2. `grep_search` for similar function names
+1. Text search for the same pattern/string being modified
+2. Text search for similar function names
 3. Check if this is a systematic issue
 
 | Finding | Action |
@@ -110,8 +110,8 @@ Are there other places that need the same fix?
 
 Should this code be consolidated?
 
-1. `semantic_search` for similar logic
-2. `grep_search` for duplicate code blocks
+1. Semantic search (or a broader text search) for similar logic
+2. Text search for duplicate code blocks
 3. Check if a shared utility should be created
 
 | Finding | Action |
@@ -136,8 +136,8 @@ Check changed files against these patterns:
 #### High Severity
 | Smell | Detection |
 | ----- | --------- |
-| Duplicate Code | grep_search for similar patterns |
-| `any` Type Abuse | grep_search for `: any` in changed files |
+| Duplicate Code | Text search for similar patterns |
+| `any` Type Abuse | Text search for `: any` in changed files |
 | Missing Error Handling | Check all await/Promise for try/catch |
 | God Component | File > 300 lines, many responsibilities |
 
@@ -146,7 +146,7 @@ Check changed files against these patterns:
 | ----- | --------- |
 | Long Function | Function > 50 lines |
 | Deep Nesting | > 3 levels of nested if/for/while |
-| Magic Numbers | grep_search for hardcoded numeric literals |
+| Magic Numbers | Text search for hardcoded numeric literals |
 | Props Drilling | Check component hierarchy depth |
 
 #### Low Severity
