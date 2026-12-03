@@ -94,6 +94,7 @@ test('work-snapshot attributes only post-handoff changes, includes new files and
   write('b.txt', 'b\n');
   write('c.txt', `${lines}\n`);
   write('staged.txt', 's\n');
+  write('flagged.txt', 'f\n');
   fixtureGit(repo, 'add', '--all');
   fixtureGit(repo, 'commit', '--quiet', '-m', 'base');
   // Work that was already in the tree before the handoff, including a staged edit.
@@ -101,6 +102,8 @@ test('work-snapshot attributes only post-handoff changes, includes new files and
   write('untracked-before.txt', 'u\n');
   write('staged.txt', 's, staged before the handoff\n');
   fixtureGit(repo, 'add', 'staged.txt');
+  // An assume-unchanged file is still the implementer's change when it edits it.
+  fixtureGit(repo, 'update-index', '--assume-unchanged', 'flagged.txt');
   write('metrics/work/7/spec.md', 'spec\n');
   const statusBefore = fixtureGit(repo, 'status', '--porcelain');
 
@@ -114,6 +117,7 @@ test('work-snapshot attributes only post-handoff changes, includes new files and
   write('a.txt', 'a, edited again by the implementer\n');
   write('b.txt', 'b, changed\n');
   write('new.txt', 'n\n');
+  write('flagged.txt', 'f, edited by the implementer\n');
   fs.renameSync(path.join(repo, 'c.txt'), path.join(repo, 'd.txt'));
   write('metrics/work/7/spec.md', 'spec\nauto-bounce round 1: note\n');
   write('tmp/work/7/51-detail.md', 'section\n');
@@ -122,6 +126,7 @@ test('work-snapshot attributes only post-handoff changes, includes new files and
     { status: 'M', path: 'a.txt' },
     { status: 'M', path: 'b.txt' },
     { status: 'R', from: 'c.txt', path: 'd.txt' },
+    { status: 'M', path: 'flagged.txt' },
     { status: 'A', path: 'new.txt' },
   ];
   const byPath = (x, y) => x.path.localeCompare(y.path);
@@ -137,6 +142,7 @@ test('work-snapshot attributes only post-handoff changes, includes new files and
   assert.match(patch, /edited again by the implementer/);
   assert.doesNotMatch(patch, /untracked-before|auto-bounce|staged before/);
   assert.equal(fixtureGit(repo, 'diff', '--cached', '--name-only'), 'staged.txt\n');
+  assert.match(fixtureGit(repo, 'ls-files', '-v', 'flagged.txt'), /^h /);
 
   // From inside the repository the same change reads with repository-relative paths.
   const inside = run('work-snapshot.mjs', ['diff', '--base', 'tmp/work/7/snapshot-base.json',

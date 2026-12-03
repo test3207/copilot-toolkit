@@ -36,10 +36,10 @@ import { parseArgs } from 'node:util';
 
 class UsageError extends Error {}
 
-function git(repoPath, args, env = {}) {
+function git(repoPath, args, env = {}, input = undefined) {
   return execFileSync('git', ['-C', repoPath, '-c', 'core.safecrlf=false', '--no-pager', ...args], {
-    encoding: 'utf8', maxBuffer: 256 * 1024 * 1024, windowsHide: true,
-    stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, GIT_TERMINAL_PROMPT: '0', ...env },
+    encoding: 'utf8', maxBuffer: 256 * 1024 * 1024, windowsHide: true, input,
+    stdio: [input === undefined ? 'ignore' : 'pipe', 'pipe', 'pipe'], env: { ...process.env, GIT_TERMINAL_PROMPT: '0', ...env },
   });
 }
 
@@ -51,6 +51,11 @@ function snapshotTree(repoPath) {
     const realIndex = path.resolve(repoPath, git(repoPath, ['rev-parse', '--git-path', 'index']).trim());
     if (existsSync(realIndex)) copyFileSync(realIndex, index);
     const env = { GIT_INDEX_FILE: index };
+    // `git add` skips files marked assume-unchanged, so the copy must not carry that bit. (Skip-worktree
+    // stays: in a sparse checkout those files are absent on purpose, not deleted.)
+    const assumed = git(repoPath, ['ls-files', '-v', '-z'], env).split('\0')
+      .filter((entry) => /^[a-z] /.test(entry)).map((entry) => entry.slice(2));
+    if (assumed.length) git(repoPath, ['update-index', '--no-assume-unchanged', '-z', '--stdin'], env, `${assumed.join('\0')}\0`);
     git(repoPath, ['add', '--all', '--', '.'], env);
     return git(repoPath, ['write-tree'], env).trim();
   } finally {
