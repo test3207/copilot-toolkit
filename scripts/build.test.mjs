@@ -73,6 +73,7 @@ scripts/ado-rest.mjs
 scripts/cli-args.mjs
 scripts/derive-repo-context.mjs
 scripts/github-rest.mjs
+scripts/kusto-rest.mjs
 scripts/lint-recipes.mjs
 scripts/parse-git-remote.mjs
 scripts/parse-input.mjs
