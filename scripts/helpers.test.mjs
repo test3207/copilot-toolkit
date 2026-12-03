@@ -926,3 +926,16 @@ test('pr-review-worktree never follows a .gitignore symlink from the PR when it 
     fs.chmodSync(first.worktree, 0o755);
   }
 });
+test('the template copies the shipped terminal rules verbatim', () => {
+  const rules = (rel, end) => {
+    const text = fs.readFileSync(fileURLToPath(new URL(`../${rel}`, import.meta.url)), 'utf8').replace(/\r\n/g, '\n');
+    const start = text.indexOf('**Rules**:\n\n');
+    assert.ok(start >= 0, rel);
+    const stop = end ? text.indexOf(end, start) : text.length;
+    assert.ok(stop > start, rel);
+    return text.slice(start, stop).trimEnd();
+  };
+  assert.equal(
+    rules('templates/copilot-instructions.template.md', '\nThe toolkit ships no companion anti-pattern list.'),
+    rules('.github/skills/work/rules/terminal-safety.md'));
+});

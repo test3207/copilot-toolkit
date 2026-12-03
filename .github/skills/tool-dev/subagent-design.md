@@ -46,7 +46,8 @@ Instructions for the agent.
 2. **Clear task boundary** — agent instructions should define a focused scope
 3. **Structured output** — tell the agent what format to return (e.g., "return a markdown table of findings")
 4. **No context inheritance** — subagents don't see the main conversation; pass all needed info in the prompt
-5. **No circular delegation** — if agent A can invoke agent B, then B must NOT invoke A (directly or transitively). Use `agents: [...]` to enforce this explicitly; avoid `agents: ['*']` in production agents.
+5. **Terminal rules travel with `execute`** — a toolkit agent does not receive the consumer's `copilot-instructions.md` (verified in the Copilot harness, toolkit #48), so its Terminal Safety section never reaches the agent. An agent whose `tools` include `execute` must read `{toolkit-root}/skills/work/rules/terminal-safety.md` before its first command, and say so in its input section.
+6. **No circular delegation** — if agent A can invoke agent B, then B must NOT invoke A (directly or transitively). Use `agents: [...]` to enforce this explicitly; avoid `agents: ['*']` in production agents.
 
 ## Context Budgets
 

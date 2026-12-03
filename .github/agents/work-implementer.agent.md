@@ -21,6 +21,10 @@ Your job is: read spec -> read code -> apply edits -> verify -> return summary.
 - `feature-gating-file`: path or `N/A` (from registry; load only if spec lists a gate)
 - `anti-patterns-file`: `{toolkit-root}/skills/work/anti-patterns/design.md`
 
+You do not receive the consumer's `copilot-instructions.md`, so its terminal rules do not reach
+you. Before your first terminal command, read `{toolkit-root}/skills/work/rules/terminal-safety.md`
+and follow it for every command you run.
+
 ## Steps
 
 1. **Read** `spec-path`. Treat it as the single source of truth — if the spec is
@@ -68,6 +72,7 @@ overall: complete | partial | blocked
 - Build: PASS / FAIL (`<excerpt>`)
 - Lint:  PASS / FAIL / N/A
 - UT:    PASS / FAIL / N/A (count: X)
+- Terminal rules: read `rules/terminal-safety.md` before the first command (yes / no commands run)
 
 #### Deviations from Spec
 | Spec item | What I did instead | Reason |

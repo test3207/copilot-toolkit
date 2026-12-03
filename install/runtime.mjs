@@ -16,7 +16,8 @@ const skills = {
   ],
   'tool-dev': ['SKILL.md', 'context-engineering.md', 'subagent-design.md', 'update-design-gate.md'],
   'work': ['SKILL.md', 'shared.md', 'feature.md', 'bugfix.md', 'closure-validation.md',
-    'anti-patterns/design.md', 'providers/_index.md', 'providers/ado.md', 'providers/github.md'],
+    'anti-patterns/design.md', 'providers/_index.md', 'providers/ado.md', 'providers/github.md',
+    'rules/terminal-safety.md'],
 };
 
 export const runtimeFiles = [

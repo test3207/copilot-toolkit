@@ -40,7 +40,14 @@ Keep generic enough that prompts don't need to re-list. Example:
 - **No emojis** in committed text -- many enterprise systems (ICM, some PR review
   surfaces) reject or mangle them
 
-## Terminal Safety (applies to main agent AND subagents)
+## Terminal Safety
+
+<!-- The list under Rules is the toolkit's: it copies <toolkit-root>/skills/work/rules/terminal-safety.md
+     verbatim, and the toolkit's release notes say when it changes. -->
+
+These rules reach the main agent. They do not reach a toolkit agent (an agent with its own
+agent file does not receive this file); the toolkit agents that run commands read the same
+list from the toolkit.
 
 The terminal tool cannot recover from interactive prompts. A `Read-Host`, git pager,
 or auth prompt = silent hang.
