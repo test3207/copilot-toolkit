@@ -96,6 +96,18 @@ export function assertComplete(response) {
   }
 }
 
+// A Kusto long beyond 2^53 would round in a JavaScript number and corrupt an identifier, so such an
+// integer keeps its exact digits (JSON.rawJSON, written back unchanged by JSON.stringify). A runtime
+// without source access cannot do that, and the reply is refused rather than rounded.
+export function parseReply(text) {
+  return JSON.parse(text, (key, value, context) => {
+    if (typeof value !== 'number' || Number.isSafeInteger(value) || !Number.isInteger(value)) return value;
+    const source = context?.source;
+    if (typeof source === 'string' && /^-?\d+$/.test(source) && typeof JSON.rawJSON === 'function') return JSON.rawJSON(source);
+    return fail(4, `the reply holds an integer beyond JavaScript's exact range (${source ?? value}) that this Node.js cannot keep exact; use Node.js 22 or later`);
+  });
+}
+
 // The first table of a v1 response is the primary result; later tables are status and table-of-contents.
 export function primaryResult(response, maxRows) {
   const table = Array.isArray(response?.Tables) ? response.Tables[0] : undefined;
@@ -156,7 +168,10 @@ async function kustoFetch(origin, endpoint, db, csl, token) {
     return fail(4, `${e.name === 'TimeoutError' ? `no complete reply within ${REQUEST_TIMEOUT_MS / 1000} s` : `network error: ${e.message}`} reading the reply from ${url}`);
   }
   if (!res.ok) return fail(4, httpError(res.status, text, origin));
-  try { return JSON.parse(text); } catch { return fail(4, `${origin} returned non-JSON (status ${res.status})`); }
+  try { return parseReply(text); } catch (e) {
+    if (e instanceof ExitError) throw e;
+    return fail(4, `${origin} returned non-JSON (status ${res.status})`);
+  }
 }
 
 // One line per row keeps a wide result readable and compact in the agent's context.
@@ -187,7 +202,7 @@ async function main() {
   const opts = cli.values;
   if (op !== 'query' && op !== 'show') fail(2, `first argument must be "query" or "show", got "${op}"`);
   if (op === 'query' && kind !== undefined) fail(2, `unexpected argument "${kind}"`);
-  if (op === 'show' && !SHOW_COMMANDS[kind]) fail(2, `show needs one of: ${Object.keys(SHOW_COMMANDS).join(' | ')}`);
+  if (op === 'show' && !Object.hasOwn(SHOW_COMMANDS, kind)) fail(2, `show needs one of: ${Object.keys(SHOW_COMMANDS).join(' | ')}`);
   if (!opts.cluster) fail(2, `${op} needs --cluster`);
   const origin = clusterOrigin(opts.cluster);
   const maxRows = opts['max-rows'] === undefined ? DEFAULT_MAX_ROWS : Number(opts['max-rows']);

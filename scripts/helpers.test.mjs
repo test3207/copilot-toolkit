@@ -954,6 +954,7 @@ test('kusto-rest rejects bad usage with exit 2 before asking az for a token', ()
     [['query', ...cluster, '--db', 'd', '--query', 'T', '--max-rows', '0'], /--max-rows must be a whole number/],
     [['query', ...cluster, '--db', 'd', '--query-file', 'missing.kql'], /cannot read --query-file/],
     [['show', 'everything', ...cluster], /show needs one of: databases \| tables \| table-schema \| functions/],
+    [['show', 'toString', ...cluster], /show needs one of/],
     [['show', 'tables', ...cluster], /show tables needs --db/],
     [['show', 'table-schema', ...cluster, '--db', 'd'], /show table-schema needs --table/],
     [['show', 'table-schema', ...cluster, '--db', 'd', '--table', "T'] | .drop"], /--table must be a table name/],
@@ -986,6 +987,9 @@ test('kusto-rest reads the primary result, caps its rows and explains a refused 
   assert.deepEqual(JSON.parse(rendered), result);
   assert.equal(rendered.trimEnd().split('\n').length, result.rows.length + 2);
   assert.throws(() => kusto.primaryResult({}, 2), { code: 4 });
+  // A long beyond 2^53 keeps its digits from the raw reply to the printed rows.
+  const longs = kusto.parseReply('{"Tables":[{"Columns":[{"ColumnName":"Id","ColumnType":"long"}],"Rows":[[9007199254740993],[-9223372036854775808],[42],[1.5]]}]}');
+  assert.match(kusto.render(kusto.primaryResult(longs, 10)), /\[9007199254740993\],\n {2}\[-9223372036854775808\],\n {2}\[42\],\n {2}\[1\.5\]/);
 
   // HTTP 200 with incomplete rows: a limit hit is reported in Exceptions, an error in the QueryStatus table.
   kusto.assertComplete(response);
