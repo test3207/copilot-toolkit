@@ -138,6 +138,7 @@ Check edge cases across these categories:
 | State Management | State consistency? Stale closure? |
 | Boundary Conditions | Min/max values? First/last item? Single item? |
 | Type Coercion | Implicit type conversion issues? |
+| Lookup Keys | A new lookup, query or comparison keyed by an existing identifier or request-derived path: does the key reach the store in the representation the store holds (percent-encoding, case, trim, Unicode normalization)? Try a name with a space or a non-ASCII character. (BAP-13 read side, `dataflow.md`) |
 
 ### 4. Test Case Design
 

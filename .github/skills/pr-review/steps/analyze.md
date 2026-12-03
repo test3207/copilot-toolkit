@@ -10,13 +10,13 @@ Sourced from [workflow.md](../workflow.md). Step 6 is main-agent inline; Step 7 
 4. **Anti-pattern trigger scan + language detection** (lightweight, no source-file reads): from the file list + diff stats only, decide which group files each subagent should load.
    - Core groups (concern-based, language-agnostic):
      - `IF diff changes shared function behavior/signature/defaults OR adds field to a serialized resource model -> semantic.md`
-     - `IF diff changes how an identifier/name/key/path/scope is constructed AND that value crosses a boundary -> semantic.md`
+     - `IF diff changes executable code (not only docs, tests or config) -> dataflow.md` -- BAP-13 covers both building an identifier and newly reading one (a lookup, query or comparison keyed by an existing value), and the read side cannot be told from file names and stats; the pattern's own trigger decides whether it applies
      - `IF diff restructures control flow / adds guards / multiple params on shared component call -> control-flow.md`
      - `IF diff adds async ops / new enum values -> async-types.md`
    - Language packs (by changed-file extension; see `anti-patterns/index.md` -> Language Packs):
      - `IF diff has .ts/.tsx/.js/.jsx -> lang/typescript-react.md` (its KO patterns BAP-06/10/11 apply only if the diff touches `ko.computed`/`pureComputed`/`subscribe`)
      - `.cs -> lang/csharp.md`, `.py -> lang/python.md` once those packs exist (no-op until shipped)
-   - **Resolution precedence**: an explicit `anti-pattern-allowlist` from the registry entry / `.github/pr-review.json` wins (registry mode, unchanged); otherwise auto-detect from the diff (derive mode). A mixed-language diff loads every matching pack.
+   - **Resolution precedence**: an explicit `anti-pattern-allowlist` from the registry entry / `.github/pr-review.json` wins (registry mode, unchanged); otherwise auto-detect from the diff (derive mode). A mixed-language diff loads every matching pack. An allowlist that names `semantic.md` also loads `dataflow.md`: BAP-13 lived in `semantic.md` before it moved.
    - **Coding-standards list**: in registry mode pass the registry `coding-standards` list through unchanged. In derive mode (no list), auto-detect the same way: `common.md` always, plus the per-language file (`typescript.md` for `.ts/.tsx/.js/.jsx`, `csharp.md` for `.cs`). Subagents prepend `{toolkit-root}/skills/coding-standards/`.
 
 Write `pr-review/{repo}/{prId}/sections/10-intent.md`:

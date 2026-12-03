@@ -33,7 +33,7 @@ When NOT to use it:
 | Item | Value |
 | ---- | ----- |
 | Tool name | `pr-review` |
-| Tool version | `v3.7.1` |
+| Tool version | `v3.7.2` |
 | Working dir | `pr-review/{repo}/{prId}/sections/*.md` per-section files; `pr-review/{repo}/{prId}/review.md` is the terminal-concat artifact; the persisted diff is `pr-review/{repo}/{prId}/diff.txt`. All OUTPUT lives under `pr-review/`, which the skill self-ignores via a generated `pr-review/.gitignore` (`*`) on first run -- portable, needs no consumer root `.gitignore` or sync. The PR source branch is checked out into an isolated, SEARCHABLE worktree at `pr-review-worktree/{repo}/{prId}/worktree*/` (Step 3, via `scripts/pr-review-worktree.mjs`; primary suffix `worktree`, fallback `-2` through `-10` if the primary path is still held by an editor) -- a SEPARATE, NON-ignored tree so VS Code grep / file / semantic search reach it directly. Orphan-state leaves from prior runs that could not be deleted are swept on the next setup. Reviews never mutate the user's working tree and reviews of different PRs run in parallel. Every git call runs against `{repoContext.path}` (`git -C`), so the reviewed repo may be the workspace root (plugin mode) or a submodule (L2 mode). |
 | Providers | [providers/ado.md](./providers/ado.md), [providers/github.md](./providers/github.md). Add a new file under `providers/` for new hosts; no workflow edits required. |
 | Subagents | `.github/agents/pr-logic-reviewer.agent.md` (7a) · `.github/agents/pr-impact-analyzer.agent.md` (7b) · `.github/agents/pr-quality-checker.agent.md` (7c) · `.github/agents/pr-finding-validator.agent.md` (7d). When the toolkit runs as an installed plugin, agent names carry the plugin prefix, for example `copilot-toolkit:pr-logic-reviewer`. |

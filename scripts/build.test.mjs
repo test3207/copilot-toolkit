@@ -37,6 +37,7 @@ const expectedRuntime = `
 .github/skills/pr-review/SKILL.md
 .github/skills/pr-review/anti-patterns/async-types.md
 .github/skills/pr-review/anti-patterns/control-flow.md
+.github/skills/pr-review/anti-patterns/dataflow.md
 .github/skills/pr-review/anti-patterns/index.md
 .github/skills/pr-review/anti-patterns/lang/typescript-react.md
 .github/skills/pr-review/anti-patterns/semantic.md
