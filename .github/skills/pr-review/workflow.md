@@ -4,13 +4,13 @@ Orchestration guide for `/pr-review review pr <prId>`. Main agent follows these 
 
 ## Why the new section-file model (v3.2)
 
-Prior versions had subagents return the full analysis as the response message. The main agent then appended each response to `review.md`. When a subagent's response was large, the runtime spilled it to a `chat-session-resources/.../content.json` blob and the main agent had to `read_file` it back -- the analysis ended up in main-agent context anyway. This funneled 4 large analyses through main context and triggered early auto-compaction.
+Prior versions had subagents return the full analysis as the response message. The main agent then appended each response to `review.md`. When a subagent's response was large, the runtime spilled it to a `chat-session-resources/.../content.json` blob and the main agent had to read it back -- the analysis ended up in main-agent context anyway. This funneled 4 large analyses through main context and triggered early auto-compaction.
 
 v3.2 contract:
 - Each subagent **writes its full analysis directly to its own section file** under `pr-review/{repo}/{prId}/sections/`.
 - Each subagent **returns a compact summary** (findings list + severity counts + section-file path) as its response message.
 - Main agent works only from the compact summaries to decide verdict + build Action Items + TL;DR.
-- `review.md` is assembled by **terminal concat** of the section files (no `read_file` of full sections by main agent during assembly).
+- `review.md` is assembled by **terminal concat** of the section files (the main agent does not read full sections during assembly).
 - PR Comment body is also concat-assembled and posted via REST API in terminal (no main-agent body load).
 
 Section files (natural sort gives final `review.md` order):
@@ -79,7 +79,7 @@ Do NOT:
   v
 6:   Intent analysis -> write 10-intent.md + anti-pattern trigger scan (main agent, no source reads)
   v
-7:   Parallel subagent dispatch (runSubagent x3)
+7:   Parallel subagent dispatch (x3)
      7a -> writes 20-logic.md, returns compact summary
      7b -> writes 30-impact.md, returns compact summary
      7c -> writes 40-quality.md, returns compact summary

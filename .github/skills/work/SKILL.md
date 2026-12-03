@@ -69,7 +69,7 @@ The work is finished when the PR phase is done (PR created and linked) and every
 
 ## **MANDATORY**: Subagent dispatch before any write op
 
-**Self-check before EVERY file-write call** (any invocation of the `edit` tool group — `edit_file`, `replace_string_in_file`, `multi_replace_string_in_file`, `create_file`):
+**Self-check before EVERY file-write call** (any tool call that creates or edits a file):
 
 | Phase | Depth | Required action |
 | ----- | ----- | --------------- |

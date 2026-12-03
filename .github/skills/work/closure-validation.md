@@ -4,7 +4,7 @@ Read this when `work-implementer` returns `overall: complete` or `overall: parti
 [shared.md](./shared.md) Implement step 3 marks this dispatch MANDATORY and sends
 you here for the contract.
 
-Both validators run in a **single parallel `runSubagent` block**:
+Both validators run in a **single parallel dispatch**:
 `work-closure-direction-validator` AND `work-closure-detail-validator`. They do
 not see each other's output, which is deliberate.
 

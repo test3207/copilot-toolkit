@@ -38,8 +38,8 @@ When unsure, escalate one level.
 
 ### 2.2 MANDATORY tracer dispatch (Standard + Deep)
 
-**Self-check**: if your next planned tool call is `edit_file` or any write op AND
-`[Confirm RCA]` has not been given, **STOP**. Issue `runSubagent` to `work-rca-tracer`
+**Self-check**: if your next planned tool call writes a file AND
+`[Confirm RCA]` has not been given, **STOP**. Dispatch `work-rca-tracer`
 (and `work-impact-tracer` for Deep) instead.
 
 Why: the main agent under context pressure tends to stop at the first plausible
@@ -103,9 +103,9 @@ dispatched the tracer, every regression-table row should cite a tracer row.
 
 ### 3.2 MANDATORY impact dispatch (Standard + Deep)
 
-**Self-check**: if your next planned tool call is `edit_file` or any write op AND
-`[Confirm Fix]` has not been given AND depth is Standard or Deep, **STOP**. Issue
-`runSubagent` to `work-impact-tracer` to populate §3.1.3 (Regression risk table)
+**Self-check**: if your next planned tool call writes a file AND
+`[Confirm Fix]` has not been given AND depth is Standard or Deep, **STOP**. Dispatch
+`work-impact-tracer` to populate §3.1.3 (Regression risk table)
 from real call-chain data, not from your own recall of the codebase.
 
 - Standard depth: dispatch `work-impact-tracer` against the chosen fix layer + the

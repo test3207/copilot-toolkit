@@ -22,8 +22,8 @@ Quick reference for PR review criteria, code smells, and consumer-gated rules.
 
 | Smell | Description | Detection |
 | ----- | ----------- | --------- |
-| Duplicate Code | Same logic repeated in multiple places | grep_search for similar patterns. **Exception**: KO/React parallel implementations are expected (frameworks cannot share code). Only flag if logic is inconsistent between the two. |
-| `any` Type Abuse | TypeScript `any` used without justification | grep_search `: any` |
+| Duplicate Code | Same logic repeated in multiple places | Text search for similar patterns. **Exception**: KO/React parallel implementations are expected (frameworks cannot share code). Only flag if logic is inconsistent between the two. |
+| `any` Type Abuse | TypeScript `any` used without justification | Text search for `: any` |
 | Missing Error Handling | try/catch missing for async operations | Check all await/Promise |
 | God Component | Component doing too many things | File > 300 lines, many responsibilities |
 | Semantic Contract Violation | Shared function's meaning changes, consumers assume old semantics | See [BAP-01](anti-patterns/semantic.md#bap-01-semantic-contract-violation) |
@@ -42,15 +42,15 @@ Quick reference for PR review criteria, code smells, and consumer-gated rules.
 | ----- | ----------- | --------- |
 | Long Function | Function > 50 lines | Line count check |
 | Deep Nesting | > 3 levels of nested if/for/while | Visual inspection |
-| Magic Numbers | Hardcoded values without constants | grep_search for numeric literals |
+| Magic Numbers | Hardcoded values without constants | Text search for numeric literals |
 | Props Drilling | Props passed through many levels | Check component hierarchy |
 
 ### Low Severity
 
 | Smell | Description | Detection |
 | ----- | ----------- | --------- |
-| Unused Imports | Dead imports not cleaned up | get_errors (ESLint) |
-| Unused Variables | Variables declared but not used | get_errors (ESLint) |
+| Unused Imports | Dead imports not cleaned up | Editor diagnostics (ESLint) |
+| Unused Variables | Variables declared but not used | Editor diagnostics (ESLint) |
 
 ---
 

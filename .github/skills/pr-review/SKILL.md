@@ -73,7 +73,7 @@ A consumer-owned file at the **reviewed repo's** root, used only in derive mode 
   "pr-template": ".github/pull_request_template.md",   // enable template checks
   "worktree": {                     // OPT-IN worktree enrichment (TRUSTED repos only; default OFF)
     "submodules": false,            // false | true | "recursive" — `git submodule update --init [--recursive]` in the worktree
-    "setup": ["npm ci"]             // shell commands run in the worktree so subagents get type info (get_errors, listCodeUsages)
+    "setup": ["npm ci"]             // shell commands run in the worktree so subagents get type info (compile errors, find references)
   }
 }
 ```

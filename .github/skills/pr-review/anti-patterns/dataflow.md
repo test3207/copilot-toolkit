@@ -24,7 +24,7 @@ Boundaries: passed to an external API, written into a config/property bag, used 
 
 **Detection**:
 
-1. Write side -- `grep_search` for every other site that builds the same logical identifier (same helper, same prefix constant, same field name), including sites **outside the diff**:
+1. Write side -- search for every other site that builds the same logical identifier (same helper, same prefix constant, same field name), including sites **outside the diff**:
 
    | Construction site | File:Line | Produces (for the same input) | Matches the changed site? |
    | ----------------- | --------- | ----------------------------- | ------------------------- |

@@ -24,7 +24,7 @@ main agent can adjust the design instead of discovering regressions at PR time.
 ### 1. Caller / consumer chain
 
 For each function/method being modified or whose signature is being added:
-- Find all callers via `list_code_usages`
+- Find all callers with a find-references tool, or a text search for the symbol
 - For new shared helpers: find all sites that would *plausibly* want to use it (grep for
   the problem keyword) and decide reuse vs ignore
 - For new types/fields: find all serializers / deserializers / persistence layers that

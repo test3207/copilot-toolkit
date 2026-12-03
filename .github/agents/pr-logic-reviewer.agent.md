@@ -22,8 +22,8 @@ You will receive:
 - **Intent**: what the PR is trying to do (problem, solution, expected behavior, change type)
 - **Changed files**: list of modified files
 - **Target branch**: for git diff context
-- **Repo path**: the absolute worktree path given in your dispatch prompt -- use with `read_file` and any absolute-path tool call (it reflects the PR head; reading it never disturbs the user's live tree).
-- **Search glob**: the workspace-relative POSIX glob given in your dispatch prompt -- use as `includePattern` for `grep_search`, `file_search`, and `semantic_search` (no `includeIgnoredFiles` needed). These two values must not be swapped: `includePattern` requires a workspace-relative glob, not an absolute path. **Search division**: grep/file/semantic search with this glob for discovery and cross-references; read a changed file's full content with `read_file` at the repo path; read the exact change set from `pr-review/{repo}/{prId}/diff.txt` (do NOT re-run `git diff`).
+- **Repo path**: the absolute worktree path given in your dispatch prompt -- read files under it by absolute path (it reflects the PR head; reading it never disturbs the user's live tree).
+- **Search glob**: the workspace-relative POSIX glob given in your dispatch prompt -- it matches the same worktree. Scope every search (text, file name or semantic) to the worktree: give the repo path to a search tool that takes a path, or this glob to one that takes only a workspace-relative glob, and never an absolute path where a workspace-relative glob is expected. The worktree is not ignored, so no ignored-files option is needed. **Search division**: search the worktree for discovery and cross-references; read a changed file's full content at the repo path; read the exact change set from `pr-review/{repo}/{prId}/diff.txt` (do NOT re-run `git diff`).
 - **Anti-pattern groups to load**: list of file paths under `{toolkit-root}/skills/pr-review/anti-patterns/`
 
 You build your own per-caller table, branch-equivalence table, and reachability matrix internally -- do NOT expect them in the input. The main agent stopped pre-building them.
@@ -82,7 +82,7 @@ If you are unsure whether a pattern will trigger, prefer the safe replacement â€
 You have TWO outputs:
 
 1. **Section file** (write the full analysis here): `pr-review/{repo}/{prId}/sections/20-logic.md`
-   - Use `create_file`. If the file already exists from a prior run, fall back to `replace_string_in_file` against the existing content (or ask the main agent to clean it first).
+   - Create the file; if it already exists from a prior run, replace its whole content (or ask the main agent to clean it first).
    - This file is the canonical record of your analysis. Put EVERYTHING here: per-caller table, branch-equivalence table, chain traces, evidence, reasoning.
    - Use `## Logic Analysis`, `## Approach Evaluation`, `## Corner Cases`, `## Test Scenarios` as top-level headings (they appear as-is in the final `review.md` concat).
    - **DO NOT write any other file path.** The only file you write is `pr-review/{repo}/{prId}/sections/20-logic.md`.
@@ -120,8 +120,8 @@ Question the approach, not just the implementation:
 - Are there framework/library features that already do this?
 
 Search the codebase:
-1. `grep_search` for similar utility functions
-2. `semantic_search` for similar functionality
+1. Text search for similar utility functions
+2. Semantic search (or a broader text search) for similar functionality
 3. Check if framework already provides this
 
 ### 3. Corner Case Analysis
@@ -149,7 +149,7 @@ For each execution path:
 - Check if existing tests cover this path
 - Flag untested paths
 
-Search for existing test files: `grep_search` for "describe|it|test" in related test files.
+Search for existing test files: text-search related test files for "describe|it|test".
 
 ### 5. Anti-pattern Scan (in your context)
 

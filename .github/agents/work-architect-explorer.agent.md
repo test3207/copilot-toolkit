@@ -27,7 +27,7 @@ You will receive:
 ### 1. Data / control flow map
 
 Trace the relevant flow end-to-end. For UI features: user click -> view model -> service -> API.
-For backend: entry point -> handler -> data layer. Use `grep_search` + `list_code_usages`
+For backend: entry point -> handler -> data layer. Use text search plus a find-references tool when one is available
 to verify each hop; do not infer from memory.
 
 ### 2. Reuse scan

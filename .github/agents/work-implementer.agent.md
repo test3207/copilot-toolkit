@@ -36,7 +36,7 @@ Your job is: read spec -> read code -> apply edits -> verify -> return summary.
    - Read the target file with enough range to understand context.
    - Apply the change described in the spec. Match the existing file's style (indent,
      import order, comment density). Do NOT add comments unless the spec says so.
-   - Verify with `get_errors` after each write.
+   - Check the file for compile / lint errors after each write (the editor's diagnostics, or the build when none are available).
 5. **Boundary-literal self-audit (DAP-08)** — grep your final diff for: `catch (... ex) when (ex.ErrorCode ==`, `ex.Status ==`, `ex.Message.Contains(`, `response.Code ==`, hardcoded external header keys, ARM `error.code` constants. For EACH match, confirm the spec's "Boundary Literals" table cites a source (telemetry / sibling-handler / service-source / user-pasted). No citation -> REVERT that hunk and return as `blocked`.
 6. **Cross-framework sharing audit (DAP-07)** — IF repo is `avd-portal` AND any new file's importers span both `Client/React/` and a non-React path: REVERT and return as `blocked`. See `anti-patterns/design.md` DAP-07 for the three valid alternatives.
 7. **Unit tests** — IF spec marks UT required: add tests at the spec's test path, following sibling test files' patterns.

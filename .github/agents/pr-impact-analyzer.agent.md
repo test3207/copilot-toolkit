@@ -21,8 +21,8 @@ You will receive:
 - **Modified functions/methods**: list of changed functions with file paths
 - **Change type**: Config/UI/Signature/Logic/API (determines analysis depth)
 - **Intent summary**: what the PR is trying to do
-- **Repo path**: the absolute worktree path given in your dispatch prompt -- use with `read_file` and any absolute-path tool call (it reflects the PR head; reading it never disturbs the user's live tree).
-- **Search glob**: the workspace-relative POSIX glob given in your dispatch prompt -- use as `includePattern` for `grep_search`, `file_search`, and `semantic_search` (no `includeIgnoredFiles` needed). These two values must not be swapped: `includePattern` requires a workspace-relative glob, not an absolute path. **Search division**: grep/file/semantic search with this glob for discovery and cross-references; read a changed file's full content with `read_file` at the repo path; read the exact change set from `pr-review/{repo}/{prId}/diff.txt` (do NOT re-run `git diff`).
+- **Repo path**: the absolute worktree path given in your dispatch prompt -- read files under it by absolute path (it reflects the PR head; reading it never disturbs the user's live tree).
+- **Search glob**: the workspace-relative POSIX glob given in your dispatch prompt -- it matches the same worktree. Scope every search (text, file name or semantic) to the worktree: give the repo path to a search tool that takes a path, or this glob to one that takes only a workspace-relative glob, and never an absolute path where a workspace-relative glob is expected. The worktree is not ignored, so no ignored-files option is needed. **Search division**: search the worktree for discovery and cross-references; read a changed file's full content at the repo path; read the exact change set from `pr-review/{repo}/{prId}/diff.txt` (do NOT re-run `git diff`).
 - **Anti-pattern groups to load**: list of file paths
 
 You build your own per-caller table, co-writer table, and reachability matrix internally. The main agent stopped pre-building them.
@@ -81,7 +81,7 @@ If you are unsure whether a pattern will trigger, prefer the safe replacement â€
 You have TWO outputs:
 
 1. **Section file**: `pr-review/{repo}/{prId}/sections/30-impact.md` -- full analysis goes here (call chain, per-caller table, co-writer table, regression risk reasoning, evidence).
-   - Use `create_file` (or `replace_string_in_file` if it already exists from a prior run).
+   - Create the file; if it already exists from a prior run, replace its whole content.
    - Top-level headings: `## Call Chain / Impact Analysis`, `## Regression Risk`.
    - **Only file you write is `pr-review/{repo}/{prId}/sections/30-impact.md`.**
 
@@ -107,7 +107,7 @@ Adapt depth based on change type:
 
 For each modified function/method:
 
-1. **Find all callers** -- `list_code_usages` to find every call site
+1. **Find all callers** -- a find-references tool, or a text search for the symbol, to find every call site
 2. **Read caller context** -- understand how callers use the function
 3. **Find callees** -- read function body
 4. **Build call chain** -- upstream and downstream
@@ -115,7 +115,7 @@ For each modified function/method:
 
 **Co-writer audit (BAP-01 detection step 3)**: When the diff adds a new field to a serialized resource model (model factory entry, property bag, schema column, REST DTO), also search for ALL OTHER call sites that PATCH/PUT/POST the same resource type (e.g., `patchResource`, `putResource`, `createOrUpdate`). Build a co-writer table per BAP-01: each row records whether the co-writer models the new field, uses a generic round-trip, and whether any field name overlaps (outer DTO + inner serialized entries). Add a **Repro action** column: the SHORTEST user action that reaches the backend response / persisted state (NOT a UI-render-only smoke test).
 
-**Cross-boundary identifier audit (BAP-13 detection)**: Run it when an identifier/name/key/path/URL/access-scope that crosses a process/system boundary (including a datastore / query / cache key) is either built or encoded differently by the diff, or gains a new producer or consumer in the diff while its construction stays unchanged. Write side: `grep_search` for every OTHER site that builds the same logical identifier (same helper, same prefix constant, same field name) -- including sites OUTSIDE the diff -- and tabulate `construction site | file:line | produces (for the same input) | matches the changed site?`. Special case -- grant vs use: if an access grant (role assignment / ACL / policy) is scoped to identifier A while the consumer operates on identifier B for the same logical resource, flag as Bug (potential), High. Read side: trace the new reader's key back to where it is built and to where the stored value is written, and tabulate the representation at each end, enumerating the transforms `dataflow.md` lists for BAP-13.
+**Cross-boundary identifier audit (BAP-13 detection)**: Run it when an identifier/name/key/path/URL/access-scope that crosses a process/system boundary (including a datastore / query / cache key) is either built or encoded differently by the diff, or gains a new producer or consumer in the diff while its construction stays unchanged. Write side: search for every OTHER site that builds the same logical identifier (same helper, same prefix constant, same field name) -- including sites OUTSIDE the diff -- and tabulate `construction site | file:line | produces (for the same input) | matches the changed site?`. Special case -- grant vs use: if an access grant (role assignment / ACL / policy) is scoped to identifier A while the consumer operates on identifier B for the same logical resource, flag as Bug (potential), High. Read side: trace the new reader's key back to where it is built and to where the stored value is written, and tabulate the representation at each end, enumerating the transforms `dataflow.md` lists for BAP-13.
 
 Verify chain integrity:
 

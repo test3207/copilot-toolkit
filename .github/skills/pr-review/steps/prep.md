@@ -28,7 +28,7 @@ Instead of checking the PR branch out in the shared working tree (which fights c
 
 `scripts/pr-review-worktree.mjs` does all the deterministic git glue in one Node run (the "recipe glue = Node script" rule -- no inline multi-step shell): probe worktree availability, scaffold the self-ignored output tree, run a cross-repo orphan sweep (deletes orphan leaves under ALL repos' review dirs, not only the current `--repo`/`--pr-id`), allocate a candidate worktree path (`worktree`, `worktree-2`, ..., `worktree-10`), fetch source + target, add the detached worktree, run optional enrichment, then compute the diff + submodule-bump summary. It also runs `git worktree prune --expire=now` against the reviewed repo, which drops git's default three-month grace: a registration whose directory is temporarily unavailable is deregistered rather than kept. The lost metadata is recoverable with `git worktree repair`. Every git call runs against `{repoContext.path}` via `git -C`, so it works whether the reviewed repo is the workspace root (`path: "."`, plugin mode) or a git submodule (`path: "repos/<name>"`, L2 mode).
 
-**Enrichment config (optional)**: the script reads the reviewed repo's own `.github/pr-review.json` `worktree` block (L3, from the base checkout) automatically. If instead the registry entry carries a `worktree` block (L2), write it to a JSON file with `create_file` (e.g. `pr-review/{repo}/{prId}/worktree-config.json`) and pass `--config <that path>` -- L3 still overrides L2 if both exist. If the registry has no `worktree` block, omit `--config`. See `providers/_index.md` → *Worktree enrichment config precedence*.
+**Enrichment config (optional)**: the script reads the reviewed repo's own `.github/pr-review.json` `worktree` block (L3, from the base checkout) automatically. If instead the registry entry carries a `worktree` block (L2), write it to a JSON file (e.g. `pr-review/{repo}/{prId}/worktree-config.json`) and pass `--config <that path>` -- L3 still overrides L2 if both exist. If the registry has no `worktree` block, omit `--config`. See `providers/_index.md` → *Worktree enrichment config precedence*.
 
 ```sh
 node "{toolkit-root}/scripts/pr-review-worktree.mjs" setup \
@@ -41,7 +41,7 @@ The script prints ONE JSON object to stdout -- capture it as `worktreeInfo`:
 | Field | Use |
 | ----- | --- |
 | `worktree` | Absolute path of the searchable worktree (NOT ignored). Typically `pr-review-worktree/{repo}/{prId}/worktree`; may carry a `-N` suffix when the primary path was occupied by a locked leftover. Forward this value verbatim to subagents -- do NOT reconstruct from `{repo}/{prId}`. |
-| `searchGlob` | Workspace-relative POSIX glob for the allocated leaf, e.g. `pr-review-worktree/{repo}/{prId}/worktree-2/**`. Use as `includePattern` for `grep_search`, `file_search`, and `semantic_search`. Forward verbatim -- do NOT reconstruct. `read_file` and absolute-path tool calls use `worktree`, not this field; the two must not be swapped. |
+| `searchGlob` | Workspace-relative POSIX glob for the allocated leaf, e.g. `pr-review-worktree/{repo}/{prId}/worktree-2/**`. Scope searches with it when the search tool takes only a workspace-relative glob; a tool that takes a path gets `worktree` instead. Forward verbatim -- do NOT reconstruct. Reads by absolute path use `worktree`, not this field; the two must not be swapped. |
 | `orphans` | `{ count, paths }` -- present only when leaves the run could not delete are still on disk. Covers BOTH the orphan-state leaves that survived the cross-repo sweep AND the candidate paths the allocation loop could not clear (which may classify `live` or `unknown`). `paths` carries each one with the filesystem `error` that blocked it. A matching warning is in `warnings[]`. Leftovers are still on disk and visible to git and search; restart the editor to release held handles so a later setup can reclaim them. |
 | `outDir` | `pr-review/{repo}/{prId}` (self-ignored) -- holds `diff.txt`, `changed-files.txt`, sections. |
 | `diffFile` | Full-patch path for Step 7 subagents. |
@@ -74,7 +74,7 @@ Step 3's script already computed and persisted the change set -- no extra `git` 
 node "{toolkit-root}/scripts/pr-review-assemble.mjs" init --repo {repo} --pr-id {prId}
 ```
 
-This creates `pr-review/{repo}/{prId}/sections/` and clears any prior `*.md` so a subagent's `create_file` doesn't collide on re-run.
+This creates `pr-review/{repo}/{prId}/sections/` and clears any prior `*.md` so a subagent's new section file doesn't collide with a prior run's.
 
 From the provider file's `fileLinkTemplate` definition, substitute every host/registry/`prInfo`-derived placeholder (e.g. `{org}`, `{repo}`, `{prId}`, `{headSha}`) using the values from Step 1 + the matched registry entry. The result is `fileLinkTemplate` -- a string containing ONLY the per-finding placeholders `{path}`, `{startLine}`, `{endLine}`. Remember this string for Step 7 dispatch and Step 8 Action Items.
 
