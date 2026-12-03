@@ -36,24 +36,11 @@
 import { execSync } from 'node:child_process';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
+import { parseCli, UsageError } from './cli-args.mjs';
 
 const DEFAULT_RESOURCE = '499b84ac-1321-427f-aa17-267ca6975798'; // public ADO
 const DEFAULT_API = '7.1';
 const COMMENTS_API = '7.1-preview.4'; // the work-item comments API is preview-only
-
-function parseArgs(argv) {
-  const op = argv[0] && !argv[0].startsWith('--') ? argv[0] : '';
-  const opts = {};
-  for (let i = op ? 1 : 0; i < argv.length; i++) {
-    const a = argv[i];
-    if (!a.startsWith('--')) continue;
-    const key = a.slice(2);
-    const next = argv[i + 1];
-    if (next !== undefined && !next.startsWith('--')) { opts[key] = next; i++; }
-    else opts[key] = 'true';
-  }
-  return { op, opts };
-}
 
 class ExitError extends Error {
   constructor(code, message) { super(message); this.code = code; }
@@ -61,6 +48,23 @@ class ExitError extends Error {
 // Signal an exit WITHOUT process.exit(): a hard exit while undici's keep-alive socket is mid
 // teardown trips a libuv assertion on Windows. Throw instead; the top-level catch sets exitCode.
 function fail(code, msg) { throw new ExitError(code, msg); }
+
+const STRING_OPTIONS = ['org', 'project', 'repo-guid', 'pr-id', 'repo-name', 'body-file', 'out', 'api-version', 'resource-guid',
+  'source', 'target', 'title', 'id', 'type', 'parent-id', 'area-path'];
+
+function parseArgs(argv) {
+  let parsed;
+  try {
+    parsed = parseCli(argv, {
+      options: { ...Object.fromEntries(STRING_OPTIONS.map((name) => [name, { type: 'string' }])), draft: { type: 'boolean' }, help: { type: 'boolean' } },
+      positionals: [0, 1],
+    });
+  } catch (error) {
+    if (error instanceof UsageError) fail(2, error.message);
+    throw error;
+  }
+  return { op: parsed.positionals[0] ?? '', opts: parsed.values };
+}
 
 function getToken(resourceGuid) {
   if (!/^[0-9a-fA-F-]{36}$/.test(resourceGuid)) fail(2, `--resource-guid must be a GUID, got "${resourceGuid}"`);
@@ -137,7 +141,7 @@ async function main() {
   const org = opts.org;
   const project = opts.project;
   if (!org || !project) fail(2, `${op} needs --org and --project`);
-  const missing = OPS[op].filter((key) => !opts[key] || opts[key] === 'true');
+  const missing = OPS[op].filter((key) => !opts[key]);
   if (missing.length) fail(2, `${op} needs ${missing.map((key) => `--${key}`).join(' ')}`);
   for (const key of ['pr-id', 'id', 'parent-id']) {
     if (opts[key] !== undefined && !/^\d+$/.test(opts[key])) fail(2, `--${key} must be a number, got "${opts[key]}"`);
@@ -203,7 +207,7 @@ async function main() {
       }
       const payload = {
         sourceRefName: headsRef(opts.source), targetRefName: headsRef(opts.target),
-        title: opts.title, description, isDraft: opts.draft === 'true',
+        title: opts.title, description, isDraft: opts.draft === true,
       };
       const r = await adoFetch(`${reposBase}/${repoGuid}/pullrequests?api-version=${api}`, token, { method: 'POST', body: JSON.stringify(payload) });
       output({ id: r.pullRequestId, url: `${projectBase}/_git/${encodeURIComponent(r.repository?.name ?? repoGuid)}/pullrequest/${r.pullRequestId}` }, opts.out);
@@ -244,7 +248,7 @@ async function main() {
         { op: 'add', path: '/fields/System.Title', value: opts.title },
         { op: 'add', path: `/fields/${bodyField}`, value: readBody() },
       ];
-      if (opts['area-path'] && opts['area-path'] !== 'true') patch.push({ op: 'add', path: '/fields/System.AreaPath', value: opts['area-path'] });
+      if (opts['area-path']) patch.push({ op: 'add', path: '/fields/System.AreaPath', value: opts['area-path'] });
       if (opts['parent-id']) {
         patch.push({ op: 'add', path: '/relations/-', value: { rel: 'System.LinkTypes.Hierarchy-Reverse', url: `${orgBase}/_apis/wit/workItems/${opts['parent-id']}` } });
       }

@@ -90,4 +90,4 @@ Workflow Step 9.1b writes these patterns to `link-patterns.json` and passes it t
 | --- | --- | --- |
 | `ado` | [ado.md](ado.md) | `az` + REST (`scripts/ado-rest.mjs`) |
 | `github` | [github.md](github.md) | `gh` CLI + REST |
-| `gitlab` | (not shipped) | TODO when first GitLab consumer requests it. Author per this contract. |
+| `gitlab` | (not shipped) | TODO when first GitLab consumer requests it. Author per this contract, and add the platform's credential probe to `scripts/preflight.mjs`, which rejects any other platform with exit 1. |

@@ -32,13 +32,9 @@
 
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
 import { resolve, join } from 'node:path';
+import { parseCli, UsageError } from './cli-args.mjs';
 
 const MODES = ['confirm', 'auto', 'skip'];
-
-function arg(flag, def) {
-  const i = process.argv.indexOf(flag);
-  return i >= 0 && process.argv[i + 1] ? process.argv[i + 1] : def;
-}
 
 function fail(code, message) {
   console.error(JSON.stringify({ error: message }));
@@ -67,7 +63,18 @@ function stripJsonComments(text) {
   return out;
 }
 
-const command = process.argv[2];
+let parsed;
+try {
+  parsed = parseCli(process.argv.slice(2), {
+    options: { 'repo-path': { type: 'string' }, 'post-mode': { type: 'string' } },
+    positionals: [0, 1],
+  });
+} catch (error) {
+  if (!(error instanceof UsageError)) throw error;
+  fail(1, error.message);
+}
+const arg = (flag, def) => parsed.values[flag.slice(2)] || def;
+const command = parsed.positionals[0];
 if (command !== 'resolve') fail(1, 'first arg must be "resolve"');
 
 const repoPath = arg('--repo-path', '.');

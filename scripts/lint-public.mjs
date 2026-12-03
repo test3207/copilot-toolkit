@@ -46,39 +46,37 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-
-const FLAGS = new Set(['--path', '--extension', '--exclude', '--allow-value', '--include-self']);
-const VALUELESS = new Set(['--include-self']);
+import { parseCli, UsageError } from './cli-args.mjs';
 
 function usage(message) {
   console.error(`lint-public: ${message}`);
   process.exit(2);
 }
 
+let parsed;
+try {
+  parsed = parseCli(process.argv.slice(2), {
+    options: {
+      ...Object.fromEntries(['path', 'extension', 'exclude', 'allow-value'].map((name) => [name, { type: 'string', multiple: true }])),
+      'include-self': { type: 'boolean' },
+    },
+  });
+} catch (error) {
+  if (!(error instanceof UsageError)) throw error;
+  usage(`${error.message.replace(/\.?$/, '.')} Lists are comma-separated: --path a,b,c`);
+}
+
 // A leak gate must fail closed on a usage error: a typo that silently fell back to the default
 // scope would report clean over the wrong tree. That includes a flag that is present but yields
 // nothing, such as `--path ,`.
 function args(flag, def) {
-  const out = [];
-  let present = false;
-  for (let i = 0; i < process.argv.length; i++) {
-    if (process.argv[i] !== flag) continue;
-    present = true;
-    const value = process.argv[i + 1];
-    if (!value || value.startsWith('--')) usage(`${flag} requires a value.`);
-    out.push(...value.split(',').filter(Boolean));
-  }
-  if (present && out.length === 0) usage(`${flag} was given no usable values.`);
-  return present ? out : def;
-}
-
-for (let i = 2; i < process.argv.length; i++) {
-  const token = process.argv[i];
-  if (!token.startsWith('--')) {
-    usage(`unexpected argument "${token}". Lists are comma-separated: --path a,b,c`);
-  }
-  if (!FLAGS.has(token)) usage(`unknown option "${token}". Known options: ${[...FLAGS].join(', ')}.`);
-  if (!VALUELESS.has(token)) i++;
+  const given = parsed.values[flag.slice(2)];
+  if (!given) return def;
+  // Every occurrence must name something; an empty one next to a valid one would quietly narrow the scan.
+  const lists = given.map((value) => value.split(',').filter(Boolean));
+  if (lists.some((list) => list.length === 0)) usage(`${flag} was given no usable values.`);
+  const out = lists.flat();
+  return out;
 }
 
 const paths = args('--path', ['.']);
@@ -89,7 +87,7 @@ const extensions = args('--extension', [
 ]).map((e) => (e.startsWith('.') ? e : `.${e}`).toLowerCase());
 const excludes = args('--exclude', []);
 const allowValues = args('--allow-value', []);
-const includeSelf = process.argv.includes('--include-self');
+const includeSelf = parsed.values['include-self'] === true;
 
 // Publicly documented values that match the regex but are EXPLICITLY public.
 // Do NOT extend without an MS-public-docs URL pinned in the calling commit.

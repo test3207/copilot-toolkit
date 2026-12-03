@@ -37,8 +37,7 @@
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-
-const FLAGS = new Set(['--consumer-root', '--repo', '--mount-path', '--lock-file']);
+import { parseCli, UsageError } from './cli-args.mjs';
 
 function usage(message) {
   console.error(`[toolkit-check] ${message}`);
@@ -47,20 +46,19 @@ function usage(message) {
 
 // PowerShell's parameter binder rejected an unknown or valueless parameter, and this script
 // documents exit 2 for exactly that.
-function arg(flag, def) {
-  const i = process.argv.indexOf(flag);
-  if (i < 0) return def;
-  const value = process.argv[i + 1];
-  if (!value || value.startsWith('--')) usage(`${flag} requires a value.`);
-  return value;
+let values;
+try {
+  ({ values } = parseCli(process.argv.slice(2), {
+    options: Object.fromEntries(['consumer-root', 'repo', 'mount-path', 'lock-file'].map((name) => [name, { type: 'string' }])),
+  }));
+} catch (error) {
+  if (!(error instanceof UsageError)) throw error;
+  usage(error.message);
 }
-
-for (let i = 2; i < process.argv.length; i++) {
-  const token = process.argv[i];
-  if (!token.startsWith('--')) usage(`unexpected argument "${token}". Did you mean --consumer-root ${token}?`);
-  if (!FLAGS.has(token)) usage(`unknown option "${token}". Known options: ${[...FLAGS].join(', ')}.`);
-  i++;
+for (const [name, value] of Object.entries(values)) {
+  if (value === '') usage(`--${name} requires a value.`);
 }
+const arg = (flag, def) => values[flag.slice(2)] ?? def;
 
 const consumerRoot = arg('--consumer-root', '.');
 const canonicalRepo = 'https://github.com/test3207/copilot-toolkit.git';

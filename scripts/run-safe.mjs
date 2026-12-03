@@ -32,8 +32,7 @@ import { spawn, execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-
-const FLAGS = new Set(['--command', '--timeout-sec', '--working-dir', '--output-file']);
+import { parseCli, UsageError } from './cli-args.mjs';
 
 function usage(message) {
   console.error(`run-safe: ${message}`);
@@ -41,24 +40,21 @@ function usage(message) {
 }
 
 // PowerShell's parameter binder rejected an unknown, valueless or repeated parameter; silently
-// falling back to a default would run the child under settings the caller did not ask for.
-function arg(flag, def) {
-  const hits = process.argv.reduce((acc, t, i) => (t === flag ? [...acc, i] : acc), []);
-  if (hits.length === 0) return def;
-  if (hits.length > 1) usage(`${flag} was given more than once.`);
-  const value = process.argv[hits[0] + 1];
-  if (!value || value.startsWith('--')) usage(`${flag} requires a value.`);
-  return value;
+// falling back to a default would run the child under settings the caller did not ask for. A
+// command that itself starts with "-" is passed as --command=-...
+let values;
+try {
+  ({ values } = parseCli(process.argv.slice(2), {
+    options: Object.fromEntries(['command', 'timeout-sec', 'working-dir', 'output-file'].map((name) => [name, { type: 'string' }])),
+  }));
+} catch (error) {
+  if (!(error instanceof UsageError)) throw error;
+  usage(/positional/i.test(error.message) ? `${error.message.replace(/\.?$/, '.')} Quote the whole command: --command "git status"` : error.message);
 }
-
-for (let i = 2; i < process.argv.length; i++) {
-  const token = process.argv[i];
-  if (!token.startsWith('--')) {
-    usage(`unexpected argument "${token}". Quote the whole command: --command "git status"`);
-  }
-  if (!FLAGS.has(token)) usage(`unknown option "${token}". Known options: ${[...FLAGS].join(', ')}.`);
-  i++;
+for (const [name, value] of Object.entries(values)) {
+  if (value === '') usage(`--${name} requires a value.`);
 }
+const arg = (flag, def) => values[flag.slice(2)] ?? def;
 
 const command = arg('--command');
 const timeoutSec = Number(arg('--timeout-sec', '60'));

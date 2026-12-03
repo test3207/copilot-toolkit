@@ -8,7 +8,8 @@ import { fileURLToPath } from 'node:url';
 
 const preflight = fileURLToPath(new URL('./preflight.mjs', import.meta.url));
 
-for (const [version, accepted] of [['18.20.8', false], ['22.0.0', false], ['24.0.0', true]]) {
+// 16.20.2 also loses util.parseArgs, as on a Node too old to have it: preflight must still report.
+for (const [version, accepted, withoutParseArgs] of [['16.20.2', false, true], ['18.20.8', false], ['22.0.0', false], ['24.0.0', true]]) {
   test(`simulated Node ${version} preflight preserves the report and exit contract with stubbed CLIs`, context => {
     const temporary = fs.mkdtempSync(path.join(os.tmpdir(), 'toolkit-preflight-test-'));
     context.after(() => fs.rmSync(temporary, { recursive: true, force: true }));
@@ -25,6 +26,7 @@ require('node:child_process').execSync = command => {
   if (!Object.hasOwn(responses, command)) throw new Error('Unexpected external CLI: ' + command);
   return responses[command];
 };
+${withoutParseArgs ? "delete require('node:util').parseArgs;" : ''}
 require('node:module').syncBuiltinESMExports();
 `);
     const env = Object.fromEntries(Object.entries(process.env)

@@ -50,7 +50,7 @@ Map response:
 
 ### `createItem({ type, title, body, parentId? })`
 
-`node "{toolkit-root}/scripts/ado-rest.mjs" create-work-item <wi> --type <Deliverable|Bug> --title "<title>" --body-file <html file> [--area-path "<area-path>"] [--parent-id <parentId or default-parent-wi>]`
+`node "{toolkit-root}/scripts/ado-rest.mjs" create-work-item <wi> --type <Deliverable|Bug> --title="<title>" --body-file <html file> [--area-path "<area-path>"] [--parent-id <parentId or default-parent-wi>]`
 
 - `--type`: map abstract `feature` → `Deliverable`, `bug` → `Bug` (or the consumer's equivalent type name).
 - The body lands in `Microsoft.VSTS.TCM.ReproSteps` for `Bug` and in `System.Description` otherwise.

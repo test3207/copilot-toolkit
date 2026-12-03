@@ -27,18 +27,25 @@
 
 import { mkdirSync, writeFileSync, readFileSync, readdirSync, existsSync, rmSync } from 'node:fs';
 import { resolve, join } from 'node:path';
-
-function arg(flag, def) {
-  const i = process.argv.indexOf(flag);
-  return i >= 0 && process.argv[i + 1] ? process.argv[i + 1] : def;
-}
+import { parseCli, UsageError } from './cli-args.mjs';
 
 function fail(code, message) {
   console.error(JSON.stringify({ error: message }));
   process.exit(code);
 }
 
-const command = process.argv[2];
+let cli;
+try {
+  cli = parseCli(process.argv.slice(2), {
+    options: { repo: { type: 'string' }, 'pr-id': { type: 'string' }, meta: { type: 'string' }, patterns: { type: 'string' } },
+    positionals: [0, 1],
+  });
+} catch (error) {
+  if (!(error instanceof UsageError)) throw error;
+  fail(1, error.message);
+}
+const arg = (flag, def) => cli.values[flag.slice(2)] || def;
+const command = cli.positionals[0];
 const repo = arg('--repo');
 const prId = arg('--pr-id');
 

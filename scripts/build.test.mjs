@@ -69,6 +69,7 @@ LICENSE
 plugin.json
 scripts/add-submodule.mjs
 scripts/ado-rest.mjs
+scripts/cli-args.mjs
 scripts/derive-repo-context.mjs
 scripts/github-rest.mjs
 scripts/lint-recipes.mjs

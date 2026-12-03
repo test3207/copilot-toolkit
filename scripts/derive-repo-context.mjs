@@ -18,12 +18,20 @@
 // { mismatch: true, inputRepo, message } and the exit code is 3. A bare id names no
 // repository, and an unrecognized remote has no identity to compare, so neither is a mismatch.
 //
-// Exit codes: 0 ok | 1 missing remote URL | 3 the input names a different repository.
+// Exit codes: 0 ok | 1 missing remote URL or bad usage | 3 the input names a different repository.
 
+import { parseCli, UsageError } from "./cli-args.mjs";
 import { parseInput } from "./parse-input.mjs";
 
-const input = process.argv[2];
-const reviewInput = process.argv[3];
+let input;
+let reviewInput;
+try {
+  [input, reviewInput] = parseCli(process.argv.slice(2), { positionals: [0, 2] }).positionals;
+} catch (error) {
+  if (!(error instanceof UsageError)) throw error;
+  console.error(JSON.stringify({ error: error.message }));
+  process.exit(1);
+}
 
 if (!input || !input.trim()) {
   console.error(JSON.stringify({ error: "No remote URL provided" }));
