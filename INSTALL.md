@@ -444,6 +444,7 @@ submodule or vendor the package.
 | `git submodule update --remote` does nothing | `.gitmodules` has no `branch` entry pinned | `git config -f .gitmodules submodule..copilot-toolkit.branch vX.Y.Z` (then commit). |
 | Subagent fails with "skill file not found" | Wrong `toolkit-root` input | Pass the resolved toolkit runtime directory (`.copilot-toolkit/build`, self-hosted `build`, or the installed plugin directory); missing builds must stop, never fall back to source. |
 | An Azure DevOps step stops with `ado-rest` exit code 3 or 4 | `az` is not signed in, or is signed in to a tenant other than the org's (HTTP 203 / 401) | `az login --tenant <tenantId>` for that org, then retry. |
+| A `/work` Kusto query stops with `kusto-rest` exit code 3 or 4 | `az` is not signed in (3), the token was refused (HTTP 401), or the account has no access to that cluster or database (HTTP 403) | `az login --tenant <tenantId>` for the cluster's tenant, or request access, then retry. |
 
 ---
 
@@ -452,7 +453,9 @@ submodule or vendor the package.
 The toolkit depends on no MCP server and ships no MCP configuration or tool
 allowlists. Azure DevOps steps (pull requests, work items, onboarding) call ADO
 REST through `scripts/ado-rest.mjs` with an `az` sign-in; GitHub steps use
-`gh`. The `ado-repo-server` / `ado-wi-server` registry fields of earlier
+`gh`. `/work` bug fixes query Kusto (Azure Data Explorer) through
+`scripts/kusto-rest.mjs` with the same `az` sign-in; the cluster and database come
+from the registry entry. The `ado-repo-server` / `ado-wi-server` registry fields of earlier
 versions are no longer read and can be removed. A consumer-owned extension,
 such as an `incident-source` file, may still use an MCP server the consumer
 configures itself.

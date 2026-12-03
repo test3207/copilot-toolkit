@@ -939,3 +939,55 @@ test('the template copies the shipped terminal rules verbatim', () => {
     rules('templates/copilot-instructions.template.md', '\nThe toolkit ships no companion anti-pattern list.'),
     rules('.github/skills/work/rules/terminal-safety.md'));
 });
+
+test('kusto-rest rejects bad usage with exit 2 before asking az for a token', () => {
+  const cluster = ['--cluster', 'https://cluster.example'];
+  for (const [args, message] of [
+    [[], /expected at least 1 argument/],
+    [['frob', ...cluster], /first argument must be "query" or "show"/],
+    [['query', '--db', 'd', '--query', 'T'], /query needs --cluster/],
+    [['query', '--cluster', 'http://cluster.example', '--db', 'd', '--query', 'T'], /--cluster must be https/],
+    [['query', '--cluster', 'https://cluster.example/d', '--db', 'd', '--query', 'T'], /no path/],
+    [['query', ...cluster, '--query', 'T'], /query needs --db/],
+    [['query', ...cluster, '--db', 'd'], /exactly one of --query-file or --query/],
+    [['query', ...cluster, '--db', 'd', '--query', '// clean up\n.drop table T'], /control command .* is refused/],
+    [['query', ...cluster, '--db', 'd', '--query', 'T', '--max-rows', '0'], /--max-rows must be a whole number/],
+    [['query', ...cluster, '--db', 'd', '--query-file', 'missing.kql'], /cannot read --query-file/],
+    [['show', 'everything', ...cluster], /show needs one of: databases \| tables \| table-schema \| functions/],
+    [['show', 'tables', ...cluster], /show tables needs --db/],
+    [['show', 'table-schema', ...cluster, '--db', 'd'], /show table-schema needs --table/],
+    [['show', 'table-schema', ...cluster, '--db', 'd', '--table', "T'] | .drop"], /--table must be a table name/],
+    [['show', 'tables', ...cluster, '--db', 'd', '--query', 'T'], /show takes no query/],
+  ]) {
+    const result = run('kusto-rest.mjs', args);
+    assert.equal(result.status, 2, `${args.join(' ')}: ${result.stderr}`);
+    assert.match(result.stderr, message, args.join(' '));
+    assert.doesNotMatch(result.stderr, /az login|token/);
+  }
+});
+
+test('kusto-rest reads the primary result, caps its rows and explains a refused token', async () => {
+  const kusto = await import('./kusto-rest.mjs');
+  assert.equal(kusto.clusterOrigin('https://Cluster.Example/'), 'https://cluster.example');
+  assert.equal(kusto.isControlCommand('\uFEFF// note\n\n  .show tables'), true);
+  assert.equal(kusto.isControlCommand('T\n| where Name == ".show"\n| take 1'), false);
+
+  const response = { Tables: [
+    { TableName: 'Table_0', Columns: [{ ColumnName: 'State', ColumnType: 'string' }, { ColumnName: 'Events', DataType: 'Int64' }],
+      Rows: [['TEXAS', 3], ['KANSAS', 2], ['IOWA', 1]] },
+    { TableName: 'Table_1', Columns: [{ ColumnName: 'Status', ColumnType: 'string' }], Rows: [['done']] },
+  ] };
+  const result = kusto.primaryResult(response, 2);
+  assert.deepEqual(result, {
+    columns: [{ name: 'State', type: 'string' }, { name: 'Events', type: 'Int64' }],
+    rows: [['TEXAS', 3], ['KANSAS', 2]], rowCount: 3, truncated: true,
+  });
+  const rendered = kusto.render(result);
+  assert.deepEqual(JSON.parse(rendered), result);
+  assert.equal(rendered.trimEnd().split('\n').length, result.rows.length + 2);
+  assert.throws(() => kusto.primaryResult({}, 2), { code: 4 });
+
+  assert.match(kusto.httpError(401, '{"error":{"@message":"expired"}}', 'https://c.example'), /HTTP 401 .*az login[\s\S]*expired/);
+  assert.match(kusto.httpError(403, '{"error":{"message":"denied"}}', 'https://c.example'), /not authorized on this cluster or database[\s\S]*denied/);
+  assert.match(kusto.httpError(400, 'plain text', 'https://c.example'), /HTTP 400 from https:\/\/c\.example\.\nplain text/);
+});

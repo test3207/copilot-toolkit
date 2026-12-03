@@ -89,7 +89,7 @@ After the generic header (name, path, tech, branch), the provider's block:
 | build | `TODO` |
 | coding-standards | `TODO` |
 | icm-teams | `TODO`  <!-- omit if consumer does not use ICM -->
-| kusto | `TODO`     <!-- omit if consumer does not use Kusto -->
+| kusto | cluster: `TODO`, db: `TODO`, filter: `TODO`  <!-- omit if consumer does not use Kusto; several sources go in a ## Kusto Sources table -->
 | publish-design | `false`  <!-- true: /work posts the confirmed design to the tracked item -->
 ```
 

@@ -1,0 +1,204 @@
+#!/usr/bin/env node
+// kusto-rest.mjs -- read-only Azure Data Explorer (Kusto) REST helper for /work bugfix telemetry
+// queries (skills/work/bugfix.md, Kusto Query Templates).
+//
+// One fixed code path instead of an improvised call: the agent writes KQL to a file, the script runs
+// it with an az bearer token and prints the primary result table as JSON, capped so a large result
+// does not flood the agent's context. It needs no Python, package registry or MCP server.
+//
+// Auth: `az account get-access-token --resource <cluster URL>`, so the token's audience is the cluster
+// itself in any cloud; --resource overrides it. A cluster that authenticates the caller but grants no
+// access answers 403.
+//
+// Read-only by construction: `query` sends KQL to /v1/rest/query and refuses a control command (text
+// starting with "."); `show` runs only the fixed .show commands below on /v1/rest/mgmt. Nothing passes
+// caller text to the management endpoint, which also runs .drop and .set-or-replace.
+//
+// Usage:
+//   node kusto-rest.mjs query --cluster <https://host> --db <database> (--query-file <path> | --query <kql>)
+//   node kusto-rest.mjs show databases --cluster <https://host>
+//   node kusto-rest.mjs show tables --cluster <https://host> --db <database>
+//   node kusto-rest.mjs show table-schema --cluster <https://host> --db <database> --table <name>
+//   node kusto-rest.mjs show functions --cluster <https://host> --db <database>
+//   common opts: [--max-rows <n>, default 200] [--out <path>] [--resource <token audience URL, default the cluster>]
+//
+// stdout = { columns: [{ name, type }], rowCount, truncated, rows: [[...]] }, one row per line; with --out the
+// JSON goes to the file (path logged to stderr). rowCount counts every row the cluster returned; truncated
+// says whether rows holds fewer.
+// Exit codes: 0 ok | 2 usage error | 3 auth (no az token) | 4 HTTP or network error, or a reply that is not a result.
+
+import { execSync } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { parseCli, UsageError } from './cli-args.mjs';
+
+const DEFAULT_MAX_ROWS = 200;
+const MAX_ROWS_LIMIT = 10000;
+const REQUEST_TIMEOUT_MS = 120000;
+
+class ExitError extends Error {
+  constructor(code, message) { super(message); this.code = code; }
+}
+// Signal an exit WITHOUT process.exit(): a hard exit while undici's keep-alive socket is mid
+// teardown trips a libuv assertion on Windows. Throw instead; the top-level catch sets exitCode.
+function fail(code, msg) { throw new ExitError(code, msg); }
+
+// Entity names: letters, digits, underscore, space, dot and dash. Quoted as ['name'] in the command.
+const ENTITY_NAME_RE = /^[\w .-]{1,1024}$/;
+
+export const SHOW_COMMANDS = {
+  databases: { needsDb: false, command: () => '.show databases' },
+  tables: { needsDb: true, command: () => '.show tables' },
+  'table-schema': { needsDb: true, command: (table) => `.show table ['${table}'] cslschema` },
+  functions: { needsDb: true, command: () => '.show functions' },
+};
+
+// The cluster's origin, or a usage error. Only https://<host>[:port] is a cluster URL.
+export function clusterOrigin(value) {
+  let url;
+  try { url = new URL(value); } catch { fail(2, `--cluster must be the cluster URL, https://<cluster host>, got "${value}"`); }
+  if (url.protocol !== 'https:' || url.username || url.password || url.search || url.hash || !['', '/'].includes(url.pathname)) {
+    fail(2, `--cluster must be https://<host> with no path, query or credentials, got "${value}"`);
+  }
+  return url.origin;
+}
+
+// KQL whose first statement is a control command (".drop ...", ".show ..."), after comments and blank lines.
+export function isControlCommand(kql) {
+  const code = kql.replace(/^\uFEFF/, '').split(/\r?\n/).map((line) => line.trim()).filter((line) => line && !line.startsWith('//'));
+  return code.length > 0 && code[0].startsWith('.');
+}
+
+// The first table of a v1 response is the primary result; later tables are status and table-of-contents.
+export function primaryResult(response, maxRows) {
+  const table = Array.isArray(response?.Tables) ? response.Tables[0] : undefined;
+  if (!table || !Array.isArray(table.Columns) || !Array.isArray(table.Rows)) fail(4, 'the cluster replied without a result table');
+  return {
+    columns: table.Columns.map((c) => ({ name: c.ColumnName, type: c.ColumnType ?? c.DataType ?? null })),
+    rows: table.Rows.slice(0, maxRows),
+    rowCount: table.Rows.length,
+    truncated: table.Rows.length > maxRows,
+  };
+}
+
+// An actionable message for a non-2xx reply; Kusto puts the reason in error["@message"] or error.message.
+export function httpError(status, text, origin) {
+  let reason = '';
+  try {
+    const error = JSON.parse(text).error;
+    reason = error?.['@message'] || error?.message || '';
+  } catch { reason = text.slice(0, 800); }
+  const detail = reason ? `\n${reason.slice(0, 800)}` : '';
+  if (status === 401) return `HTTP 401 from ${origin}: the token was not accepted. Run \`az login\` (or sign in to the tenant that owns the cluster) and retry.${detail}`;
+  if (status === 403) return `HTTP 403 from ${origin}: signed in, but not authorized on this cluster or database. Request access (for example just-in-time access) or use a source you can read.${detail}`;
+  return `HTTP ${status} from ${origin}.${detail}`;
+}
+
+function getToken(resource) {
+  try {
+    const out = execSync(`az account get-access-token --resource ${resource} --query accessToken -o tsv`, {
+      stdio: ['ignore', 'pipe', 'pipe'], encoding: 'utf8', timeout: 30000, windowsHide: true,
+      env: { ...process.env, AZURE_CORE_COLLECT_TELEMETRY: 'false' },
+    }).trim();
+    if (!out) throw new Error('empty token');
+    return out;
+  } catch (e) {
+    return fail(3, `could not get a Kusto token via az (resource ${resource}). Run \`az login\`. ${(e.stderr || e.message || '').toString().trim()}`);
+  }
+}
+
+async function kustoFetch(origin, endpoint, db, csl, token) {
+  const url = `${origin}/v1/rest/${endpoint}`;
+  let res;
+  try {
+    res = await fetch(url, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`, 'Content-Type': 'application/json; charset=utf-8', Accept: 'application/json',
+        'x-ms-app': 'copilot-toolkit-kusto-rest', 'x-ms-client-request-id': `copilot-toolkit;${randomUUID()}`,
+      },
+      body: JSON.stringify(db ? { db, csl } : { csl }),
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    });
+  } catch (e) {
+    return fail(4, `${e.name === 'TimeoutError' ? `no reply within ${REQUEST_TIMEOUT_MS / 1000} s` : `network error: ${e.message}`} calling ${url}`);
+  }
+  const text = await res.text();
+  if (!res.ok) return fail(4, httpError(res.status, text, origin));
+  try { return JSON.parse(text); } catch { return fail(4, `${origin} returned non-JSON (status ${res.status})`); }
+}
+
+// One line per row keeps a wide result readable and compact in the agent's context.
+export function render({ columns, rowCount, truncated, rows }) {
+  const head = JSON.stringify({ columns, rowCount, truncated });
+  const body = rows.map((row) => `  ${JSON.stringify(row)}`).join(',\n');
+  return `${head.slice(0, -1)},"rows":[${body ? `\n${body}\n` : ''}]}\n`;
+}
+
+function output(result, outPath) {
+  const json = render(result);
+  if (outPath) { mkdirSync(path.dirname(outPath), { recursive: true }); writeFileSync(outPath, json); console.error(`kusto-rest: wrote ${outPath}`); }
+  else process.stdout.write(json);
+}
+
+async function main() {
+  let cli;
+  try {
+    cli = parseCli(process.argv.slice(2), {
+      options: Object.fromEntries(['cluster', 'db', 'query-file', 'query', 'table', 'max-rows', 'out', 'resource'].map((name) => [name, { type: 'string' }])),
+      positionals: [1, 2],
+    });
+  } catch (error) {
+    if (error instanceof UsageError) fail(2, error.message);
+    throw error;
+  }
+  const [op, kind] = cli.positionals;
+  const opts = cli.values;
+  if (op !== 'query' && op !== 'show') fail(2, `first argument must be "query" or "show", got "${op}"`);
+  if (op === 'query' && kind !== undefined) fail(2, `unexpected argument "${kind}"`);
+  if (op === 'show' && !SHOW_COMMANDS[kind]) fail(2, `show needs one of: ${Object.keys(SHOW_COMMANDS).join(' | ')}`);
+  if (!opts.cluster) fail(2, `${op} needs --cluster`);
+  const origin = clusterOrigin(opts.cluster);
+  const maxRows = opts['max-rows'] === undefined ? DEFAULT_MAX_ROWS : Number(opts['max-rows']);
+  if (!Number.isInteger(maxRows) || maxRows < 1 || maxRows > MAX_ROWS_LIMIT) fail(2, `--max-rows must be a whole number from 1 to ${MAX_ROWS_LIMIT}, got "${opts['max-rows']}"`);
+  const resource = opts.resource ?? origin;
+  if (!/^https:\/\/[\w.-]+\/?$/.test(resource)) fail(2, `--resource must be an https audience URL, got "${resource}"`);
+  if (opts.db !== undefined && !ENTITY_NAME_RE.test(opts.db)) fail(2, `--db must be a database name, got "${opts.db}"`);
+
+  let endpoint;
+  let csl;
+  if (op === 'query') {
+    if (!opts.db) fail(2, 'query needs --db');
+    if ((opts['query-file'] === undefined) === (opts.query === undefined)) fail(2, 'query needs exactly one of --query-file or --query');
+    if (opts.table !== undefined) fail(2, '--table applies only to show table-schema');
+    if (opts['query-file'] !== undefined) {
+      try { csl = readFileSync(opts['query-file'], 'utf8'); } catch (e) { fail(2, `cannot read --query-file ${opts['query-file']}: ${e.message}`); }
+    } else {
+      csl = opts.query;
+    }
+    if (!csl.trim()) fail(2, 'the query is empty');
+    if (isControlCommand(csl)) fail(2, 'query runs KQL only; a control command (starting with ".") is refused. For metadata use: show databases | tables | table-schema | functions');
+    endpoint = 'query';
+  } else {
+    const spec = SHOW_COMMANDS[kind];
+    if (opts['query-file'] !== undefined || opts.query !== undefined) fail(2, 'show takes no query');
+    if (spec.needsDb && !opts.db) fail(2, `show ${kind} needs --db`);
+    if (kind === 'table-schema' ? !opts.table : opts.table !== undefined) fail(2, kind === 'table-schema' ? 'show table-schema needs --table' : '--table applies only to show table-schema');
+    if (opts.table !== undefined && !ENTITY_NAME_RE.test(opts.table)) fail(2, `--table must be a table name, got "${opts.table}"`);
+    csl = spec.command(opts.table);
+    endpoint = 'mgmt';
+  }
+
+  const token = getToken(resource);
+  const response = await kustoFetch(origin, endpoint, opts.db, csl, token);
+  output(primaryResult(response, maxRows), opts.out);
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
+  main().catch((e) => {
+    if (e instanceof ExitError) { if (e.message) console.error(`kusto-rest: ${e.message}`); process.exitCode = e.code; }
+    else { console.error(`kusto-rest: ${e.stack || e.message}`); process.exitCode = 1; }
+  });
+}
