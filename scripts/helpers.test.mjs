@@ -988,8 +988,9 @@ test('kusto-rest reads the primary result, caps its rows and explains a refused 
   assert.equal(rendered.trimEnd().split('\n').length, result.rows.length + 2);
   assert.throws(() => kusto.primaryResult({}, 2), { code: 4 });
   // A long beyond 2^53 keeps its digits from the raw reply to the printed rows.
-  const longs = kusto.parseReply('{"Tables":[{"Columns":[{"ColumnName":"Id","ColumnType":"long"}],"Rows":[[9007199254740993],[-9223372036854775808],[42],[1.5]]}]}');
-  assert.match(kusto.render(kusto.primaryResult(longs, 10)), /\[9007199254740993\],\n {2}\[-9223372036854775808\],\n {2}\[42\],\n {2}\[1\.5\]/);
+  const longs = kusto.parseReply('{"Tables":[{"Columns":[{"ColumnName":"Id","ColumnType":"long"}],"Rows":[[9007199254740993],[-9223372036854775808],[42],[1.5],[1e20]]}]}');
+  // A real in exponent notation stays a number, however large.
+  assert.match(kusto.render(kusto.primaryResult(longs, 10)), /\[9007199254740993\],\r?\n {2}\[-9223372036854775808\],\r?\n {2}\[42\],\r?\n {2}\[1\.5\],\r?\n {2}\[100000000000000000000\]/);
 
   // HTTP 200 with incomplete rows: a limit hit is reported in Exceptions, an error in the QueryStatus table.
   kusto.assertComplete(response);

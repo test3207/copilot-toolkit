@@ -103,7 +103,9 @@ export function parseReply(text) {
   return JSON.parse(text, (key, value, context) => {
     if (typeof value !== 'number' || Number.isSafeInteger(value) || !Number.isInteger(value)) return value;
     const source = context?.source;
-    if (typeof source === 'string' && /^-?\d+$/.test(source) && typeof JSON.rawJSON === 'function') return JSON.rawJSON(source);
+    // A literal with a fraction or exponent (1e20) is a real: the double is exactly what Kusto sent.
+    if (typeof source === 'string' && !/^-?\d+$/.test(source)) return value;
+    if (typeof source === 'string' && typeof JSON.rawJSON === 'function') return JSON.rawJSON(source);
     return fail(4, `the reply holds an integer beyond JavaScript's exact range (${source ?? value}) that this Node.js cannot keep exact; use Node.js 22 or later`);
   });
 }
