@@ -40,6 +40,7 @@
 import { execFileSync, execSync } from 'node:child_process';
 import { mkdirSync, writeFileSync, readFileSync, existsSync, rmSync, rmdirSync, statSync, readdirSync } from 'node:fs';
 import { resolve, relative } from 'node:path';
+import { parseCli, UsageError } from './cli-args.mjs';
 
 // Single source for the marker contract -- it is written, classified and swept from three different
 // places, and drift between them silently disables reclaim.
@@ -48,17 +49,23 @@ const LEAF_NAME_RE = /^worktree(-\d+)?$/;
 const DELETE_RETRIES = 5;
 const DELETE_RETRY_MS = 200;
 
-function arg(flag, def) {
-  const i = process.argv.indexOf(flag);
-  return i >= 0 && process.argv[i + 1] ? process.argv[i + 1] : def;
-}
-
 function fail(code, message) {
   console.error(JSON.stringify({ error: message }));
   process.exit(code);
 }
 
-const command = process.argv[2];
+let cli;
+try {
+  cli = parseCli(process.argv.slice(2), {
+    options: Object.fromEntries(['repo-path', 'repo', 'pr-id', 'source', 'target', 'config'].map((name) => [name, { type: 'string' }])),
+    positionals: [0, 1],
+  });
+} catch (error) {
+  if (!(error instanceof UsageError)) throw error;
+  fail(1, error.message);
+}
+const arg = (flag, def) => cli.values[flag.slice(2)] || def;
+const command = cli.positionals[0];
 const repoPath = arg('--repo-path', '.');
 const repo = arg('--repo');
 const prId = arg('--pr-id');

@@ -12,15 +12,28 @@
 // stdout = one JSON object. Exit code: 0 = all required deps present,
 // 2 = a required dependency (node / git / the platform credential az or gh) is missing
 //     -> the caller must STOP and show remediation.
+// 1 = bad usage (unknown option, missing value, a platform other than ado or github).
 
 import { execSync } from 'node:child_process';
 
-function arg(flag, def) {
-  const i = process.argv.indexOf(flag);
-  return i >= 0 && process.argv[i + 1] ? process.argv[i + 1] : def;
+// preflight exists to tell a user that Node is too old, so it must still start on a Node whose
+// util.parseArgs is missing or lacks tokens. Then it skips argument checks and reports anyway.
+let platform = 'ado';
+let cli = null;
+try {
+  cli = await import('./cli-args.mjs');
+  platform = cli.parseCli(process.argv.slice(2), { options: { platform: { type: 'string', default: 'ado' } } }).values.platform.toLowerCase();
+  if (!['ado', 'github'].includes(platform)) throw new cli.UsageError(`--platform must be ado or github, got "${platform}"`);
+} catch (error) {
+  if (cli && error instanceof cli.UsageError) {
+    console.error(`preflight: ${error.message}`);
+    process.exit(1);
+  }
+  const args = process.argv.slice(2);
+  const i = args.findIndex(arg => arg === '--platform' || arg.startsWith('--platform='));
+  const value = i < 0 ? '' : args[i].includes('=') ? args[i].slice(args[i].indexOf('=') + 1) : args[i + 1] ?? '';
+  if (value) platform = value.toLowerCase();
 }
-
-const platform = (arg('--platform', 'ado') || 'ado').toLowerCase();
 
 // Run a FIXED command (constant -- no user input, so shell use is safe). Returns
 // { ok, out } where ok=false means the binary is missing or the command failed.

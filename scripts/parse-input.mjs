@@ -4,6 +4,7 @@
 // derive-repo-context.mjs imports parseInput() to read the repository a PR URL names.
 
 import { pathToFileURL } from "node:url";
+import { parseCli, UsageError } from "./cli-args.mjs";
 
 const patterns = [
   // ADO PR: https://<org>.visualstudio.com/<project>/_git/<repo>/pullrequest/<id>
@@ -61,10 +62,21 @@ export function parseInput(input) {
   return { type: "error", message: "Unrecognized input format" };
 }
 
+// Returns { input } or { problem }. The positional comes from the parser, so `-- <input>` works.
+function cliInput(argv) {
+  try {
+    const [input] = parseCli(argv, { positionals: [0, 1] }).positionals;
+    return input ? { input } : { problem: "No input provided" };
+  } catch (error) {
+    if (!(error instanceof UsageError)) throw error;
+    return { problem: error.message };
+  }
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const input = process.argv[2];
-  if (!input) {
-    console.error(JSON.stringify({ error: "No input provided" }));
+  const { input, problem } = cliInput(process.argv.slice(2));
+  if (problem) {
+    console.error(JSON.stringify({ error: problem }));
     process.exitCode = 1;
   } else {
     console.log(JSON.stringify(parseInput(input)));

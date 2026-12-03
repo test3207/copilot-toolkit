@@ -32,9 +32,7 @@ import { execFileSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { parseArgs } from 'node:util';
-
-class UsageError extends Error {}
+import { parseCli, UsageError } from './cli-args.mjs';
 
 function git(repoPath, args, env = {}, input = undefined) {
   return execFileSync('git', ['-C', repoPath, '-c', 'core.safecrlf=false', '--no-pager', ...args], {
@@ -140,8 +138,8 @@ function diff(values) {
 }
 
 function main(argv) {
-  const { values, positionals } = parseArgs({
-    args: argv, strict: true, allowPositionals: true,
+  const { values, positionals } = parseCli(argv, {
+    positionals: [0, 1],
     options: {
       'repo-path': { type: 'string', default: '.' },
       out: { type: 'string' },
@@ -151,8 +149,7 @@ function main(argv) {
       exclude: { type: 'string', multiple: true },
     },
   });
-  const [command, ...rest] = positionals;
-  if (rest.length) throw new UsageError(`unexpected argument ${rest[0]}`);
+  const [command] = positionals;
   if (command === 'take') return take(values);
   if (command === 'diff') return diff(values);
   throw new UsageError('the command is take or diff');
@@ -161,7 +158,7 @@ function main(argv) {
 try {
   console.log(JSON.stringify(main(process.argv.slice(2))));
 } catch (error) {
-  const usage = error instanceof UsageError || error.code?.startsWith?.('ERR_PARSE_ARGS');
+  const usage = error instanceof UsageError;
   console.error(`work-snapshot: ${usage ? error.message : (error.stderr?.toString().trim() || error.message)}`);
   process.exitCode = usage ? 2 : 1;
 }

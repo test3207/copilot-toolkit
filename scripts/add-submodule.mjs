@@ -14,20 +14,25 @@
 // Exit codes: 0 ok | 1 usage / precondition error | 2 git failure.
 
 import { execFileSync } from 'node:child_process';
-
-function arg(flag) {
-  const i = process.argv.indexOf(flag);
-  return i >= 0 && process.argv[i + 1] && !process.argv[i + 1].startsWith('--') ? process.argv[i + 1] : undefined;
-}
+import { parseCli, UsageError } from './cli-args.mjs';
 
 function fail(code, message) {
   console.error(JSON.stringify({ error: message }));
   process.exit(code);
 }
 
-const name = arg('--name');
-const cloneUrl = arg('--clone-url');
-const branch = arg('--branch');
+let values;
+try {
+  ({ values } = parseCli(process.argv.slice(2), {
+    options: { name: { type: 'string' }, 'clone-url': { type: 'string' }, branch: { type: 'string' } },
+  }));
+} catch (error) {
+  if (!(error instanceof UsageError)) throw error;
+  fail(1, error.message);
+}
+const name = values.name;
+const cloneUrl = values['clone-url'];
+const branch = values.branch;
 
 if (!name || !cloneUrl || !branch) fail(1, '--name, --clone-url, and --branch are required');
 // `name` becomes a path segment (repos/<name>) AND a .gitmodules key -- reject separators / traversal.

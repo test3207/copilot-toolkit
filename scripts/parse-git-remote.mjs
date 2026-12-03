@@ -14,14 +14,22 @@
 //
 // stdout = one JSON object: { host, org, repoName, cloneUrl }
 //   org = everything between host and repo (owner / group / nested subgroups); may be "".
-// Exit codes: 0 ok | 1 unparseable / missing input.
+// Exit codes: 0 ok | 1 unparseable / missing input or bad usage.
+
+import { parseCli, UsageError } from './cli-args.mjs';
 
 function fail(message) {
   console.error(JSON.stringify({ error: message }));
   process.exit(1);
 }
 
-const input = process.argv[2];
+let input;
+try {
+  [input] = parseCli(process.argv.slice(2), { positionals: [0, 1] }).positionals;
+} catch (error) {
+  if (!(error instanceof UsageError)) throw error;
+  fail(error.message);
+}
 if (!input || !input.trim()) fail('no git remote URL provided');
 const raw = input.trim();
 

@@ -20,21 +20,29 @@
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { parseCli, UsageError } from './cli-args.mjs';
 
 const RECIPE_LANGS = new Set(['pwsh', 'powershell', 'bash', 'sh', 'shell']);
 
-const paths = process.argv.slice(2).filter((a) => !a.startsWith('--'));
+function fail(code, message) {
+  console.error(JSON.stringify({ error: message }));
+  process.exit(code);
+}
+
+// An unknown option used to be dropped silently, which left the scan scope to chance.
+let paths;
+try {
+  paths = parseCli(process.argv.slice(2), { positionals: [0, Infinity] }).positionals;
+} catch (error) {
+  if (!(error instanceof UsageError)) throw error;
+  fail(2, error.message);
+}
 // Script-relative so a no-arg run always targets this toolkit's own tree, whatever the cwd.
 if (paths.length === 0) {
   const here = dirname(fileURLToPath(import.meta.url));
   const source = resolve(here, '../.github');
   if (existsSync(source)) paths.push(source);
   else paths.push(resolve(here, '../skills'), resolve(here, '../agents'));
-}
-
-function fail(code, message) {
-  console.error(JSON.stringify({ error: message }));
-  process.exit(code);
 }
 
 // Enumerate *.md files under the given paths (recursive for directories).

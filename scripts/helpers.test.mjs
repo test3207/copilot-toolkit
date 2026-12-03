@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { parseCli, UsageError } from './cli-args.mjs';
 
 const script = (name) => fileURLToPath(new URL(`./${name}`, import.meta.url));
 
@@ -215,7 +216,7 @@ test('ado-rest rejects bad usage with exit 2 before asking az for a token', () =
     [['frob', ...scope], /unknown op "frob"/],
     [['get-pr', '--repo-guid', 'g', '--pr-id', '1'], /needs --org and --project/],
     [['create-pr', ...scope, '--repo-guid', 'g', '--source', 'a'], /create-pr needs --target --title --body-file/],
-    [['create-work-item', ...scope, '--type', 'Bug', '--title', '--body-file', 'b.html'], /create-work-item needs --title/],
+    [['create-work-item', ...scope, '--type', 'Bug', '--title', '--body-file', 'b.html'], /'--title' argument is ambiguous/],
     [['link-pr', ...scope, '--id', '7'], /link-pr needs --pr-id/],
     [['get-work-item', ...scope, '--id', 'abc'], /--id must be a number/],
   ]) {
@@ -224,4 +225,68 @@ test('ado-rest rejects bad usage with exit 2 before asking az for a token', () =
     assert.match(result.stderr, message);
     assert.doesNotMatch(result.stderr, /az login|token/);
   }
+});
+
+test('helper scripts reject unknown options, missing values and stray arguments with their usage exit code', () => {
+  for (const [name, args, status, pattern] of [
+    ['add-submodule.mjs', ['--name', 'x', '--clone-url', 'u', '--branch', 'main', '--bogus'], 1, /Unknown option '--bogus'/],
+    ['add-submodule.mjs', ['--name', '--clone-url', 'u', '--branch', 'main'], 1, /ambiguous/],
+    ['pr-review-assemble.mjs', ['init', '--repo', 'r', '--pr-id', '1', 'extra'], 1, /unexpected argument \\"extra\\"/],
+    ['pr-review-config.mjs', ['resolve', '--post-mode'], 1, /argument missing/],
+    ['pr-review-worktree.mjs', ['cleanup', '--repo', 'r', '--pr-id', '1', '--repo', 's'], 1, /--repo was given more than once/],
+    ['github-rest.mjs', ['get-pr', '--owner', 'o', '--repo', 'r', '--pr-id', 'x'], 2, /--pr-id must be a number/],
+    ['github-rest.mjs', ['get-pr', '--owner', 'o', '--repo', 'r', '--prid', '1'], 2, /Unknown option '--prid'/],
+    ['lint-public.mjs', ['--path', 'a', 'b'], 2, /Unexpected argument 'b'/],
+    ['lint-public.mjs', ['--path', 'scripts', '--path', ''], 2, /--path was given no usable values/],
+    ['lint-recipes.mjs', ['--strict', '.github'], 2, /Unknown option '--strict'/],
+    ['run-safe.mjs', ['--command', 'git status', '--timeout', '5'], 2, /Unknown option '--timeout'/],
+    ['toolkit-check.mjs', ['--consumer-root', ''], 2, /--consumer-root requires a value/],
+    ['parse-input.mjs', ['https://example.invalid/a', 'b'], 1, /unexpected argument \\"b\\"/],
+    ['parse-git-remote.mjs', ['--x'], 1, /Unknown option '--x'/],
+    ['derive-repo-context.mjs', ['https://github.com/o/r', '1', '2'], 1, /unexpected argument \\"2\\"/],
+    ['ado-rest.mjs', ['get-pr', '--org', '--project', 'p', '--repo-guid', 'g', '--pr-id', '1'], 2, /ambiguous/],
+    ['preflight.mjs', ['--platform', 'gitlab'], 1, /--platform must be ado or github/],
+    ['work-snapshot.mjs', ['take', '--out', 'a.json', '--out', 'b.json'], 2, /--out was given more than once/],
+  ]) {
+    const result = run(name, args);
+    assert.equal(result.status, status, `${name} ${args.join(' ')}: ${result.stderr}`);
+    assert.match(result.stderr, pattern, `${name} ${args.join(' ')}`);
+  }
+});
+
+test('parseCli collects repeatable options, accepts --opt=value and treats -- as the end of options', () => {
+  const options = { tag: { type: 'string', multiple: true }, mode: { type: 'string' }, dry: { type: 'boolean' } };
+  const { values, positionals } = parseCli(['--tag', 'a', '--tag=b', '--mode=-x', '--', '--dry'], { options, positionals: [0, 1] });
+  assert.deepEqual(values.tag, ['a', 'b']);
+  assert.equal(values.mode, '-x');
+  assert.equal(values.dry, undefined);
+  assert.deepEqual(positionals, ['--dry']);
+});
+
+test('parseCli turns every argument mistake into a one-line UsageError and leaves spec bugs alone', () => {
+  const options = { mode: { type: 'string' }, dry: { type: 'boolean' } };
+  for (const [argv, positionals, pattern] of [
+    [['--nope'], [0, 0], /Unknown option '--nope'/],
+    [['--mode'], [0, 0], /--mode/],
+    [['--mode', '--dry'], [0, 0], /--mode=-XYZ/],
+    [['--mode', 'a', '--mode', 'b'], [0, 0], /--mode was given more than once/],
+    [['--dry', '--dry'], [0, 0], /--dry was given more than once/],
+    [['stray'], [0, 0], /Unexpected argument 'stray'|unexpected argument "stray"/],
+    [['one', 'two'], [0, 1], /unexpected argument "two"/],
+    [[], [1, 1], /expected at least 1 argument/],
+  ]) {
+    assert.throws(() => parseCli(argv, { options, positionals }), (error) => {
+      assert.ok(error instanceof UsageError, `${argv.join(' ')}: ${error}`);
+      assert.match(error.message, pattern);
+      assert.doesNotMatch(error.message, /\n/);
+      return true;
+    });
+  }
+  assert.throws(() => parseCli([], { options: { mode: { type: 'number' } } }), (error) => !(error instanceof UsageError));
+});
+
+test('parse-input reads its input from the parser, so -- ends the options', () => {
+  const result = run('parse-input.mjs', ['--', '42']);
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(JSON.parse(result.stdout), { type: 'unknown', id: '42' });
 });
