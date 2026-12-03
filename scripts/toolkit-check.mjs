@@ -5,6 +5,16 @@
 // .copilot-toolkit/ mount and prints the currently pinned tag, the latest upstream release tag,
 // and any intermediate tags between them.
 //
+// It also lists stale references: paths under the mount, named in the consumer's own tracked
+// files, that the pinned version does not have. The toolkit never edits those files, so a path
+// copied from an older template keeps naming a helper that moved. Scanned: tracked markdown, YAML
+// and script files up to 1 MiB, plus JSON config under .vscode/ and .github/ and package.json.
+// A <mount>/build/... reference must name a file listed in build/provenance.json (read as data);
+// any other <mount>/... reference must exist in the mount. Root-relative spellings (optionally
+// with ./) and markdown links with ../ that lead back to the root are both read. Paths with
+// placeholders (<name>, {x}, *, ...) are skipped. The scan is local, so it is reported even when
+// the upstream query fails. Stale references are findings, not errors: no exit code changes.
+//
 // Mode detection (in order):
 //   sync       - the lockfile exists at the consumer root (retired mode; the report points to migration)
 //   submodule  - .gitmodules at the consumer root has a mount-path entry
@@ -180,6 +190,114 @@ if (mode === 'sync') {
   say('then install the copilot-toolkit plugin, mount the submodule or vendor the package.');
 }
 
+// --- stale references in the consumer's own files ------------------------
+// Local only, so it is collected before the network query and printed even when that fails.
+
+// Where a consumer writes instructions and recipes. Data files are left out (review dumps and logs
+// quote old paths without anyone following them), except JSON config under .vscode/ and .github/
+// and package.json scripts.
+const TEXT_EXTENSIONS = new Set(['.md', '.mdc', '.yml', '.yaml', '.ps1', '.psm1', '.sh', '.cmd', '.bat',
+  '.mjs', '.cjs', '.js', '.ts']);
+const isConfigJson = (file) => /\.jsonc?$/i.test(file) && (/^\.(vscode|github)\//.test(file) || path.posix.basename(file) === 'package.json');
+const MAX_SCAN_BYTES = 1024 * 1024;
+// The build writes these next to the payload; provenance does not list them.
+const GENERATED = ['build/provenance.json', 'build/.gitignore'];
+
+// The pinned runtime's file list, read as data from build/provenance.json (never by running the
+// mount's code). Returns null when there is no readable provenance.
+function builtPayload() {
+  try {
+    const manifest = JSON.parse(fs.readFileSync(path.join(mountFull, 'build', 'provenance.json'), 'utf8'));
+    if (!Array.isArray(manifest.payload)) return null;
+    return { paths: manifest.payload.map((entry) => entry.path).filter((p) => typeof p === 'string'), sourceCommit: manifest.sourceCommit };
+  } catch {
+    return null;
+  }
+}
+
+function collectStale() {
+  if (mode === 'sync') return [];
+  const listed = git(['ls-files', '-z', '--cached'], { cwd: rootFull, maxBuffer: 64 * 1024 * 1024 });
+  if (listed === null) {
+    return [`Stale refs    : not checked (git ls-files failed with exit ${lastGitStatus}; is '${rootFull}' a Git work tree git trusts?)`];
+  }
+  const built = builtPayload();
+  const notes = [];
+  if (!built) {
+    notes.push(`                No ${mountPath}/build/provenance.json, so build/ paths are checked on disk; run init --build first.`);
+  } else if (mode === 'submodule') {
+    const head = git(['rev-parse', 'HEAD'], { cwd: mountFull });
+    if (head && built.sourceCommit && head.trim() !== built.sourceCommit) {
+      notes.push(`                The built runtime is from ${String(built.sourceCommit).slice(0, 7)}, not the checkout ${head.trim().slice(0, 7)}; run init --build, then check again.`);
+    }
+  }
+  const mountRel = mountPath.replace(/\\/g, '/').replace(/^(\.\/)+/, '').replace(/\/+$/, '');
+  const mountPattern = mountRel.split('/').map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('[\\\\/]');
+  // Root-relative (optionally ./ or .\, as in a command run from the root) or file-relative with
+  // ../ segments (a markdown link from a subdirectory).
+  const reference = new RegExp(`(?<![\\w./\\\\-])((?:\\.\\.?[\\\\/])*)${mountPattern}[\\\\/]([^\\s"'\`)\\]>,;|]+)`, 'g');
+  const resolves = (rel) => {
+    if (built && (rel === 'build' || rel.startsWith('build/'))) {
+      return rel === 'build' || GENERATED.includes(rel) || built.paths.some((file) => file === rel || file.startsWith(`${rel}/`));
+    }
+    return fs.existsSync(path.join(mountFull, rel));
+  };
+  const stale = [];
+  let scanned = 0;
+  let unreadable = 0;
+  for (const file of listed.split('\0')) {
+    if (!file || file === mountRel || file.startsWith(`${mountRel}/`)) continue;
+    if (!TEXT_EXTENSIONS.has(path.extname(file).toLowerCase()) && !isConfigJson(file)) continue;
+    const full = path.join(rootFull, file);
+    let text;
+    try {
+      const stat = fs.statSync(full);
+      if (!stat.isFile() || stat.size > MAX_SCAN_BYTES) continue;
+      text = fs.readFileSync(full, 'utf8');
+    } catch {
+      unreadable++;
+      continue;
+    }
+    scanned++;
+    text.split(/\r\n|\r|\n/).forEach((line, index) => {
+      // A markdown link often spells the same path as its text and its target.
+      const seen = new Set();
+      for (const match of line.matchAll(reference)) {
+        // A ../ prefix is relative to the file; it must lead back to the consumer root. Backslashes
+        // are separators here on every platform.
+        if (match[1].includes('..') && path.resolve(path.dirname(full), match[1].replace(/\\/g, '/')) !== rootFull) continue;
+        // Drop emphasis only when it mirrors the characters in front (**path**), so a trailing glob
+        // star stays a placeholder; test placeholders before trimming sentence punctuation, which
+        // would turn "..." into nothing; then drop a :line suffix and a #fragment.
+        const trail = match[0].match(/[*_]+$/)?.[0] ?? '';
+        const emphasis = trail && line.slice(match.index - trail.length, match.index) === trail;
+        const shown = emphasis ? match[0].slice(0, -trail.length) : match[0];
+        const raw = emphasis ? match[2].slice(0, -trail.length) : match[2];
+        if (/[<>{}*$]|\.\.\./.test(raw)) continue;
+        const rel = raw.replace(/\\/g, '/').replace(/[.:?!]+$/, '').replace(/(?::\d+)+$/, '').split('#')[0].replace(/\/+$/, '');
+        if (seen.has(rel) || resolves(rel)) continue;
+        seen.add(rel);
+        stale.push(`  ${file}:${index + 1}: ${shown.replace(/[.:?!]+$/, '')}`);
+      }
+    });
+  }
+  const skipped = unreadable > 0 ? `; ${unreadable} unreadable file(s) skipped` : '';
+  if (stale.length === 0) return [`Stale refs    : none (${scanned} tracked text files scanned${skipped})`, ...notes];
+  return [
+    `Stale refs    : ${stale.length} reference(s) to ${mountRel}/ name a path the pinned version does not have${skipped}`,
+    ...stale,
+    ...notes,
+    `                Runtime calls belong under ${mountRel}/build/; see "Scenario 3: Upgrade to a newer release" in INSTALL.md.`,
+  ];
+}
+
+const staleReport = collectStale();
+function printStale() {
+  if (staleReport.length === 0) return;
+  console.log('');
+  for (const line of staleReport) console.log(line);
+}
+
 // --- upstream tag list ---------------------------------------------------
 
 say(`Querying upstream tags (${repo}) ...`);
@@ -189,6 +307,7 @@ if (lsRemote === null) {
   if (gitMissing) say('git was not found on PATH.');
   else if (gitTimedOut) say('git ls-remote timed out after 60s. The remote is unreachable or is waiting for credentials.');
   else say(`git ls-remote failed (exit ${lastGitStatus}). Check network / repo URL.`);
+  printStale();
   process.exit(1);
 }
 
@@ -203,6 +322,7 @@ for (const line of lsRemote.split(/\r?\n/)) {
 
 if (upstreamTags.length === 0) {
   say('Upstream has no vX.Y.Z tags. Check the repo URL.');
+  printStale();
   process.exit(1);
 }
 
@@ -261,3 +381,5 @@ if (currentTag === latest) {
     console.log(`  git commit -m "Upgrade copilot-toolkit submodule -> ${latest}"`);
   }
 }
+
+printStale();

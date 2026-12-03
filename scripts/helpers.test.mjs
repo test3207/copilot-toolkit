@@ -400,3 +400,119 @@ test('run-safe relays captured output unchanged and starts the stderr heading on
     assert.ok(result.stdout === expected, `${name}: relayed output differs`);
   }
 });
+
+// A local upstream with one release tag, so toolkit-check runs without the network.
+function toolkitUpstream(temporary) {
+  const upstream = path.join(temporary, 'upstream');
+  fs.mkdirSync(upstream);
+  fixtureGit(upstream, 'init', '-q');
+  fs.writeFileSync(path.join(upstream, 'README.md'), 'upstream\n');
+  fixtureGit(upstream, 'add', '.');
+  fixtureGit(upstream, 'commit', '-q', '-m', 'release');
+  fixtureGit(upstream, 'tag', 'v0.0.1');
+  return { upstream, commit: fixtureGit(upstream, 'rev-parse', 'HEAD').trim() };
+}
+
+function writeTree(root, files) {
+  for (const [rel, text] of Object.entries(files)) {
+    fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
+    fs.writeFileSync(path.join(root, rel), text);
+  }
+}
+
+const staleLines = (stdout) => stdout.split(/\r?\n/).filter((line) => /^ {2}\S/.test(line));
+
+test('toolkit-check lists references in tracked consumer files that the pinned version does not have', (context) => {
+  const temporary = fs.mkdtempSync(path.join(os.tmpdir(), 'toolkit-check-stale-'));
+  context.after(() => fs.rmSync(temporary, { recursive: true, force: true }));
+  const { upstream, commit } = toolkitUpstream(temporary);
+
+  // A vendored package: build/ plus the install/ bootstrap, tracked in the consumer. Its payload
+  // list is read from build/provenance.json.
+  const consumer = path.join(temporary, 'consumer');
+  const payload = ['build/scripts/run-safe.mjs', 'build/skills/work/SKILL.md', 'install/init.mjs'].map((p) => ({ path: p }));
+  writeTree(consumer, {
+    '.copilot-toolkit/build/provenance.json': JSON.stringify({ sourceCommit: commit, payload }),
+    '.copilot-toolkit/install/init.mjs': '',
+    '.copilot-toolkit/README.md': 'The mount itself is not scanned: .copilot-toolkit/gone.md\n',
+    '.github/copilot-instructions.md': [
+      'Shipped: node .copilot-toolkit/build/scripts/run-safe.mjs --command "git status"',
+      'Moved: pwsh .copilot-toolkit/scripts/run-safe.ps1',
+      'Not shipped: node .copilot-toolkit/build/scripts/lint-public.mjs',
+      'Backslashes: node .copilot-toolkit\\install\\init.mjs --build',
+      'Link and placeholder: [work](.copilot-toolkit/build/skills/work/SKILL.md#step-1), .copilot-toolkit/build/skills/<name>/SKILL.md',
+      'Reported once per line: [sync](.copilot-toolkit/install/sync.ps1#top) runs .copilot-toolkit/install/sync.ps1.',
+      'Root-relative: node ./.copilot-toolkit/scripts/gone.mjs; pwsh .\\.copilot-toolkit\\scripts\\gone.ps1',
+      'Generated with the build: .copilot-toolkit/build/provenance.json. Placeholder: .copilot-toolkit/scripts/...',
+      'Decorated: **.copilot-toolkit/scripts/bold.mjs**, and does .copilot-toolkit/install/init.mjs:42 exist?',
+    ].join('\n'),
+    '.github/agents/helper.md': '[from a subfolder](../../.copilot-toolkit/scripts/linked.mjs) and [outside the repo](../../../.copilot-toolkit/scripts/elsewhere.mjs)\n[back](..\\..\\.copilot-toolkit\\scripts\\back.mjs) and a glob, .copilot-toolkit/scripts/*\n',
+    '.vscode/tasks.json': '{ "command": "node .copilot-toolkit/scripts/task.mjs" }\n',
+    'metrics/raw.json': '{"quote": ".copilot-toolkit/scripts/gone.mjs"}',
+    'notes/huge.md': `${'x'.repeat(1024 * 1024)}\n.copilot-toolkit/scripts/gone.mjs\n`,
+    'untracked.md': '.copilot-toolkit/scripts/gone.mjs',
+  });
+  fixtureGit(consumer, 'init', '-q');
+  fixtureGit(consumer, 'add', '.copilot-toolkit', '.github', '.vscode', 'metrics', 'notes');
+
+  const expected = [
+    '  .github/agents/helper.md:1: ../../.copilot-toolkit/scripts/linked.mjs',
+    '  .github/agents/helper.md:2: ..\\..\\.copilot-toolkit\\scripts\\back.mjs',
+    '  .github/copilot-instructions.md:2: .copilot-toolkit/scripts/run-safe.ps1',
+    '  .github/copilot-instructions.md:3: .copilot-toolkit/build/scripts/lint-public.mjs',
+    '  .github/copilot-instructions.md:6: .copilot-toolkit/install/sync.ps1#top',
+    '  .github/copilot-instructions.md:7: ./.copilot-toolkit/scripts/gone.mjs',
+    '  .github/copilot-instructions.md:7: .\\.copilot-toolkit\\scripts\\gone.ps1',
+    '  .github/copilot-instructions.md:9: .copilot-toolkit/scripts/bold.mjs',
+    '  .vscode/tasks.json:1: .copilot-toolkit/scripts/task.mjs',
+  ];
+  for (const mount of [[], ['--mount-path', './.copilot-toolkit']]) {
+    const result = run('toolkit-check.mjs', ['--consumer-root', consumer, '--repo', upstream, ...mount]);
+    assert.equal(result.status, 0, result.stdout + result.stderr);
+    assert.match(result.stdout, /Mode {10}: vendored/);
+    assert.match(result.stdout, /Status {8}: UP TO DATE/);
+    assert.deepEqual(staleLines(result.stdout), expected, mount.join(' '));
+    assert.match(result.stdout, /Stale refs {4}: 9 reference\(s\)/);
+  }
+
+  // The scan is local, so a failed upstream query still reports it.
+  const offline = run('toolkit-check.mjs', ['--consumer-root', consumer, '--repo', path.join(temporary, 'no-such-upstream')]);
+  assert.equal(offline.status, 1);
+  assert.deepEqual(staleLines(offline.stdout), expected);
+});
+
+test('toolkit-check reads a submodule mount from disk until it is built, and says when it cannot scan', (context) => {
+  const temporary = fs.mkdtempSync(path.join(os.tmpdir(), 'toolkit-check-submodule-'));
+  context.after(() => fs.rmSync(temporary, { recursive: true, force: true }));
+  const { upstream, commit } = toolkitUpstream(temporary);
+  const consumer = path.join(temporary, 'consumer');
+  fs.mkdirSync(consumer);
+  fixtureGit(consumer, 'init', '-q');
+  fixtureGit(temporary, 'clone', '-q', upstream, path.join(consumer, '.copilot-toolkit'));
+  writeTree(consumer, {
+    '.gitmodules': '[submodule ".copilot-toolkit"]\n\tpath = .copilot-toolkit\n\turl = ../upstream\n',
+    'AGENTS.md': 'Source: .copilot-toolkit/README.md. Runtime: .copilot-toolkit/build/scripts/run-safe.mjs\n',
+  });
+  fixtureGit(consumer, 'add', '.gitmodules', 'AGENTS.md');
+  const check = () => run('toolkit-check.mjs', ['--consumer-root', consumer, '--repo', upstream]);
+
+  // Not built: build/ is checked on disk, where nothing is, and the report says why.
+  let result = check();
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+  assert.match(result.stdout, /Mode {10}: submodule/);
+  assert.deepEqual(staleLines(result.stdout), ['  AGENTS.md:1: .copilot-toolkit/build/scripts/run-safe.mjs']);
+  assert.match(result.stdout, /No \.copilot-toolkit\/build\/provenance\.json/);
+
+  // Built from the checkout: the payload list settles it.
+  writeTree(consumer, { '.copilot-toolkit/build/provenance.json': JSON.stringify({ sourceCommit: commit, payload: [{ path: 'build/scripts/run-safe.mjs' }] }) });
+  result = check();
+  assert.deepEqual(staleLines(result.stdout), []);
+  assert.match(result.stdout, /Stale refs {4}: none \(1 tracked text files scanned\)/);
+
+  // A consumer root that is not a Git work tree cannot be listed.
+  const plain = path.join(temporary, 'plain');
+  writeTree(plain, { '.copilot-toolkit/build/provenance.json': JSON.stringify({ sourceCommit: commit, payload: [] }) });
+  result = run('toolkit-check.mjs', ['--consumer-root', plain, '--repo', upstream]);
+  assert.match(result.stdout, /Mode {10}: vendored/);
+  assert.match(result.stdout, /Stale refs {4}: not checked \(git ls-files failed/);
+});

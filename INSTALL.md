@@ -330,8 +330,15 @@ Run `node .copilot-toolkit/install/vendor-package.mjs --ref <tag>` and commit
    does not write to your `.github/copilot-instructions.md`, so anything you
    copied from `templates/copilot-instructions.template.md` -- or any prose or
    recipe of your own that invokes a `scripts/` helper -- keeps naming whatever
-   path was current when you wrote it. Grep your repo for `.copilot-toolkit/scripts/`
-   and migrate runtime calls to `.copilot-toolkit/build/scripts/`. Keep source
+   path was current when you wrote it. For a submodule or a vendored package,
+   `node .copilot-toolkit/scripts/toolkit-check.mjs` reports `Stale refs`: paths under
+   `.copilot-toolkit/` that the pinned version does not have, named in your tracked markdown,
+   YAML and script files up to 1 MiB, JSON config under `.vscode/` and `.github/`, and
+   `package.json`. A vendored package has no `scripts/`, so run it from a toolkit checkout
+   with `--consumer-root <your repo>`. It cannot see a call that still works but should
+   move: in submodule mode the source `scripts/` is on disk, so also grep your repo for
+   `.copilot-toolkit/scripts/` and migrate runtime calls to
+   `.copilot-toolkit/build/scripts/`. Keep source
    authoring commands at source paths. Confirm each runtime helper exists and its
    options and exit codes still mean what your recipe assumes; a stale
    invocation fails at run time, and a stale one inside a gate recipe can fail
