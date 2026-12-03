@@ -120,7 +120,8 @@ Consumer-owned files still live in the workspace:
   needed for this. Set `issue-tracker` to where tracked items live (`/work`
   defaults to `ado`), and replace the `build` placeholder with the command that
   builds and tests the repository (`/dep-audit` runs it to verify fixes). `/pr-review` also works without a registry: it derives the
-  repository from the git remote and an optional `.github/pr-review.json`.
+    repository from the git remote and an optional `.github/pr-review.json`, and
+    then reviews only PRs of that repository.
 * Review settings (`.github/pr-review.json`, `.github/pr-review.local/`),
   project instructions and workflow outputs.
 

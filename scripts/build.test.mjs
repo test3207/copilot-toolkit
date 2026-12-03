@@ -264,7 +264,10 @@ test('independent expected set and every raw byte match the complete isolated pa
     }
     if (relative.startsWith('scripts/')) {
       for (const match of bytes.toString('utf8').matchAll(/\bfrom\s+['"]([^'"]+)['"]/g)) {
-        assert.match(match[1], /^node:/, `Unexpected unshipped helper import: ${relative}`);
+        if (match[1].startsWith('node:')) continue;
+        // A helper may import another shipped helper from the same directory, nothing else.
+        assert.ok(/^\.\/[a-z-]+\.mjs$/.test(match[1]) && expectedRuntime.includes(`scripts/${match[1].slice(2)}`),
+          `Unexpected unshipped helper import: ${relative} imports ${match[1]}`);
       }
     }
   }

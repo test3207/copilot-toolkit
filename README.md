@@ -131,7 +131,7 @@ PRs welcome. Every PR that touches `.github/skills/`, `.github/agents/`,
 3. Update the relevant `SKILL.md` if behavior changes.
 
 CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs both gates, the build
-(`node scripts/build.mjs`) and the tests (`node --test install/init.test.mjs scripts/build.test.mjs scripts/preflight.test.mjs`)
+(`node scripts/build.mjs`) and the tests (`node --test install/init.test.mjs scripts/build.test.mjs scripts/preflight.test.mjs scripts/helpers.test.mjs`)
 on Windows and Linux for every pull request and every push to `main`.
 
 See [`templates/template-skill/SKILL.md`](templates/template-skill/SKILL.md) and
