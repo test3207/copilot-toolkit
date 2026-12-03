@@ -729,7 +729,8 @@ test('diagnostics run a Windows .cmd shim verbatim and probe az without its onli
   }
   const savedPath = process.env.PATH;
   context.after(() => { process.env.PATH = savedPath; });
-  process.env.PATH = directory;
+  // A relative PATH entry must still resolve once probes run from the temporary directory.
+  process.env.PATH = path.relative(process.cwd(), directory);
   const calls = [];
   const report = diagnostics({ probe(command, args, options) {
     calls.push({ command, args, options });

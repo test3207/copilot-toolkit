@@ -162,7 +162,8 @@ function executable(name) {
     for (const filename of names) {
       const full = path.join(directory, filename);
       try {
-        if (fs.statSync(full).size > 0) return full;
+        // Probes run from the temporary directory, so a relative PATH entry must not stay relative.
+        if (fs.statSync(full).size > 0) return path.resolve(full);
       } catch {}
     }
   }
