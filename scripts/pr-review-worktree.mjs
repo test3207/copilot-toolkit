@@ -136,7 +136,17 @@ function newLeafName() {
 // The .gitignore is written AFTER the failed delete, which would otherwise have removed it, and only
 // into a leaf being discarded -- a hidden live tree would make every subagent search come back empty.
 function removeLeaf(leafDir) {
-  gitTry(['worktree', 'remove', '--force', leafDir]);
+  // Deregister in the repository that owns the leaf; for another repo's leaf that is not {repoPath}.
+  const common = existsSync(resolve(leafDir, '.git')) ? gitAt(leafDir, ['rev-parse', '--git-common-dir']) : { ok: false };
+  if (common.ok && common.out.trim()) {
+    try {
+      execFileSync('git', ['--git-dir', resolve(leafDir, common.out.trim()), 'worktree', 'remove', '--force', leafDir], {
+        stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true,
+      });
+    } catch { /* best effort */ }
+  } else {
+    gitTry(['worktree', 'remove', '--force', leafDir]);
+  }
   try { rmSync(resolve(leafDir, '.git'), { force: true }); } catch { /* best effort */ }
   let error = null;
   try { rmSync(leafDir, { recursive: true, force: true, maxRetries: DELETE_RETRIES, retryDelay: DELETE_RETRY_MS }); }
