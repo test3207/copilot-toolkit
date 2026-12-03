@@ -516,3 +516,78 @@ test('toolkit-check reads a submodule mount from disk until it is built, and say
   assert.match(result.stdout, /Mode {10}: vendored/);
   assert.match(result.stdout, /Stale refs {4}: not checked \(git ls-files failed/);
 });
+
+test('pr-review-config resolves prior-comments from the flag, then config.json, then read', (context) => {
+  const repo = fs.mkdtempSync(path.join(os.tmpdir(), 'toolkit-pr-review-config-'));
+  context.after(() => fs.rmSync(repo, { recursive: true, force: true }));
+  const localDir = path.join(repo, '.github', 'pr-review.local');
+  const resolveConfig = (...flags) => {
+    const result = run('pr-review-config.mjs', ['resolve', '--repo-path', repo, ...flags]);
+    assert.equal(result.status, 0, result.stderr);
+    return JSON.parse(result.stdout);
+  };
+
+  // An unattended run passes a flag and writes nothing: either flag alone, or both.
+  let resolved = resolveConfig('--prior-comments', 'ignore');
+  assert.deepEqual([resolved.postMode, resolved.priorComments, resolved.priorCommentsSource, resolved.firstRun], ['confirm', 'ignore', 'cli', false]);
+  resolved = resolveConfig('--post-mode', 'skip', '--prior-comments', 'ignore');
+  assert.deepEqual([resolved.postMode, resolved.priorComments, resolved.priorCommentsSource], ['skip', 'ignore', 'cli']);
+  assert.equal(fs.existsSync(localDir), false);
+
+  // The first interactive run scaffolds both keys with their safe defaults.
+  resolved = resolveConfig();
+  assert.deepEqual([resolved.postMode, resolved.priorComments, resolved.priorCommentsSource, resolved.firstRun], ['confirm', 'read', 'default', true]);
+  const scaffold = JSON.parse(fs.readFileSync(path.join(localDir, 'config.json'), 'utf8'));
+  assert.deepEqual([scaffold['post-mode'], scaffold['prior-comments']], ['confirm', 'read']);
+
+  fs.writeFileSync(path.join(localDir, 'config.json'), '{ "post-mode": "auto", "prior-comments": "Ignore" }');
+  resolved = resolveConfig();
+  assert.deepEqual([resolved.postMode, resolved.source, resolved.priorComments, resolved.priorCommentsSource], ['auto', 'local-file', 'ignore', 'local-file']);
+  assert.equal(resolveConfig('--prior-comments', 'read').priorComments, 'read');
+
+  // A file from before this key existed reads as "read" without a notice; a bad value says so.
+  fs.writeFileSync(path.join(localDir, 'config.json'), '{ "post-mode": "confirm" }');
+  resolved = resolveConfig();
+  assert.deepEqual([resolved.priorComments, resolved.notice], ['read', undefined]);
+  fs.writeFileSync(path.join(localDir, 'config.json'), '{ "post-mode": "confirm", "prior-comments": "skip" }');
+  resolved = resolveConfig();
+  assert.equal(resolved.priorComments, 'read');
+  assert.match(resolved.notice, /no valid "prior-comments"/);
+  // Values that are not strings fall back with a notice instead of throwing.
+  fs.writeFileSync(path.join(localDir, 'config.json'), '{ "post-mode": { "toString": "auto" }, "prior-comments": 1 }');
+  resolved = resolveConfig();
+  assert.deepEqual([resolved.postMode, resolved.priorComments], ['confirm', 'read']);
+  assert.match(resolved.notice, /no valid "post-mode"[\s\S]*no valid "prior-comments"/);
+
+  const bad = run('pr-review-config.mjs', ['resolve', '--repo-path', repo, '--prior-comments', 'none']);
+  assert.equal(bad.status, 1);
+  assert.match(bad.stderr, /--prior-comments must be one of read \| ignore/);
+});
+
+test('pr-review-config resolves post-mode as before for every kind of config.json', (context) => {
+  const repo = fs.mkdtempSync(path.join(os.tmpdir(), 'toolkit-pr-review-config-'));
+  context.after(() => fs.rmSync(repo, { recursive: true, force: true }));
+  const localDir = path.join(repo, '.github', 'pr-review.local');
+  fs.mkdirSync(localDir, { recursive: true });
+  for (const [content, flags, postMode, source, priorComments, notice] of [
+    ['{"post-mode":"auto"}', [], 'auto', 'local-file', 'read', null],
+    ['// c\n{"post-mode":"SKIP" /* x */, "prior-comments":"ignore"}', [], 'skip', 'local-file', 'ignore', null],
+    ['{', [], 'confirm', 'default', 'read', /Could not parse/],
+    ['null', [], 'confirm', 'default', 'read', /Could not parse/],
+    ['{', ['--post-mode', 'auto'], 'auto', 'cli', 'read', /Could not parse/],
+    ['{"post-mode":"yes"}', [], 'confirm', 'default', 'read', /no valid "post-mode"/],
+    ['{}', [], 'confirm', 'default', 'read', /no valid "post-mode"/],
+    ['{"post-mode":"auto","prior-comments":"ignore"}', ['--post-mode', 'CONFIRM'], 'confirm', 'cli', 'ignore', null],
+    ['{"prior-comments":"ignore"}', ['--prior-comments', 'read'], 'confirm', 'default', 'read', /no valid "post-mode"/],
+  ]) {
+    fs.writeFileSync(path.join(localDir, 'config.json'), content);
+    const result = run('pr-review-config.mjs', ['resolve', '--repo-path', repo, ...flags]);
+    assert.equal(result.status, 0, result.stderr);
+    const resolved = JSON.parse(result.stdout);
+    const label = `${content} ${flags.join(' ')}`;
+    assert.deepEqual([resolved.postMode, resolved.source, resolved.priorComments, resolved.firstRun, resolved.scaffolded], [postMode, source, priorComments, false, false], label);
+    if (notice) assert.match(resolved.notice ?? '', notice, label);
+    else assert.equal(resolved.notice, undefined, label);
+    assert.equal(fs.readFileSync(path.join(localDir, 'config.json'), 'utf8'), content, `${label}: the file must not be rewritten`);
+  }
+});

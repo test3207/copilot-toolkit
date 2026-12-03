@@ -18,7 +18,7 @@ Every `providers/{name}.md` MUST contain these sections, in this order, with the
 | --- | --- |
 | `## Registry fields required` | List of registry keys the provider expects in the matched repo entry. Workflow Step 1 validates presence. |
 | `## getPrInfo` | Recipe to fetch PR metadata. MUST produce the standard `prInfo` object documented below. |
-| `## getThreads` | Recipe to fetch existing PR comments/threads. Used by workflow Step 2 to avoid duplicate comments. |
+| `## getThreads` | Recipe to fetch existing PR comments/threads. Used by workflow Step 2 to avoid duplicate comments; not run when `prior-comments` is `ignore` (clean mode). |
 | `## fileLinkTemplate` | Template string with `{path}`, `{startLine}`, `{endLine}` placeholders + concrete substitution example + handling rule for single-line refs. |
 | `## autoLinkForbiddenPatterns` | Table of `pattern` (regex) + `autoLinksTo` (what the host turns it into) + `safeReplacement` (what subagents should write instead). Workflow Step 9.1b loops through this list. |
 | `## postComment` | Recipe to POST the assembled `pr-comment.md` body to the PR. Prefer terminal-only paths (CLI or REST) so the body never re-enters main-agent context. |
