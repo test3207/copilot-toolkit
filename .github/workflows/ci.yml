@@ -51,4 +51,4 @@ jobs:
         with:
           node-version: 24
       - name: Tests
-        run: node --test install/init.test.mjs scripts/build.test.mjs scripts/preflight.test.mjs
+        run: node --test install/init.test.mjs scripts/build.test.mjs scripts/preflight.test.mjs scripts/helpers.test.mjs
