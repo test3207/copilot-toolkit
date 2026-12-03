@@ -24,7 +24,6 @@ description: What this agent does (shown in picker)
 tools: ['read', 'search']           # Only the tools this agent needs
 user-invokable: false                # true = appears in dropdown, false = subagent only
 # disable-model-invocation: false    # true = cannot be called as subagent
-# model: ['Claude Haiku 4.5 (copilot)']  # Optional: use cheaper model for focused tasks
 # agents: ['other-agent']            # Optional: restrict which subagents this agent can use
 ---
 
@@ -39,7 +38,7 @@ Instructions for the agent.
 | `user-invokable` | `true` | `false` = hidden from dropdown, subagent-only |
 | `disable-model-invocation` | `false` | `true` = cannot be invoked as subagent |
 | `agents` | `*` (all) | Restrict which subagents this agent can call |
-| `model` | inherits | Use cheaper/faster model for narrow tasks |
+| `model` | inherits | Leave unset in toolkit agents. A named model is not available to every consumer and is withdrawn over time; the agent then fails or silently runs on a model its prompt was not written for |
 
 ## Design Principles
 

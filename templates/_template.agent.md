@@ -6,7 +6,8 @@
 #   name                     - Agent name (default: filename)
 #   description              - Short description shown in picker
 #   tools                    - List of tools to enable (inherits from caller if omitted)
-#   model                    - Model to use (default: current selection)
+#   model                    - Model to use (default: the caller's model; leave unset,
+#                              a named model is not available to every consumer)
 #   user-invocable           - Show in agents dropdown (default: true)
 #   disable-model-invocation - Prevent being called as subagent (default: false)
 #   agents                   - Restrict which subagents this agent can use ('*' = all)
@@ -29,7 +30,6 @@
 #
 # Tips:
 #   - Give agents least-privilege tools (reviewer = read+search, not edit)
-#   - Use cheaper models for focused/narrow tasks
 #   - Subagents don't inherit conversation context — pass all needed info in prompt
 #   - Tell the agent what output format to return
 #
@@ -48,14 +48,6 @@
 #     name: feature-builder
 #     tools: ['read', 'edit', 'search', 'agent']
 #     agents: ['planner', 'implementer', 'reviewer']
-#     ---
-#
-#   Fast worker with cheaper model:
-#     ---
-#     name: formatter
-#     tools: ['read', 'edit']
-#     user-invokable: false
-#     model: ['Claude Haiku 4.5 (copilot)']
 #     ---
 #
 name: template-agent

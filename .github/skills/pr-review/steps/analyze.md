@@ -76,7 +76,7 @@ Output contract: WRITE full analysis to pr-review/{repo}/{prId}/sections/{file};
 | -------- | ---- | -------------------- |
 | **7a: pr-logic-reviewer** | code correctness (logic, why, corners, tests) | `20-logic.md` |
 | **7b: pr-impact-analyzer** | call chain + regression risk | `30-impact.md` |
-| **7c: pr-quality-checker** (Haiku 4.5) | similar code + smells | `40-quality.md` |
+| **7c: pr-quality-checker** | similar code + smells | `40-quality.md` |
 
 Each subagent returns a compact summary message. Main agent collects the 3 summaries -- nothing else. No re-reading of `content.json` blobs.
 
