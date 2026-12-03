@@ -378,6 +378,54 @@ test('lint-public matches a file without line breaks in windows, once per marker
   assert.ok(lines.every((line) => line === `${file}:1: ${marker}`), lines.find((line) => line !== `${file}:1: ${marker}`));
 });
 
+test('lint-public reports emoji by code point and leaves typographic characters alone', (context) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'toolkit-lint-public-'));
+  context.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  // Built from code points, so this file does not trip the gate it tests.
+  const [grinning, checkButton, star, selector, watch, check] = [0x1F600, 0x2705, 0x2B50, 0xFE0F, 0x231A, 0x2713].map((cp) => String.fromCodePoint(cp));
+  const marker = ['ms', 'azure'].join('');
+  const file = path.join(dir, 'doc.md');
+  fs.writeFileSync(file, [
+    'House style: an em dash \u2014, arrows \u2192 \u2194, a multiplication sign \u00d7, CJK \u4e2d and math \u2264.',
+    `Emoji: ${grinning} then ${marker} then ${checkButton}${star}, an arrow made emoji \u2197${selector}, a watch ${watch} and a check ${check}.`,
+  ].join('\n'));
+
+  const result = run('lint-public.mjs', ['--path', file]);
+  assert.equal(result.status, 1, result.stderr);
+  assert.deepEqual(result.stdout.trim().split(/\r?\n/), [
+    `${file}:2: emoji U+1F600`,
+    `${file}:2: ${marker}`,
+    `${file}:2: emoji U+2705`,
+    `${file}:2: emoji U+2B50`,
+    `${file}:2: emoji U+FE0F`,
+    `${file}:2: emoji U+231A`,
+    `${file}:2: emoji U+2713`,
+  ]);
+
+  // An emoji is exempted by the code point the gate prints, or by the character itself.
+  const allowed = run('lint-public.mjs', ['--path', file, '--allow-value', `U+1F600,u+2705,${star},U+FE0F,U+231A,U+2713,${marker}`]);
+  assert.equal(allowed.status, 0, allowed.stdout + allowed.stderr);
+});
+
+test('lint-public reports an emoji once when the first window ends inside or right before it', (context) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'toolkit-lint-public-'));
+  context.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  // A line of ASCII grows by whole reads until it passes WINDOW_CHARS; the first window then ends
+  // OVERLAP_CHARS before its length, which one 4-byte emoji (2 UTF-16 units) in it shortens by 2.
+  const chunk = lintPublicConstant('CHUNK_BYTES');
+  const reads = Math.floor(lintPublicConstant('WINDOW_CHARS') / chunk) + 1;
+  const windowEnd = reads * chunk - 2 - lintPublicConstant('OVERLAP_CHARS');
+  const grinning = String.fromCodePoint(0x1F600);
+  // Starting one unit before the end splits the pair across the cut; starting at the end defers it.
+  for (const start of [windowEnd - 1, windowEnd]) {
+    const file = path.join(dir, `split-${start}.json`);
+    fs.writeFileSync(file, `${'x'.repeat(start)}${grinning}${'y'.repeat(2 * chunk)}`);
+    const result = run('lint-public.mjs', ['--path', file]);
+    assert.equal(result.status, 1, result.stderr);
+    assert.deepEqual(result.stdout.trim().split(/\r?\n/), [`${file}:1: emoji U+1F600`], `emoji at ${start}`);
+  }
+});
+
 test('run-safe relays captured output unchanged and starts the stderr heading on a fresh line', (context) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'toolkit-run-safe-'));
   context.after(() => fs.rmSync(dir, { recursive: true, force: true }));

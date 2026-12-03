@@ -27,7 +27,7 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 24
-      - name: Host-marker drift gate
+      - name: Host-marker and emoji drift gate
         run: node scripts/lint-public.mjs --path .github,scripts,templates,install,INSTALL.md,README.md,plugin.json
       # Each gate reports on its own; one failure does not hide the next.
       - name: Recipe inline-shell gate

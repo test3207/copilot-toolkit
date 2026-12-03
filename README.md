@@ -43,7 +43,7 @@ loaded skill path is in `build/`. After source edits, explicitly run
 successful build. There is no watcher or automatic fetch/update.
 
 Before pushing a change, run the drift gate to catch any private /
-host-specific identifiers that snuck in:
+host-specific identifiers or emoji that snuck in:
 
 ```pwsh
 node scripts/lint-public.mjs --path .github,scripts,templates,install,INSTALL.md,README.md,plugin.json
@@ -54,7 +54,7 @@ node scripts/lint-recipes.mjs
 ```
 
 Run both as separate commands (so neither exit code masks the other); each must exit `0`.
-`lint-public.mjs` output = a host-marker leak to sanitize; `lint-recipes.mjs` output = a
+`lint-public.mjs` output = a host-marker leak to sanitize or an emoji to remove; `lint-recipes.mjs` output = a
 multi-step inline `pwsh`/`bash` block in a recipe file that
 must move to a `scripts/<name>.mjs` (tool-dev's "recipe glue = Node script" rule).
 The `--exclude` switch exists for documented exceptions only -- never use it to
