@@ -85,9 +85,11 @@ const toolkitPath = /(?<![\w./}-])(\{toolkit-root\}\/|<toolkit-root>\/|\.copilot
 // is searched again for the image's own link.
 const markdownLink = /!?\[((?:[^[\]]|\[[^[\]]*\](?:\([^()\s]*\))?)*)\]\(\s*(?:<([^>\n]*)>|((?:[^()\s]|\([^()\s]*\))+))(?:\s+(?:"[^"]*"|'[^']*'|\([^)]*\)))?\s*\)/g;
 // Reference definitions, [label]: target. A footnote ([^1]: text) is not a link.
-const referenceDefinition = /^ {0,3}\[(?!\^)[^\]]+\]:\s*(?:<([^>]*)>|(\S+))/;
-// A code span opens and closes with backtick runs of equal length (`x`, `` x ``).
-const codeSpan = /(`+)(?!`)[\s\S]*?[^`]\1(?!`)/g;
+// The destination may sit on the next line of the same paragraph.
+const referenceDefinition = /^ {0,3}\[(?!\^)[^\]]+\]:[ \t]*\n?[ \t]*(?:<([^>\n]*)>|(\S+))/gm;
+// A code span opens and closes with backtick runs of equal length (`x`, `` x ``). An opener after an
+// odd number of backslashes is a literal backtick; inside the span, backslashes are literal.
+const codeSpan = /(?<=(?:^|[^\\])(?:\\\\)*)(`+)(?!`)[\s\S]*?[^`]\1(?!`)/g;
 const placeholder = /[<>{}*$]|\.\.\./;
 const blockStart = /^\s*(?:[-*+]\s|\d+[.)]\s|#{1,6}\s|\|)/;
 const allowMarker = /<!--\s*lint-links:\s*allow\b/i;
@@ -153,10 +155,10 @@ function checkParagraph(file, paragraph, allowed) {
     }
   };
   linksIn(prose, 0);
-  prose.split('\n').forEach((text, offset) => {
-    const definition = text.match(referenceDefinition);
-    if (definition && !allowed.has(paragraph.first + offset)) checkLinkTarget(file, paragraph.first + offset + 1, definition[1] ?? definition[2]);
-  });
+  for (const definition of prose.matchAll(referenceDefinition)) {
+    const line = lineAt(definition.index);
+    if (!allowed.has(line)) checkLinkTarget(file, line + 1, definition[1] ?? definition[2]);
+  }
 }
 
 function checkToolkitPaths(file, line, lineNumber) {
@@ -187,7 +189,8 @@ for (const file of files) {
   };
   lines.forEach((line, index) => {
     const marked = index > 0 && allowMarker.test(lines[index - 1]);
-    const opener = line.match(/^\s*(`{3,}|~{3,})/);
+    // A fence may open inside a list item (- ```js).
+    const opener = line.match(/^\s*(?:(?:[-*+]|\d+[.)])\s+)?(`{3,}|~{3,})/);
     // A closing fence repeats the opener's character, at least as many times, with nothing after it.
     const fenceLine = Boolean(opener) && (fence === null || (opener[1].startsWith(fence) && line.trim() === opener[1]));
     const opening = fenceLine && fence === null;

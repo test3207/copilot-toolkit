@@ -697,6 +697,13 @@ test('lint-links reports missing link targets and toolkit paths that do not exis
     '- and a later item whose [link](missing-in-list.md) must still be checked `',
     '<!-- lint-links: allow a definition written later -->',
     '[later]: missing-allowed-definition.md',
+    'Escaped ticks: \\`[t](missing-escaped-tick.md)\\` are not a code span.',
+    '[g2]:',
+    '  missing-next-line.md',
+    '- ~~~markdown',
+    '  [example](missing-in-list-fence.md)',
+    '  ~~~',
+    'After the list fence: [z](missing-after-list-fence.md)',
     '```text',
     'An unclosed fence: [not checked](missing-in-open-fence.md), but {toolkit-root}/scripts/in-open-fence.mjs is',
   ].join('\n'));
@@ -731,7 +738,10 @@ test('lint-links reports missing link targets and toolkit paths that do not exis
     `${doc}:43: missing-link.md`,
     `${doc}:44: {toolkit-root}/scripts/lint-public.mjs`,
     `${doc}:48: missing-in-list.md`,
-    `${doc}:52: {toolkit-root}/scripts/in-open-fence.mjs`,
+    `${doc}:51: missing-escaped-tick.md`,
+    `${doc}:52: missing-next-line.md`,
+    `${doc}:57: missing-after-list-fence.md`,
+    `${doc}:59: {toolkit-root}/scripts/in-open-fence.mjs`,
   ]);
 
   assert.equal(run('lint-links.mjs', [path.join(dir, 'present.md')]).status, 0);
