@@ -99,6 +99,7 @@ After the generic header (name, path, tech, branch), the provider's block:
 | feature-gating | `TODO` |
 | icm-teams | `TODO` |
 | kusto | `TODO` |
+| publish-design | `false` |
 ```
 
 The orchestrator may append `monorepo`, `bot-identity-ids`, and other optional rows from user input.

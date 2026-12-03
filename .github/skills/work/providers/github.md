@@ -74,8 +74,10 @@ For each item: call `createItem({ ...item, parentId })` sequentially. Collect id
 ### `addComment(id, body)`
 
 ```bash
-gh issue comment <id> --repo <github-owner>/<github-repo> --body "<body>"
+gh issue comment <id> --repo <github-owner>/<github-repo> --body-file <markdown file>
 ```
+
+Write the body to a file under `tmp/work/<item-id>/` first (a spec is the file itself). GitHub rejects a comment over 65,536 characters; `gh` then exits non-zero.
 
 ### `linkPR(itemId, prUrl)`
 

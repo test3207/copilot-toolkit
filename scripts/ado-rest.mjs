@@ -24,7 +24,8 @@
 //     get-work-item     --id <id>                                      -> {id,type,title,body fields,parentId,...}
 //     create-work-item  --type <type> --title <t> --body-file <p> [--parent-id <id>] [--area-path <path>]
 //                                                                      -> {id,url}
-//     comment-work-item --id <id> --body-file <p>                      -> {commentId}
+//     comment-work-item --id <id> --body-file <p> [--format html|markdown]
+//                                                                      -> {commentId} (body is HTML by default)
 //     link-pr           --id <id> --pr-id <id>                         -> {linked,alreadyLinked}
 //                       (the pull request must be in the same org as the work item)
 //
@@ -50,7 +51,7 @@ class ExitError extends Error {
 function fail(code, msg) { throw new ExitError(code, msg); }
 
 const STRING_OPTIONS = ['org', 'project', 'repo-guid', 'pr-id', 'repo-name', 'body-file', 'out', 'api-version', 'resource-guid',
-  'source', 'target', 'title', 'id', 'type', 'parent-id', 'area-path'];
+  'source', 'target', 'title', 'id', 'type', 'parent-id', 'area-path', 'format'];
 
 function parseArgs(argv) {
   let parsed;
@@ -147,6 +148,10 @@ async function main() {
     if (opts[key] !== undefined && !/^\d+$/.test(opts[key])) fail(2, `--${key} must be a number, got "${opts[key]}"`);
   }
   if (!/^[A-Za-z0-9-]+$/.test(org)) fail(2, `--org must be an organization name, got "${org}"`);
+  if (opts.format !== undefined) {
+    if (op !== 'comment-work-item') fail(2, `--format applies only to comment-work-item`);
+    if (!['html', 'markdown'].includes(opts.format)) fail(2, `--format must be html or markdown, got "${opts.format}"`);
+  }
   let body;
   if (opts['body-file']) {
     try { body = readFileSync(opts['body-file'], 'utf8'); } catch (e) { fail(2, `cannot read --body-file ${opts['body-file']}: ${e.message}`); }
@@ -258,7 +263,9 @@ async function main() {
       return;
     }
     case 'comment-work-item': {
-      const r = await adoFetch(`${workItemsBase}/${opts.id}/comments?api-version=${COMMENTS_API}`, token,
+      // Without format the service stores the text as HTML, which is what every caller sent before --format existed.
+      const format = opts.format === 'markdown' ? 'format=markdown&' : '';
+      const r = await adoFetch(`${workItemsBase}/${opts.id}/comments?${format}api-version=${COMMENTS_API}`, token,
         { method: 'POST', body: JSON.stringify({ text: readBody() }) });
       output({ commentId: r.id }, opts.out);
       return;
