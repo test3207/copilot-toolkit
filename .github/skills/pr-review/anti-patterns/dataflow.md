@@ -31,7 +31,7 @@ Boundaries: passed to an external API, written into a config/property bag, used 
 
    If any access grant's scope identifier and the corresponding consumer's target identifier can differ for the same logical resource, flag as Bug (potential), severity High.
 
-2. Read side -- for each new lookup / query / comparison, trace the key back to where it was built (often unchanged code) and forward to where the stored value was written, then compare representations:
+2. Read side -- for each new lookup / query / comparison / parse, trace the key back to where it was built (often unchanged code) and forward to where the stored value was written, then compare representations:
 
    | Logical value | Representation on read | Representation stored | Transforms applied between them | Match? |
    | ------------- | ---------------------- | --------------------- | ------------------------------- | ------ |

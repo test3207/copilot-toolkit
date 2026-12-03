@@ -70,7 +70,7 @@ A consumer-owned file at the **reviewed repo's** root, used only in derive mode 
   "tenant": "<tenant-guid>",        // sovereign-cloud tenant (not derivable)
   "target-branch": "main",          // override; normally taken from the PR object
   "coding-standards": ["common.md", "typescript.md"],  // override language autodetect
-  "anti-pattern-allowlist": ["semantic.md", "control-flow.md"],  // restrict groups
+  "anti-pattern-allowlist": ["semantic.md", "control-flow.md"],  // restrict groups (naming semantic.md also loads dataflow.md)
   "pr-template": ".github/pull_request_template.md",   // enable template checks
   "worktree": {                     // OPT-IN worktree enrichment (TRUSTED repos only; default OFF)
     "submodules": false,            // false | true | "recursive" — `git submodule update --init [--recursive]` in the worktree

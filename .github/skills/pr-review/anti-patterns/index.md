@@ -65,7 +65,7 @@ The core groups above are language-agnostic and apply to any repo. Language-spec
 | `.cs` | `lang/csharp.md` (not shipped yet — no-op) |
 | `.py` | `lang/python.md` (not shipped yet — no-op) |
 
-**Resolution precedence**: if the consumer's registry entry / `.github/pr-review.json` declares an explicit `anti-pattern-allowlist`, that wins (registry mode — unchanged behavior). Otherwise the language is auto-detected from the diff (derive mode). A mixed-language diff loads every matching pack.
+**Resolution precedence** (an explicit `anti-pattern-allowlist` wins over detection) is defined with the loading triggers in [steps/analyze.md](../steps/analyze.md) Step 6.
 
 ## Conditional Loading (Step 6)
 
@@ -73,7 +73,7 @@ The main agent decides which group files each subagent reads, from the diff's tr
 
 ## Adding New Patterns
 
-1. Pick the right group file (or create a new one if no group fits and it would have 2+ patterns)
+1. Pick the right group file (or create a new one if no group fits and it would have 2+ patterns, or when splitting a group that outgrew its budget, as `dataflow.md` was split from `semantic.md`)
 2. Add entry using the template: Severity, Applies when, What looks safe, What breaks, Detection, Example, Prior art
 3. Add row to Quick Index above with the group link
 4. If group file exceeds ~120 lines, split it
