@@ -33,6 +33,9 @@ jobs:
       - name: Recipe inline-shell gate
         if: ${{ !cancelled() }}
         run: node scripts/lint-recipes.mjs .github
+      - name: Link-target gate
+        if: ${{ !cancelled() }}
+        run: node scripts/lint-links.mjs
       - name: Build
         if: ${{ !cancelled() }}
         run: node scripts/build.mjs

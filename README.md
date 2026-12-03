@@ -13,7 +13,7 @@ License: MIT.
 | `.github/skills/<tool>/SKILL.md` | Skill authoring source; execution uses the explicit build under `build/skills/`. The slash commands `/dep-audit`, `/pr-review`, `/work`, `/tool-dev` and `/onboard-repo` are user-invocable skills that resolve their own input; no prompt files are shipped. |
 | `.github/agents/<name>.agent.md` | Subagent authoring source; execution uses `build/agents/`. Outside a `.github/agents` folder VS Code only discovers `*.agent.md`, so keep the suffix. |
 | `plugin.json` | Plugin manifest, copied to `build/plugin.json`. |
-| `scripts/` | Helper scripts, all Node. The two gates are `lint-public.mjs` and `lint-recipes.mjs`; see Contributing. |
+| `scripts/` | Helper scripts, all Node. The gates are `lint-public.mjs`, `lint-recipes.mjs` and `lint-links.mjs`; see Contributing. |
 | `templates/` | Starter files (`template-skill/`, `_template.agent.md`, `copilot-instructions.template.md`). |
 | `install/` | Shared init (`init.mjs`), package validation and activation (`runtime.mjs`), pinned JSONC parser, and tests. See `INSTALL.md`. |
 | `build/` | Locally ignored, validated runtime snapshot with raw-byte provenance. It is a plugin: `plugin.json`, `skills/`, `agents/`, `scripts/` and `templates/`. No source fallback. |
@@ -53,10 +53,16 @@ node scripts/lint-public.mjs --path .github,scripts,templates,install,INSTALL.md
 node scripts/lint-recipes.mjs
 ```
 
-Run both as separate commands (so neither exit code masks the other); each must exit `0`.
+```pwsh
+node scripts/lint-links.mjs
+```
+
+Run each as a separate command (so no exit code masks another); each must exit `0`.
 `lint-public.mjs` output = a host-marker leak to sanitize or an emoji to remove; `lint-recipes.mjs` output = a
 multi-step inline `pwsh`/`bash` block in a recipe file that
-must move to a `scripts/<name>.mjs` (tool-dev's "recipe glue = Node script" rule).
+must move to a `scripts/<name>.mjs` (tool-dev's "recipe glue = Node script" rule);
+`lint-links.mjs` output = a markdown link or toolkit path naming a file that does not exist
+(or, for `{toolkit-root}/...`, does not ship).
 The `--exclude` switch exists for documented exceptions only -- never use it to
 silence a real leak.
 
@@ -127,10 +133,13 @@ PRs welcome. Every PR that touches `.github/skills/`, `.github/agents/`,
 1. Pass `node scripts/lint-public.mjs --path .github,scripts,templates,install,INSTALL.md,README.md,plugin.json`
    (exit `0`, no `--exclude`) AND `node scripts/lint-recipes.mjs` (exit `0`) — the latter
    fails on multi-step inline `pwsh`/`bash` in recipe files ("recipe glue = Node script" rule).
+   Also pass `node scripts/lint-links.mjs` (exit `0`): every markdown link target and toolkit
+   path exists, a relative link in a shipped file lands on a shipped file, and a
+   `{toolkit-root}/` path names a shipped file.
 2. Keep documentation generic (placeholder org / repo / tenant names).
 3. Update the relevant `SKILL.md` if behavior changes.
 
-CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs both gates, the build
+CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs the three gates, the build
 (`node scripts/build.mjs`) and the tests (`node --test install/init.test.mjs scripts/build.test.mjs scripts/preflight.test.mjs scripts/helpers.test.mjs`)
 on Windows and Linux for every pull request and every push to `main`.
 
