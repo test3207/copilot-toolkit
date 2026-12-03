@@ -987,6 +987,16 @@ test('kusto-rest reads the primary result, caps its rows and explains a refused 
   assert.equal(rendered.trimEnd().split('\n').length, result.rows.length + 2);
   assert.throws(() => kusto.primaryResult({}, 2), { code: 4 });
 
+  // HTTP 200 with incomplete rows: a limit hit is reported in Exceptions, an error in the QueryStatus table.
+  kusto.assertComplete(response);
+  const status = (severity) => ({ Tables: [response.Tables[0], {
+    Columns: [{ ColumnName: 'Severity' }, { ColumnName: 'StatusDescription' }], Rows: [[4, 'Query completed successfully'], [severity, 'Low memory condition']],
+  }] });
+  kusto.assertComplete(status(3));
+  assert.throws(() => kusto.assertComplete(status(2)), { code: 4, message: /did not complete.*Low memory condition/ });
+  assert.throws(() => kusto.assertComplete({ ...response, Exceptions: [{ error: { message: 'exceed the set limit of 500000 records' } }] }),
+    { code: 4, message: /did not complete.*500000 records/ });
+
   assert.match(kusto.httpError(401, '{"error":{"@message":"expired"}}', 'https://c.example'), /HTTP 401 .*az login[\s\S]*expired/);
   assert.match(kusto.httpError(403, '{"error":{"message":"denied"}}', 'https://c.example'), /not authorized on this cluster or database[\s\S]*denied/);
   assert.match(kusto.httpError(400, 'plain text', 'https://c.example'), /HTTP 400 from https:\/\/c\.example\.\nplain text/);

@@ -25,7 +25,8 @@
 // stdout = { columns: [{ name, type }], rowCount, truncated, rows: [[...]] }, one row per line; with --out the
 // JSON goes to the file (path logged to stderr). rowCount counts every row the cluster returned; truncated
 // says whether rows holds fewer.
-// Exit codes: 0 ok | 2 usage error | 3 auth (no az token) | 4 HTTP or network error, or a reply that is not a result.
+// Exit codes: 0 ok | 2 usage error | 3 auth (no az token) | 4 HTTP or network error, a reply that is not a result,
+//   or a query that did not complete (a limit or a partial failure; its rows would be incomplete).
 
 import { execSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
@@ -69,6 +70,24 @@ export function clusterOrigin(value) {
 export function isControlCommand(kql) {
   const code = kql.replace(/^\uFEFF/, '').split(/\r?\n/).map((line) => line.trim()).filter((line) => line && !line.startsWith('//'));
   return code.length > 0 && code[0].startsWith('.');
+}
+
+// A query that hit a limit or failed part-way still answers HTTP 200: the rows it returned are incomplete,
+// and the reason is in a top-level Exceptions list or in a QueryStatus row with severity Error or worse
+// (0 critical .. 2 error, 3 warning, 4 info). Report it instead of the rows.
+export function assertComplete(response) {
+  const exceptions = Array.isArray(response?.Exceptions) ? response.Exceptions : [];
+  const describe = (e) => (typeof e === 'string' ? e : e?.error?.['@message'] || e?.error?.message || JSON.stringify(e));
+  if (exceptions.length) fail(4, `the query did not complete, so its rows are incomplete: ${describe(exceptions[0]).slice(0, 800)}`);
+  const tables = Array.isArray(response?.Tables) ? response.Tables : [];
+  for (const table of tables) {
+    const names = (table.Columns || []).map((c) => c.ColumnName);
+    const severity = names.indexOf('Severity');
+    const description = names.indexOf('StatusDescription');
+    if (severity < 0 || description < 0) continue;
+    const failed = (table.Rows || []).find((row) => typeof row[severity] === 'number' && row[severity] <= 2);
+    if (failed) fail(4, `the query did not complete, so its rows are incomplete: ${String(failed[description]).slice(0, 800)}`);
+  }
 }
 
 // The first table of a v1 response is the primary result; later tables are status and table-of-contents.
@@ -125,7 +144,11 @@ async function kustoFetch(origin, endpoint, db, csl, token) {
   } catch (e) {
     return fail(4, `${e.name === 'TimeoutError' ? `no reply within ${REQUEST_TIMEOUT_MS / 1000} s` : `network error: ${e.message}`} calling ${url}`);
   }
-  const text = await res.text();
+  let text;
+  // The body arrives after fetch resolves, so a reset or the timeout can still strike here.
+  try { text = await res.text(); } catch (e) {
+    return fail(4, `${e.name === 'TimeoutError' ? `no complete reply within ${REQUEST_TIMEOUT_MS / 1000} s` : `network error: ${e.message}`} reading the reply from ${url}`);
+  }
   if (!res.ok) return fail(4, httpError(res.status, text, origin));
   try { return JSON.parse(text); } catch { return fail(4, `${origin} returned non-JSON (status ${res.status})`); }
 }
@@ -193,6 +216,7 @@ async function main() {
 
   const token = getToken(resource);
   const response = await kustoFetch(origin, endpoint, opts.db, csl, token);
+  assertComplete(response);
   output(primaryResult(response, maxRows), opts.out);
 }
 

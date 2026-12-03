@@ -151,7 +151,7 @@ or `show databases --cluster <cluster>`. The script is read-only: it refuses a c
 starts with `.`). Use only clusters the registry names. It signs in through `az` with the cluster URL as
 the token audience: exit 3 means `az` is not signed in; exit 4 with HTTP 401 means the token was refused
 (`az login` to the cluster's tenant), HTTP 403 means signed in but not authorized on that cluster or
-database. Without a cluster in the registry there is no Kusto step; say so and continue with the other
+database, and "did not complete" means the query hit a limit and its rows would be incomplete: narrow it. Without a cluster in the registry there is no Kusto step; say so and continue with the other
 inputs.
 
 **Important: read the source's `Semantics` note before drawing conclusions.** Some sources (e.g. `synthetic-runner`) are internal probe results, NOT real user traffic — do not use their row counts to estimate user impact.
