@@ -290,3 +290,113 @@ test('parse-input reads its input from the parser, so -- ends the options', () =
   assert.equal(result.status, 0, result.stderr);
   assert.deepEqual(JSON.parse(result.stdout), { type: 'unknown', id: '42' });
 });
+
+// Read from the script, so the boundary cases keep landing on boundaries if the sizes change.
+function lintPublicConstant(name) {
+  const source = fs.readFileSync(script('lint-public.mjs'), 'utf8');
+  const literal = source.match(new RegExp(`const ${name} = ([\\d *]+);`));
+  assert.ok(literal, `${name} not found in lint-public.mjs`);
+  return literal[1].split('*').reduce((product, factor) => product * Number(factor), 1);
+}
+
+test('lint-public streams every encoding it detects, across read boundaries, and counts lines like File.ReadLines', (context) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'toolkit-lint-public-'));
+  context.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  // Built at run time, so this file does not trip the gate it tests.
+  const marker = ['ms', 'azure'].join('');
+  const utf16be = (text) => Buffer.from(text, 'utf16le').swap16();
+  const utf32 = (text, littleEndian) => Buffer.concat([...text].map((character) => {
+    const unit = Buffer.alloc(4);
+    if (littleEndian) unit.writeUInt32LE(character.codePointAt(0));
+    else unit.writeUInt32BE(character.codePointAt(0));
+    return unit;
+  }));
+  const body = `first\r\nsecond ${marker}\n`;
+  const chunk = lintPublicConstant('CHUNK_BYTES');
+  // UTF-8: a CRLF split across the first read boundary, a three-byte character across the second
+  // and the marker across the third.
+  let utf8 = `${'x'.repeat(chunk - 1)}\r\n`;
+  utf8 += `${'y'.repeat(2 * chunk - 1 - Buffer.byteLength(utf8))}\u4e2d${marker}\n`;
+  utf8 += `${'z'.repeat(3 * chunk - 3 - Buffer.byteLength(utf8))}${marker}\n`;
+  // UTF-16 BE after its 2-byte BOM: a surrogate pair split across the first read boundary, the
+  // marker across the second.
+  const astral = String.fromCodePoint(0x20000);
+  let utf16 = `${'x'.repeat(chunk / 2 - 2)}${astral}`;
+  utf16 += `${'y'.repeat(chunk - 1 - 3 - utf16.length)}${marker}\n${marker}`;
+  // UTF-32 LE after its 4-byte BOM: the marker split across the first read boundary.
+  const utf32Text = `${'x'.repeat(chunk / 4 - 1 - 3)}${marker}\n${marker}`;
+  const files = {
+    'utf8-bom.md': [Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from(body)]), [2]],
+    'utf16le-bom.md': [Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from(body, 'utf16le')]), [2]],
+    'utf16be-bom.md': [Buffer.concat([Buffer.from([0xfe, 0xff]), utf16be(body)]), [2]],
+    'utf32le-bom.md': [Buffer.concat([Buffer.from([0xff, 0xfe, 0, 0]), utf32(body, true)]), [2]],
+    'utf32be-bom.md': [Buffer.concat([Buffer.from([0, 0, 0xfe, 0xff]), utf32(body, false)]), [2]],
+    'utf16le-no-bom.md': [Buffer.from(body, 'utf16le'), [2]],
+    'utf16be-no-bom.md': [utf16be(body), [2]],
+    'lone-cr-no-final-newline.md': [Buffer.from(`a\rb\r${marker}`), [3]],
+    'large-utf8.md': [Buffer.from(utf8), [2, 3]],
+    'large-utf16be.md': [Buffer.concat([Buffer.from([0xfe, 0xff]), utf16be(utf16)]), [1, 2]],
+    'large-utf32le.md': [Buffer.concat([Buffer.from([0xff, 0xfe, 0, 0]), utf32(utf32Text, true)]), [1, 2]],
+    // A lone CR as the last byte of a read, followed by something other than LF.
+    'cr-at-boundary.md': [Buffer.from(`${'a'.repeat(chunk - 1)}\rb${marker}`), [2]],
+    // A CR as the last byte of a file that ends exactly on a read boundary.
+    'cr-at-end-of-full-read.md': [Buffer.from(`${marker}${'c'.repeat(chunk - marker.length - 1)}\r`), [1]],
+  };
+  for (const [name, [bytes]] of Object.entries(files)) fs.writeFileSync(path.join(dir, name), bytes);
+  fs.mkdirSync(path.join(dir, 'sub'));
+  fs.writeFileSync(path.join(dir, 'sub', 'nested.md'), marker);
+
+  const result = run('lint-public.mjs', ['--path', dir]);
+  assert.equal(result.status, 1, result.stderr);
+  const lines = result.stdout.trim().split(/\r?\n/);
+  // Files before subdirectories; readdir order within a directory differs between platforms.
+  assert.equal(lines.at(-1), `${path.join(dir, 'sub', 'nested.md')}:1: ${marker}`);
+  const expected = Object.entries(files).flatMap(([name, [, hits]]) => hits.map((line) => `${path.join(dir, name)}:${line}: ${marker}`));
+  assert.deepEqual(lines.slice(0, -1).sort(), expected.sort());
+});
+
+test('lint-public matches a file without line breaks in windows, once per marker', (context) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'toolkit-lint-public-'));
+  context.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const marker = ['ms', 'azure'].join('');
+  const file = path.join(dir, 'minified.json');
+  const fd = fs.openSync(file, 'w');
+  // Dense markers for longer than several windows, so some of them straddle a window's end. (A file
+  // past V8's string limit, about 512 MiB, is what crashed the unwindowed gate; too big to write here.)
+  const markers = Math.ceil((3 * lintPublicConstant('WINDOW_CHARS')) / 1003);
+  fs.writeSync(fd, `${'x'.repeat(996)}${marker}`.repeat(markers));
+  fs.writeSync(fd, `${'y'.repeat(100000)}${marker}`);
+  fs.closeSync(fd);
+
+  const result = spawnSync(process.execPath, [script('lint-public.mjs'), '--path', file], {
+    encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 120000, windowsHide: true, maxBuffer: 16 * 1024 * 1024,
+  });
+  assert.ifError(result.error);
+  assert.equal(result.status, 1, result.stderr.slice(-2000));
+  const lines = result.stdout.trim().split(/\r?\n/);
+  assert.equal(lines.length, markers + 1);
+  assert.ok(lines.every((line) => line === `${file}:1: ${marker}`), lines.find((line) => line !== `${file}:1: ${marker}`));
+});
+
+test('run-safe relays captured output unchanged and starts the stderr heading on a fresh line', (context) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'toolkit-run-safe-'));
+  context.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const large = 'o'.repeat(3 * 1024 * 1024);
+  for (const [name, stdout, stderr, expected] of [
+    ['large stdout without a final newline', large, 'warn', `${large}\n--- stderr ---\nwarn`],
+    ['stdout ending in a newline', 'out\n', 'warn', 'out\n--- stderr ---\nwarn'],
+    ['empty stdout', '', 'warn', '--- stderr ---\nwarn'],
+    ['no stderr', 'only\n', '', 'only\n'],
+  ]) {
+    const child = path.join(dir, `${name.replace(/\W+/g, '-')}.mjs`);
+    fs.writeFileSync(child, `process.stdout.write(${JSON.stringify(stdout)});\nprocess.stderr.write(${JSON.stringify(stderr)});\nprocess.exitCode = 1;\n`);
+    const result = spawnSync(process.execPath, [script('run-safe.mjs'), '--command', `node "${child}"`, '--timeout-sec', '120'], {
+      encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 150000, windowsHide: true, maxBuffer: 4 * large.length,
+    });
+    assert.ifError(result.error);
+    // pwsh -Command reports any failing native command as 1, so 1 is the code both shells relay.
+    assert.equal(result.status, 1, `${name}: ${result.stderr}`);
+    assert.equal(result.stdout.length, expected.length, name);
+    assert.ok(result.stdout === expected, `${name}: relayed output differs`);
+  }
+});

@@ -32,6 +32,7 @@ import { spawn, execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { pipeline } from 'node:stream/promises';
 import { parseCli, UsageError } from './cli-args.mjs';
 
 function usage(message) {
@@ -214,7 +215,40 @@ child.on('error', (err) => {
   process.exitCode = 2;
 });
 
-child.on('close', (code, signal) => {
+function lastByte(file, size) {
+  const fd = fs.openSync(file, 'r');
+  try {
+    const buf = Buffer.alloc(1);
+    fs.readSync(fd, buf, 0, 1, size - 1);
+    return buf[0];
+  } finally {
+    fs.closeSync(fd);
+  }
+}
+
+// Relays the first `size` bytes. A background grandchild may still append after the child exits;
+// bounding the read keeps what is relayed equal to what the separator check below looked at.
+async function relay(file, size) {
+  if (size === 0) return;
+  await pipeline(fs.createReadStream(file, { start: 0, end: size - 1 }), process.stdout, { end: false });
+}
+
+// Stream the captured files rather than loading them: this wraps arbitrary commands, and a large
+// `git show` must not exhaust the heap. Bytes pass through unchanged.
+async function relayCaptured() {
+  const outSize = fs.statSync(outputFile).size;
+  const errSize = fs.statSync(errFile).size;
+  await relay(outputFile, outSize);
+  if (errSize === 0) return;
+  // The PowerShell version wrote this block with Write-Host, i.e. to stdout and always on a fresh
+  // line. Keep both, so a caller redirecting stdout to a file still captures stderr and the heading
+  // never runs into the last line of stdout.
+  const sep = outSize > 0 && lastByte(outputFile, outSize) !== 0x0a ? '\n' : '';
+  process.stdout.write(`${sep}--- stderr ---\n`);
+  await relay(errFile, errSize);
+}
+
+child.on('close', async (code, signal) => {
   if (errored) return;
   clearTimeout(timer);
 
@@ -236,16 +270,7 @@ child.on('close', (code, signal) => {
     if (captured) {
       try { fs.closeSync(outFd); } catch { /* already closed */ }
       try { fs.closeSync(errFd); } catch { /* already closed */ }
-      const outText = fs.readFileSync(outputFile, 'utf8');
-      process.stdout.write(outText);
-      const errText = fs.readFileSync(errFile, 'utf8');
-      if (errText.length > 0) {
-        // The PowerShell version wrote this block with Write-Host, i.e. to stdout and always on a
-        // fresh line. Keep both, so a caller redirecting stdout to a file still captures stderr and
-        // the heading never runs into the last line of stdout.
-        const sep = outText.length > 0 && !outText.endsWith('\n') ? '\n' : '';
-        process.stdout.write(`${sep}--- stderr ---\n${errText}`);
-      }
+      await relayCaptured();
     }
   } catch (e) {
     // Losing the output must not also lose the child's status or leak the temp directory.
