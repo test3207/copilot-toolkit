@@ -8,6 +8,32 @@ Both validators run in a **single parallel `runSubagent` block**:
 `work-closure-direction-validator` AND `work-closure-detail-validator`. They do
 not see each other's output, which is deliberate.
 
+## Record what actually changed
+
+Before dispatching the validators, compare the working tree with the snapshots
+[shared.md](./shared.md) Implement step 2 took:
+
+`node "{toolkit-root}/scripts/work-snapshot.mjs" diff --repo-path <repo-path> --base tmp/work/<item-id>/snapshot-base.json --round-base tmp/work/<item-id>/snapshot-round.json --out-dir tmp/work/<item-id> --exclude metrics/work/<item-id>`
+
+It writes the full patch since the handoff to `tmp/work/<item-id>/diff.txt` and
+prints `changed` (every file changed since the handoff) and `roundChanged` (only
+what the latest dispatch changed), each as `[{ status, path, from? }]`,
+workspace-relative like the arguments. `from` is the old path of a rename.
+Changes that were already in the working tree before the handoff are not in it,
+and new untracked files are. Run it before every validation round, including
+after an auto-bounce.
+
+If a snapshot is missing or the diff fails (exit 1 or 2), STOP and Surface to
+user with the error. Do not quietly fall back to the implementer's table: it is
+the record this step exists to check. The user may choose to run validation on
+the implementer's table anyway, marked unverified, or to restart the
+implementation from a fresh snapshot.
+
+What the snapshot cannot see: gitignored files, the contents of a nested
+submodule (only its commit pointer), and the difference between the
+implementer's edits and edits the user made in the same tree meanwhile, which
+appear as the implementer's.
+
 ## Inputs
 
 | Input | Value |
@@ -18,11 +44,13 @@ not see each other's output, which is deliberate.
 | `outputDir` | `tmp/work/<item-id>/` |
 | `request` | the original user request that led to this work item |
 | `implementerSummary` | the verbatim summary just returned |
-| `changedPaths` | file list from the implementer summary's "Files Modified" table |
+| `changedPaths` | every `changed` entry from `work-snapshot.mjs diff`, as `<status> <path>` (`R <from> -> <path>` for a rename) |
+| `roundChangedPaths` | detail validator only; every `roundChanged` entry, same form |
+| `diffFile` | `tmp/work/<item-id>/diff.txt` |
 | `oldForms` | detail validator only, optional but strongly recommended; the **Old form replaced** column from the spec's Touch Points |
 | `scope` | `all-changes-since-handoff` |
 
-### Why these four carry conditions
+### Why these inputs carry conditions
 
 **`repo-path`** — Bounds every search the validators run; without it they grep
 the whole workspace and report hits in sibling repos as missed edits.
@@ -40,15 +68,20 @@ the whole repo (e.g. "every `v1.x.y` literal in the tree is fictional" must say
 intentionally carry their own version literals).
 
 **`oldForms`** — copy the **Old form replaced** column from the spec's Touch
-Points. `changedPaths` carries only final-state paths, so without this the detail
+Points. `changedPaths` and the diff show a renamed file, but not a renamed symbol
+or a relocated version literal inside an edited one, so without this the detail
 validator has to guess what was renamed — and a rename it never identifies
 produces zero checks that read as a clean result. The direction validator does
 not take this input; it runs no mandatory checks.
 
-Why the caller supplies this instead of the validators deriving it from a diff:
-both hold `read` / `search` only, by design — no `execute`, so no git history —
-and a diff would show a changed file without surfacing a renamed symbol or a
-relocated version literal anyway.
+**`changedPaths`, `roundChangedPaths` and `diffFile`** — the validators hold
+`read` / `search` only, so they cannot run git themselves. The snapshot diff is
+the record of what changed that does not depend on the implementer reporting
+it. The detail validator compares `roundChangedPaths` with the "Files Modified"
+table of the summary just returned: that table covers only the latest dispatch,
+so comparing it with everything since the handoff would flag every earlier
+round's files after an auto-bounce. A file the implementer edited but left out
+of its table is reported as an omission.
 
 ## Reading the results
 
