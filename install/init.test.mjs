@@ -697,6 +697,8 @@ test('diagnostics bound probes, never expose captured credentials, and remain wa
   assert.equal(result.budgetMs, 15000);
   assert.doesNotMatch(JSON.stringify(result), /secret-do-not-log/);
   assert.ok(calls.every(call => call.options.timeout <= 5000 && call.options.stdio[0] === 'ignore'));
+  // A process a probe leaves behind must not hold a consumer directory open.
+  assert.ok(calls.every(call => call.options.cwd === os.tmpdir() && call.options.env.AZURE_CORE_COLLECT_TELEMETRY === 'false'));
   assert.ok(calls.every(call => !call.args.includes('login') && !call.args.includes('get-access-token')));
   const options = await fixture(context);
   const initialized = await initialize({ ...options, diagnose() { throw new Error('optional failure'); } });

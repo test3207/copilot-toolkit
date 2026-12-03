@@ -1,6 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { activateRuntime, validatePackage, validateActiveRuntime, validateVendor, safePath, readBytes, writeBytes } from './runtime.mjs';
@@ -188,10 +189,13 @@ export function diagnostics({ probe = spawnSync } = {}) {
     if (Date.now() >= deadline) return null;
     const invocation = probeInvocation(full, args);
     if (!invocation) return null;
+    // A probe can leave a process behind (a timed-out shim's child, az's telemetry uploader). Running
+    // it from the temporary directory keeps such a process from pinning the consumer directory on Windows.
     const result = probe(invocation.command, invocation.args, { timeout: Math.max(1, Math.min(5000, deadline - Date.now())),
-      encoding: 'utf8', maxBuffer: 65536, windowsHide: true, windowsVerbatimArguments: invocation.verbatim,
+      cwd: os.tmpdir(), encoding: 'utf8', maxBuffer: 65536, windowsHide: true, windowsVerbatimArguments: invocation.verbatim,
       stdio: ['ignore', 'pipe', 'pipe'],
-      env: { ...process.env, GIT_TERMINAL_PROMPT: '0', GH_PROMPT_DISABLED: '1', AZURE_CORE_ONLY_SHOW_ERRORS: 'true' } });
+      env: { ...process.env, GIT_TERMINAL_PROMPT: '0', GH_PROMPT_DISABLED: '1', AZURE_CORE_ONLY_SHOW_ERRORS: 'true',
+        AZURE_CORE_COLLECT_TELEMETRY: 'false' } });
     return !result.error && result.status === 0 ? result.stdout : null;
   }
   for (const name of ['git', process.platform === 'win32' ? 'pwsh' : 'sh', 'gh', 'az']) {
