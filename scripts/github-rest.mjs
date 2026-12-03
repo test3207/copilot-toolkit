@@ -225,7 +225,7 @@ async function main() {
     case 'list-prs': {
       let prs;
       if (useGh) {
-        prs = JSON.parse(tryExec(`gh pr list --repo ${repoFlag} --author @me --state open --limit 100 --json number,title,createdAt,isDraft,headRefName,baseRefName`))
+        prs = JSON.parse(tryExec(`gh pr list --repo ${repoFlag} --author @me --state open --limit 1000 --json number,title,createdAt,isDraft,headRefName,baseRefName`))
           .map((p) => ({ id: p.number, title: p.title, created: p.createdAt, isDraft: p.isDraft, sourceBranch: p.headRefName, targetBranch: p.baseRefName }));
       } else {
         const me = await ghFetch(`${apiBase(host)}/user`);
