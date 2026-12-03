@@ -121,7 +121,7 @@ After all edits, run `npm install` in each affected location to refresh the lock
 2. Create a branch and commit all changes (`package.json` + lockfiles + any pipeline / runtime-version files touched).
 3. Check the CI pipeline's Node version — if local `npm` major differs from the version CI's Node ships, flag for pipeline update.
 4. List risk items that need manual testing (cross-major overrides).
-5. Track PR / testing status using todo for handoff.
+5. State the PR / testing status in the handoff.
 6. Suggest PR description text.
 
 ## Registry usage

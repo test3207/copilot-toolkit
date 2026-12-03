@@ -27,9 +27,9 @@ This skill is its own entry point: `/tool-dev <action> <name> [user request text
 - `name` — tool name.
 - `user request text` — the freeform sentence after `/tool-dev <action> <name>`, plus any PR / WI / comment the user attached (used by the Confirm Design Gate to classify update intent, not the `action` word alone).
 
-## **WARNING**: Todo-Driven Execution
+## **WARNING**: Run Every Step
 
-**BEFORE any file write, tool call, or terminal command, you MUST create a todo list using `manage_todo_list` that mirrors the chosen action's step list verbatim (For "create": 6 steps; For "update": 6 steps; For "review": 7 steps).** Mark in-progress → completed one at a time. The task is done **only when every todo is completed** — do not stop after the last code edit. No exceptions.
+**Run every step of the chosen action's list below, in order (For "create": 6 steps; For "update": 6 steps; For "review": 7 steps).** The task is done only when the last step's outcome holds — for "update", an open PR — so do not stop after the last code edit. A todo list is optional: keep one when it helps or the user asks for it, but no step waits on it, and a ticked-off checklist is not the completion criterion.
 
 ## Rules
 

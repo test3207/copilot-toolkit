@@ -109,17 +109,15 @@ Orchestration entry point is [workflow.md](./workflow.md); it indexes three step
 - `decision.md` — main agent reads in Step 8 for verdict + Action Items gates.
 - `tags.md` — canonical Action-Item tag taxonomy; the tag allowlist is inlined into each producer's output-format section, so subagents need not load `tags.md` in full. Consumers (finalize / decision / reference / rules / anti-patterns) point to it for tag meaning, sort, and rendering.
 
-## Todo-Driven Execution
-
-**BEFORE any review action, create a todo list using `manage_todo_list`.**
+## Step-by-Step Execution
 
 ```
 1. Read workflow.md to get the orchestrator + step file index.
-2. Create todo list with ALL steps 0–9 from the Flow Summary (one todo per step / sub-step).
-3. Before each step's todo, read the matching step file (steps/prep.md / steps/analyze.md / steps/finalize.md) if not yet loaded.
-4. Execute steps ONE BY ONE, marking progress.
-5. Never skip steps or execute without todo tracking.
+2. Before each step, read the matching step file (steps/prep.md / steps/analyze.md / steps/finalize.md) if not yet loaded.
+3. Execute steps 0–9 of the Flow Summary ONE BY ONE, in order. Never skip a step.
 ```
+
+A todo list is optional: keep one when it helps or the user asks for it. No step waits on it, and the review is finished when Step 9 has run, not when a checklist is ticked off.
 
 **Key Principle**: Check out the PR source branch into an isolated git worktree (parallel-safe; never touches the user's working tree); subagents do deep analysis in their own contexts and write directly to section files. Main agent never reads source files inline; main agent never reads back full subagent payloads.
 
