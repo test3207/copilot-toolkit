@@ -85,9 +85,9 @@ it as written to the item with provider `addComment(itemId, <spec file>)`, befor
 the first dispatch. That frozen copy is the design record that stays with the
 item; the local spec keeps changing (Notes, `blocked` updates) and is not posted
 again. A design that goes back through the confirm gate is published again after
-the new confirmation. Never truncate: if the host rejects the comment (for example
-GitHub's 65,536-character limit) or the call fails, tell the user, keep the local
-spec, and continue. Publication never blocks implementation. With
+the new confirmation. Never truncate: if the host rejects the comment (its size limit
+is in the provider file) or the call fails, tell the user, keep the local spec, and
+continue. Publication never blocks implementation. With
 `publish-design` absent or `false`, or with no tracked item, nothing is posted.
 
 ### 2. Dispatch `work-implementer`

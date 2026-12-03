@@ -93,10 +93,12 @@ before designing the fix.**
 4. **Test cases** — verify fix works (happy path) + verify no regression + edge cases
 5. **Rejected alternatives** (>=1) — what else was considered, why this approach wins
 
-When the registry entry has `publish-design: true` and a tracked item exists, the
-confirm request also says that the implementation spec will be posted to the item
-(give its URL) and that the user can decline for this item. Everyone who can see
-the item can read the comment. See [shared.md](./shared.md) Implement step 1.
+When the registry entry has `publish-design: true`, a tracked item exists and the
+change will go through a spec (any depth but Light), the confirm request also says
+that the implementation spec will be posted to the item (give its URL) and that the
+user can decline for this item. Everyone who can see the item can read the comment.
+A Light change writes no spec, so nothing is posted. See [shared.md](./shared.md)
+Implement step 1.
 
 **Subagent-fidelity rule** (Standard + Deep only): each artifact above must
 either (a) cite a specific section of the impact-tracer return that supports
