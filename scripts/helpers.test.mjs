@@ -290,3 +290,62 @@ test('parse-input reads its input from the parser, so -- ends the options', () =
   assert.equal(result.status, 0, result.stderr);
   assert.deepEqual(JSON.parse(result.stdout), { type: 'unknown', id: '42' });
 });
+
+test('lint-public streams every encoding it detects, across read boundaries, and counts lines like File.ReadLines', (context) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'toolkit-lint-public-'));
+  context.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  // Built at run time, so this file does not trip the gate it tests.
+  const marker = ['ms', 'azure'].join('');
+  const utf16be = (text) => Buffer.from(text, 'utf16le').swap16();
+  const utf32 = (text, littleEndian) => Buffer.concat([...text].map((character) => {
+    const unit = Buffer.alloc(4);
+    if (littleEndian) unit.writeUInt32LE(character.codePointAt(0));
+    else unit.writeUInt32BE(character.codePointAt(0));
+    return unit;
+  }));
+  const body = `first\r\nsecond ${marker}\n`;
+  const chunk = 64 * 1024;
+  // A CRLF split across the first read boundary, a three-byte character across the second and the
+  // marker across the third.
+  let large = `${'x'.repeat(chunk - 1)}\r\n`;
+  large += `${'y'.repeat(2 * chunk - 1 - Buffer.byteLength(large))}\u4e2d${marker}\n`;
+  large += `${'z'.repeat(3 * chunk - 3 - Buffer.byteLength(large))}${marker}\n`;
+  const files = {
+    'utf8-bom.md': [Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from(body)]), [2]],
+    'utf16le-bom.md': [Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from(body, 'utf16le')]), [2]],
+    'utf16be-bom.md': [Buffer.concat([Buffer.from([0xfe, 0xff]), utf16be(body)]), [2]],
+    'utf32le-bom.md': [Buffer.concat([Buffer.from([0xff, 0xfe, 0, 0]), utf32(body, true)]), [2]],
+    'utf32be-bom.md': [Buffer.concat([Buffer.from([0, 0, 0xfe, 0xff]), utf32(body, false)]), [2]],
+    'utf16le-no-bom.md': [Buffer.from(body, 'utf16le'), [2]],
+    'utf16be-no-bom.md': [utf16be(body), [2]],
+    'lone-cr-no-final-newline.md': [Buffer.from(`a\rb\r${marker}`), [3]],
+    'large.md': [Buffer.from(large), [2, 3]],
+  };
+  for (const [name, [bytes]] of Object.entries(files)) fs.writeFileSync(path.join(dir, name), bytes);
+  fs.mkdirSync(path.join(dir, 'sub'));
+  fs.writeFileSync(path.join(dir, 'sub', 'nested.md'), marker);
+
+  const result = run('lint-public.mjs', ['--path', dir]);
+  assert.equal(result.status, 1, result.stderr);
+  const lines = result.stdout.trim().split(/\r?\n/);
+  // Files before subdirectories; readdir order within a directory differs between platforms.
+  assert.equal(lines.at(-1), `${path.join(dir, 'sub', 'nested.md')}:1: ${marker}`);
+  const expected = Object.entries(files).flatMap(([name, [, hits]]) => hits.map((line) => `${path.join(dir, name)}:${line}: ${marker}`));
+  assert.deepEqual(lines.slice(0, -1).sort(), expected.sort());
+});
+
+test('run-safe relays large captured output unchanged and starts the stderr heading on a fresh line', (context) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'toolkit-run-safe-'));
+  context.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const size = 3 * 1024 * 1024;
+  const child = path.join(dir, 'child.mjs');
+  fs.writeFileSync(child, `process.stdout.write('o'.repeat(${size}));\nprocess.stderr.write('warn');\nprocess.exitCode = 1;\n`);
+  const result = spawnSync(process.execPath, [script('run-safe.mjs'), '--command', `node "${child}"`, '--timeout-sec', '120'], {
+    encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 150000, windowsHide: true, maxBuffer: 4 * size,
+  });
+  assert.ifError(result.error);
+  // pwsh -Command reports any failing native command as 1, so 1 is the code both shells relay.
+  assert.equal(result.status, 1, result.stderr);
+  assert.equal(result.stdout.length, size + '\n--- stderr ---\nwarn'.length);
+  assert.ok(result.stdout === `${'o'.repeat(size)}\n--- stderr ---\nwarn`, 'relayed output differs');
+});

@@ -45,6 +45,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
+import { StringDecoder } from 'node:string_decoder';
 import { fileURLToPath } from 'node:url';
 import { parseCli, UsageError } from './cli-args.mjs';
 
@@ -178,39 +179,19 @@ for (const p of paths) {
 // files as text. Decoding those as UTF-8 yields NUL-separated characters that no marker can match,
 // which would make the gate silently pass a file containing a leak.
 // UTF-32 LE must be tested before UTF-16 LE: its BOM starts with the same two bytes.
-function decodeUtf32(buf, littleEndian) {
-  const units = Math.floor(buf.length / 4);
-  let out = '';
-  for (let i = 0; i < units; i++) {
-    const cp = littleEndian ? buf.readUInt32LE(i * 4) : buf.readUInt32BE(i * 4);
-    out += cp <= 0x10ffff ? String.fromCodePoint(cp) : '\uFFFD';
-  }
-  return out;
-}
-
-function readText(file) {
-  const buf = fs.readFileSync(file);
-  const b = (n) => buf[n];
-  if (buf.length >= 4 && b(0) === 0xff && b(1) === 0xfe && b(2) === 0x00 && b(3) === 0x00) {
-    return decodeUtf32(buf.subarray(4), true);
-  }
-  if (buf.length >= 4 && b(0) === 0x00 && b(1) === 0x00 && b(2) === 0xfe && b(3) === 0xff) {
-    return decodeUtf32(buf.subarray(4), false);
-  }
-  if (buf.length >= 2 && b(0) === 0xff && b(1) === 0xfe) return buf.subarray(2).toString('utf16le');
-  if (buf.length >= 2 && b(0) === 0xfe && b(1) === 0xff) {
-    // swap16 mutates in place and rejects an odd length, so copy and drop a trailing stray byte.
-    const body = Buffer.from(buf.subarray(2, buf.length - ((buf.length - 2) % 2)));
-    return body.swap16().toString('utf16le');
-  }
-  if (buf.length >= 3 && b(0) === 0xef && b(1) === 0xbb && b(2) === 0xbf) {
-    return buf.subarray(3).toString('utf8');
-  }
+// Returns the encoding and the BOM length to skip, judged from the first bytes of the file.
+function detectEncoding(head) {
+  const b = (n) => head[n];
+  if (head.length >= 4 && b(0) === 0xff && b(1) === 0xfe && b(2) === 0x00 && b(3) === 0x00) return { kind: 'utf32le', skip: 4 };
+  if (head.length >= 4 && b(0) === 0x00 && b(1) === 0x00 && b(2) === 0xfe && b(3) === 0xff) return { kind: 'utf32be', skip: 4 };
+  if (head.length >= 2 && b(0) === 0xff && b(1) === 0xfe) return { kind: 'utf16le', skip: 2 };
+  if (head.length >= 2 && b(0) === 0xfe && b(1) === 0xff) return { kind: 'utf16be', skip: 2 };
+  if (head.length >= 3 && b(0) === 0xef && b(1) === 0xbb && b(2) === 0xbf) return { kind: 'utf8', skip: 3 };
   // A BOM-less UTF-16 file has nothing to detect, and the oracle missed it too. Sniff instead:
   // interleaved NULs in a file whose extension says "text" mean wide characters, and decoding
   // those as UTF-8 would leave a leak unmatched. This is the one place the port scans more than
   // the script it replaces, because the alternative is a silent false negative.
-  const probe = buf.subarray(0, 512);
+  const probe = head.subarray(0, 512);
   let nulsAtEven = 0;
   let nulsAtOdd = 0;
   for (let i = 0; i < probe.length; i++) {
@@ -219,25 +200,88 @@ function readText(file) {
     else nulsAtOdd++;
   }
   if (nulsAtEven + nulsAtOdd > probe.length / 4) {
-    const body = Buffer.from(buf.subarray(0, buf.length - (buf.length % 2)));
     // ASCII in UTF-16LE puts the NUL in the high byte, i.e. at odd offsets; BE is the mirror.
-    return nulsAtOdd >= nulsAtEven ? body.toString('utf16le') : body.swap16().toString('utf16le');
+    return { kind: nulsAtOdd >= nulsAtEven ? 'utf16le' : 'utf16be', skip: 0 };
   }
-  return buf.toString('utf8');
+  return { kind: 'utf8', skip: 0 };
+}
+
+// An incremental decoder: a character split across two reads is held back until it is complete.
+// A stray trailing byte that cannot form a whole UTF-16 or UTF-32 unit is dropped.
+function createDecoder(kind) {
+  if (kind === 'utf8' || kind === 'utf16le') {
+    const decoder = new StringDecoder(kind);
+    return (chunk) => decoder.write(chunk);
+  }
+  const unit = kind === 'utf16be' ? 2 : 4;
+  const utf16 = new StringDecoder('utf16le');
+  let carry = Buffer.alloc(0);
+  return (chunk) => {
+    const all = carry.length ? Buffer.concat([carry, chunk]) : chunk;
+    const usable = all.length - (all.length % unit);
+    carry = Buffer.from(all.subarray(usable));
+    // swap16 mutates in place, so swap a copy.
+    if (kind === 'utf16be') return utf16.write(Buffer.from(all.subarray(0, usable)).swap16());
+    let out = '';
+    for (let i = 0; i < usable; i += 4) {
+      const cp = kind === 'utf32le' ? all.readUInt32LE(i) : all.readUInt32BE(i);
+      out += cp <= 0x10ffff ? String.fromCodePoint(cp) : '\uFFFD';
+    }
+    return out;
+  };
+}
+
+const CHUNK_BYTES = 64 * 1024;
+
+// Streams a file line by line (File.ReadLines did, so a large generated file under a caller's
+// --path cannot exhaust the heap). File.ReadLines treats a lone CR as a line break too; /\r?\n/
+// would fold a CR-only file into one line and report every hit at line 1.
+function forEachLine(file, onLine) {
+  const fd = fs.openSync(file, 'r');
+  try {
+    const buf = Buffer.alloc(CHUNK_BYTES);
+    let read = fs.readSync(fd, buf, 0, CHUNK_BYTES, null);
+    const { kind, skip } = detectEncoding(buf.subarray(0, read));
+    const decode = createDecoder(kind);
+    let pending = '';
+    let scanFrom = 0;
+    let lineNumber = 0;
+    const lineBreak = /\r\n|\r|\n/g;
+    let text = decode(buf.subarray(Math.min(skip, read), read));
+    for (;;) {
+      pending += text;
+      let start = 0;
+      lineBreak.lastIndex = scanFrom;
+      let m;
+      while ((m = lineBreak.exec(pending))) {
+        // A CR at the end of what has been read may be the first half of a CRLF.
+        if (read > 0 && m[0] === '\r' && m.index === pending.length - 1) break;
+        onLine(pending.slice(start, m.index), ++lineNumber);
+        start = lineBreak.lastIndex;
+      }
+      pending = pending.slice(start);
+      // Resume at the held-back CR, or after the text already searched, so a long line is not
+      // rescanned from its start on every read.
+      scanFrom = pending.endsWith('\r') ? pending.length - 1 : pending.length;
+      if (read === 0) break;
+      read = fs.readSync(fd, buf, 0, CHUNK_BYTES, null);
+      text = read > 0 ? decode(buf.subarray(0, read)) : '';
+    }
+    onLine(pending, ++lineNumber);
+  } finally {
+    fs.closeSync(fd);
+  }
 }
 
 let matchCount = 0;
 for (const file of files) {
-  // File.ReadLines treats a lone CR as a line break too; /\r?\n/ would fold a CR-only file into
-  // one line and report every hit at line 1.
-  const lines = readText(file).split(/\r\n|\r|\n/);
-  for (let i = 0; i < lines.length; i++) {
-    for (const m of lines[i].matchAll(regex)) {
+  forEachLine(file, (line, lineNumber) => {
+    for (const m of line.matchAll(regex)) {
       if (allowlist.has(m[0].toLowerCase())) continue;
-      console.log(`${file}:${i + 1}: ${m[0]}`);
+      console.log(`${file}:${lineNumber}: ${m[0]}`);
       matchCount++;
     }
-  }
+  });
 }
 
 process.exitCode = matchCount > 0 ? 1 : 0;
