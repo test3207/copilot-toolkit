@@ -207,3 +207,21 @@ test('work-snapshot rejects bad usage with exit 2', (context) => {
     assert.match(result.stderr, /^work-snapshot: /);
   }
 });
+
+test('ado-rest rejects bad usage with exit 2 before asking az for a token', () => {
+  const scope = ['--org', 'o', '--project', 'p'];
+  for (const [args, message] of [
+    [[], /ops: get-repo \| .* \| link-pr/],
+    [['frob', ...scope], /unknown op "frob"/],
+    [['get-pr', '--repo-guid', 'g', '--pr-id', '1'], /needs --org and --project/],
+    [['create-pr', ...scope, '--repo-guid', 'g', '--source', 'a'], /create-pr needs --target --title --body-file/],
+    [['create-work-item', ...scope, '--type', 'Bug', '--title', '--body-file', 'b.html'], /create-work-item needs --title/],
+    [['link-pr', ...scope, '--id', '7'], /link-pr needs --pr-id/],
+    [['get-work-item', ...scope, '--id', 'abc'], /--id must be a number/],
+  ]) {
+    const result = run('ado-rest.mjs', args);
+    assert.equal(result.status, 2, `${args.join(' ')}: ${result.stderr}`);
+    assert.match(result.stderr, message);
+    assert.doesNotMatch(result.stderr, /az login|token/);
+  }
+});

@@ -31,7 +31,7 @@ Where a release tag belongs, this document writes a placeholder -- usually
 [Releases](https://github.com/test3207/copilot-toolkit/releases) and substitute
 it. No specific version is named anywhere here, so there is nothing to go stale.
 
-If a workflow you plan to use needs an MCP server, read **MCP servers** below.
+The workflows need no MCP server: Azure DevOps operations run through `az` and REST, GitHub operations through `gh`. See **MCP servers** below.
 
 ## Build and Init
 
@@ -436,16 +436,16 @@ submodule or vendor the package.
 | `vendor-package.mjs` stops with "local changes", "does not own" or "Git checkout" | `.copilot-toolkit/` was edited, holds other files, or is a submodule | Move your own files out and restore the package with `git checkout -- .copilot-toolkit`, then run it again. To switch from a submodule, remove the submodule first (Scenario 4). |
 | `git submodule update --remote` does nothing | `.gitmodules` has no `branch` entry pinned | `git config -f .gitmodules submodule..copilot-toolkit.branch vX.Y.Z` (then commit). |
 | Subagent fails with "skill file not found" | Wrong `toolkit-root` input | Pass the resolved toolkit runtime directory (`.copilot-toolkit/build`, self-hosted `build`, or the installed plugin directory); missing builds must stop, never fall back to source. |
-| Toolkit slash command (`/pr-review`, `/work`, etc.) starts but no MCP tools fire | The registry names an MCP server the session does not have | Configure that server for the session and use its actual name in the registry entry (see **MCP servers** below). |
+| An Azure DevOps step stops with `ado-rest` exit code 3 or 4 | `az` is not signed in, or is signed in to a tenant other than the org's (HTTP 203 / 401) | `az login --tenant <tenantId>` for that org, then retry. |
 
 ---
 
 ## MCP servers
 
-The toolkit ships no MCP configuration and no tool allowlists. Workflows that
-call an MCP server (for example ADO work items or a Kusto source) take the
-server name from the consumer registry: `ado-repo-server` / `ado-wi-server` in
-`.github/prompts/workflows/registry/<repo>.md`. Configure that server for the
-session yourself and record its actual name in the registry entry; the name
-can differ per repo. When a required tool is unavailable, the workflow stops
-and names it.
+The toolkit depends on no MCP server and ships no MCP configuration or tool
+allowlists. Azure DevOps steps (pull requests, work items, onboarding) call ADO
+REST through `scripts/ado-rest.mjs` with an `az` sign-in; GitHub steps use
+`gh`. The `ado-repo-server` / `ado-wi-server` registry fields of earlier
+versions are no longer read and can be removed. A consumer-owned extension,
+such as an `incident-source` file, may still use an MCP server the consumer
+configures itself.

@@ -22,10 +22,11 @@ Every `providers/{name}.md` MUST contain these sections, in this order, with the
 | `## fileLinkTemplate` | Template string with `{path}`, `{startLine}`, `{endLine}` placeholders + concrete substitution example + handling rule for single-line refs. |
 | `## autoLinkForbiddenPatterns` | Table of `pattern` (regex) + `autoLinksTo` (what the host turns it into) + `safeReplacement` (what subagents should write instead). Workflow Step 9.1b loops through this list. |
 | `## postComment` | Recipe to POST the assembled `pr-comment.md` body to the PR. Prefer terminal-only paths (CLI or REST) so the body never re-enters main-agent context. |
-| `## accessMethods` | How the provider authenticates + the `auto` resolution order across its transports (MCP / CLI / REST) and the hard-stop when the required credential is missing. Workflow Step 0 resolves the method after the preflight doctor. |
+| `## accessMethods` | How the provider authenticates + the `auto` resolution order across its transports (CLI / REST) and the hard-stop when the required credential is missing. Workflow Step 0 resolves the method after the preflight doctor. |
 
 Optional sections (use when applicable):
 
+- `## listMyPrs` — recipe to list the caller's open PRs in one repository. `my prs` (SKILL.md) runs it for every registered repo on this platform; without it, `my prs` skips the platform and says so.
 - `## fetchDiff` — override if the platform needs something other than `git diff origin/{target}...origin/{source}`.
 - `## commentCapabilities` — how the platform renders the posted comment: the `pr-review-assemble.mjs comment` meta fields (`wrap` = outer whole-comment `<details open>`; `collapse` = which curated sections fold, omit = all, `[]` = flat). Workflow Step 8 (item 5) copies these into `comment-meta.json`. If a provider omits this section, the assembler defaults apply (`wrap` true, `collapse` all present).
 - `## setupWorktree` — documents a platform-specific source-ref fetch when `git fetch origin {sourceBranch}` can't resolve the PR head (e.g. a GitHub fork PR, whose head is not on `origin` — it lives at `refs/pull/{prId}/head`). Step 3's `scripts/pr-review-worktree.mjs setup` owns the entire worktree flow (availability probe, output scaffold + self-ignore, cross-repo orphan sweep, candidate path allocation, fetch source+target, detached add, optional enrichment, diff + submodule-bump summary) and fetches `origin/{sourceBranch}`; it does not yet accept a custom source ref, so **fork-PR review is not currently supported** on any provider. The searchable worktree lands at a `pr-review-worktree/{repo}/{prId}/worktree*` path (NOT ignored; Step 3 setup returns the exact absolute path and the main agent forwards it verbatim to subagents -- do NOT reconstruct it from `{repo}/{prId}`, a `-N` suffix may be present) and outputs at `pr-review/{repo}/{prId}` (self-ignored; fixed).
@@ -87,6 +88,6 @@ Workflow Step 9.1b writes these patterns to `link-patterns.json` and passes it t
 
 | `pr-platform` | File | Tool surface |
 | --- | --- | --- |
-| `ado` | [ado.md](ado.md) | `az`/REST + `repo_*` MCP optional |
+| `ado` | [ado.md](ado.md) | `az` + REST (`scripts/ado-rest.mjs`) |
 | `github` | [github.md](github.md) | `gh` CLI + REST |
 | `gitlab` | (not shipped) | TODO when first GitLab consumer requests it. Author per this contract. |

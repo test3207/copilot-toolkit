@@ -1,22 +1,32 @@
 #!/usr/bin/env node
-// ado-rest.mjs -- deterministic Azure DevOps REST helper for the pr-review `rest` transport.
+// ado-rest.mjs -- deterministic Azure DevOps REST helper, the only ADO transport of the toolkit
+// (pr-review, work, onboard-repo).
 //
-// Replaces the hand-written `Invoke-RestMethod` recipes in providers/ado.md for the core PR
-// operations, so the agent calls one fixed, tested code path instead of improvising each call
-// (right URL / api-version / escaping / payload shape every time). The MCP path used in
-// registry mode is unchanged -- this only backs the `rest` transport.
+// The agent calls one fixed code path instead of improvising each call (right URL /
+// api-version / escaping / payload shape every time), and payloads go to files instead of
+// the agent's context.
 //
 // Auth: an ADO bearer token from `az account get-access-token --resource <resourceGuid>`
 // (well-known public ADO resource GUID by default; override for sovereign clouds).
 //
 // Usage:
-//   node ado-rest.mjs <op> --org <o> --project <p> --repo-guid <g> --pr-id <id> [opts]
+//   node ado-rest.mjs <op> --org <o> --project <p> [op args] [opts]
 //
-//   ops:
-//     get-repo      --org --project --repo-name                       -> {id,name,defaultBranch}
-//     get-pr        --org --project --repo-guid --pr-id               -> --out (default raw-pr.json)
-//     get-threads   --org --project --repo-guid --pr-id               -> --out (default raw-threads.json)
-//     post-comment  --org --project --repo-guid --pr-id --body-file <p> -> {threadId,...}
+//   repository and pull request ops:
+//     get-repo      --repo-name                                        -> {id,name,defaultBranch}
+//     get-pr        --repo-guid --pr-id                                -> --out (default raw-pr.json)
+//     get-threads   --repo-guid --pr-id                                -> --out (default raw-threads.json)
+//     post-comment  --repo-guid --pr-id --body-file <p>                -> {threadId,...}
+//     list-prs      --repo-guid                                        -> the signed-in user's active PRs
+//     create-pr     --repo-guid --source <branch> --target <branch> --title <t> --body-file <p>
+//                   [--draft]                                          -> {id,url}
+//   work item ops (--project is the work-item project):
+//     get-work-item     --id <id>                                      -> {id,type,title,body fields,parentId,...}
+//     create-work-item  --type <type> --title <t> --body-file <p> [--parent-id <id>] [--area-path <path>]
+//                                                                      -> {id,url}
+//     comment-work-item --id <id> --body-file <p>                      -> {commentId}
+//     link-pr           --id <id> --pr-id <id>                         -> {linked,alreadyLinked}
+//                       (the pull request must be in the same org as the work item)
 //
 //   common opts: [--resource-guid <g>] [--out <path>] [--api-version 7.1]
 //
@@ -29,6 +39,7 @@ import { dirname } from 'node:path';
 
 const DEFAULT_RESOURCE = '499b84ac-1321-427f-aa17-267ca6975798'; // public ADO
 const DEFAULT_API = '7.1';
+const COMMENTS_API = '7.1-preview.4'; // the work-item comments API is preview-only
 
 function parseArgs(argv) {
   const op = argv[0] && !argv[0].startsWith('--') ? argv[0] : '';
@@ -90,51 +101,181 @@ function output(obj, outPath) {
   else process.stdout.write(json);
 }
 
+const OPS = {
+  'get-repo': ['repo-name'],
+  'get-pr': ['repo-guid', 'pr-id'],
+  'get-threads': ['repo-guid', 'pr-id'],
+  'post-comment': ['repo-guid', 'pr-id', 'body-file'],
+  'list-prs': ['repo-guid'],
+  'create-pr': ['repo-guid', 'source', 'target', 'title', 'body-file'],
+  'get-work-item': ['id'],
+  'create-work-item': ['type', 'title', 'body-file'],
+  'comment-work-item': ['id', 'body-file'],
+  'link-pr': ['id', 'pr-id'],
+};
+
+// ADO limits a pull request description to 4000 characters.
+const PR_DESCRIPTION_LIMIT = 4000;
+
+// A project or repository name may arrive plain (registry) or already percent-encoded (taken from a
+// git remote URL); decoding first keeps "My Project" and "My%20Project" from becoming "My%2520Project".
+function pathSegment(name) {
+  let plain = name;
+  try { plain = decodeURIComponent(name); } catch { /* not valid percent-encoding: use as given */ }
+  return encodeURIComponent(plain);
+}
+
+const stripHeads = (ref) => (ref || '').replace(/^refs\/heads\//, '');
+const headsRef = (branch) => (branch.startsWith('refs/') ? branch : `refs/heads/${branch}`);
+
 async function main() {
   const { op, opts } = parseArgs(process.argv.slice(2));
   if (!op || op === 'help' || opts.help) {
-    fail(op ? 0 : 2, 'ops: get-repo | get-pr | get-threads | post-comment (see header for args)');
+    fail(op ? 0 : 2, `ops: ${Object.keys(OPS).join(' | ')} (see header for args)`);
   }
+  if (!OPS[op]) fail(2, `unknown op "${op}". One of: ${Object.keys(OPS).join(' | ')}`);
   const org = opts.org;
   const project = opts.project;
+  if (!org || !project) fail(2, `${op} needs --org and --project`);
+  const missing = OPS[op].filter((key) => !opts[key] || opts[key] === 'true');
+  if (missing.length) fail(2, `${op} needs ${missing.map((key) => `--${key}`).join(' ')}`);
+  for (const key of ['pr-id', 'id', 'parent-id']) {
+    if (opts[key] !== undefined && !/^\d+$/.test(opts[key])) fail(2, `--${key} must be a number, got "${opts[key]}"`);
+  }
+  if (!/^[A-Za-z0-9-]+$/.test(org)) fail(2, `--org must be an organization name, got "${org}"`);
+  let body;
+  if (opts['body-file']) {
+    try { body = readFileSync(opts['body-file'], 'utf8'); } catch (e) { fail(2, `cannot read --body-file ${opts['body-file']}: ${e.message}`); }
+  }
   const repoGuid = opts['repo-guid'];
   const prId = opts['pr-id'];
   const api = opts['api-version'] || DEFAULT_API;
-  if (!org || !project) fail(2, `${op} needs --org and --project`);
-  const reposBase = `https://${org}.visualstudio.com/${encodeURIComponent(project)}/_apis/git/repositories`;
+  const orgBase = `https://${org}.visualstudio.com`;
+  const projectBase = `${orgBase}/${pathSegment(project)}`;
+  const reposBase = `${projectBase}/_apis/git/repositories`;
+  const workItemsBase = `${projectBase}/_apis/wit/workitems`;
+  const readBody = () => body;
+  const webItemUrl = (id) => `${projectBase}/_workitems/edit/${id}`;
   const token = getToken(opts['resource-guid'] || DEFAULT_RESOURCE);
 
   switch (op) {
     case 'get-repo': {
-      const repoName = opts['repo-name'];
-      if (!repoName) fail(2, 'get-repo needs --repo-name');
-      const r = await adoFetch(`${reposBase}/${encodeURIComponent(repoName)}?api-version=${api}`, token);
+      const r = await adoFetch(`${reposBase}/${pathSegment(opts['repo-name'])}?api-version=${api}`, token);
       output({ id: r.id, name: r.name, defaultBranch: r.defaultBranch }, opts.out);
       return;
     }
     case 'get-pr': {
-      if (!repoGuid || !prId) fail(2, 'get-pr needs --repo-guid --pr-id');
       const r = await adoFetch(`${reposBase}/${repoGuid}/pullRequests/${prId}?includeWorkItemRefs=true&api-version=${api}`, token);
       output(r, opts.out || 'raw-pr.json');
       return;
     }
     case 'get-threads': {
-      if (!repoGuid || !prId) fail(2, 'get-threads needs --repo-guid --pr-id');
       const r = await adoFetch(`${reposBase}/${repoGuid}/pullRequests/${prId}/threads?api-version=${api}`, token);
       output(Array.isArray(r.value) ? r.value : r, opts.out || 'raw-threads.json');
       return;
     }
     case 'post-comment': {
-      const bodyFile = opts['body-file'];
-      if (!repoGuid || !prId || !bodyFile) fail(2, 'post-comment needs --repo-guid --pr-id --body-file');
-      const content = readFileSync(bodyFile, 'utf8');
-      const payload = { comments: [{ parentCommentId: 0, content, commentType: 1 }], status: 1 };
+      const payload = { comments: [{ parentCommentId: 0, content: readBody(), commentType: 1 }], status: 1 };
       const r = await adoFetch(`${reposBase}/${repoGuid}/pullRequests/${prId}/threads?api-version=${api}`, token, { method: 'POST', body: JSON.stringify(payload) });
       output({ threadId: r.id, status: r.status, commentId: r.comments?.[0]?.id ?? null }, opts.out);
       return;
     }
+    case 'list-prs': {
+      const me = await adoFetch(`${orgBase}/_apis/connectionData`, token);
+      const userId = me.authenticatedUser?.id;
+      if (!userId) fail(4, `ADO did not report the signed-in user for org "${org}"`);
+      const prs = [];
+      for (let skip = 0; ; skip += 100) {
+        const r = await adoFetch(`${reposBase}/${repoGuid}/pullrequests?searchCriteria.creatorId=${userId}&searchCriteria.status=active&$top=100&$skip=${skip}&api-version=${api}`, token);
+        prs.push(...(r.value || []));
+        if ((r.value || []).length < 100) break;
+      }
+      output(prs.map((p) => ({
+        id: p.pullRequestId, title: p.title, created: p.creationDate, isDraft: !!p.isDraft,
+        sourceBranch: stripHeads(p.sourceRefName), targetBranch: stripHeads(p.targetRefName),
+      })), opts.out);
+      return;
+    }
+    case 'create-pr': {
+      const description = readBody();
+      if (description.length > PR_DESCRIPTION_LIMIT) {
+        fail(2, `the PR description is ${description.length} characters; ADO accepts at most ${PR_DESCRIPTION_LIMIT}. Shorten ${opts['body-file']}.`);
+      }
+      const payload = {
+        sourceRefName: headsRef(opts.source), targetRefName: headsRef(opts.target),
+        title: opts.title, description, isDraft: opts.draft === 'true',
+      };
+      const r = await adoFetch(`${reposBase}/${repoGuid}/pullrequests?api-version=${api}`, token, { method: 'POST', body: JSON.stringify(payload) });
+      output({ id: r.pullRequestId, url: `${projectBase}/_git/${encodeURIComponent(r.repository?.name ?? repoGuid)}/pullrequest/${r.pullRequestId}` }, opts.out);
+      return;
+    }
+    case 'get-work-item': {
+      const id = opts.id;
+      const item = await adoFetch(`${workItemsBase}/${id}?$expand=relations&api-version=${api}`, token);
+      const comments = { comments: [] };
+      let continuation = '';
+      do {
+        const page = await adoFetch(`${workItemsBase}/${id}/comments?$top=200${continuation ? `&continuationToken=${encodeURIComponent(continuation)}` : ''}&api-version=${COMMENTS_API}`, token);
+        comments.comments.push(...(page.comments || []));
+        continuation = page.continuationToken || '';
+      } while (continuation);
+      const fields = item.fields || {};
+      const relations = item.relations || [];
+      const parent = relations.find((r) => r.rel === 'System.LinkTypes.Hierarchy-Reverse');
+      output({
+        id: item.id,
+        url: webItemUrl(item.id),
+        type: fields['System.WorkItemType'] ?? null,
+        title: fields['System.Title'] ?? '',
+        state: fields['System.State'] ?? null,
+        areaPath: fields['System.AreaPath'] ?? null,
+        description: fields['System.Description'] ?? '',
+        reproSteps: fields['Microsoft.VSTS.TCM.ReproSteps'] ?? '',
+        parentId: parent ? Number(parent.url.split('/').pop()) : null,
+        attachments: relations.filter((r) => r.rel === 'AttachedFile').map((r) => ({ name: r.attributes?.name ?? null, url: r.url })),
+        pullRequests: relations.filter((r) => r.rel === 'ArtifactLink' && /\/PullRequestId\//i.test(r.url)).map((r) => r.url),
+        comments: (comments.comments || []).map((c) => ({ author: c.createdBy?.displayName ?? null, created: c.createdDate, text: c.text })),
+      }, opts.out);
+      return;
+    }
+    case 'create-work-item': {
+      const bodyField = /^bug$/i.test(opts.type) ? 'Microsoft.VSTS.TCM.ReproSteps' : 'System.Description';
+      const patch = [
+        { op: 'add', path: '/fields/System.Title', value: opts.title },
+        { op: 'add', path: `/fields/${bodyField}`, value: readBody() },
+      ];
+      if (opts['area-path'] && opts['area-path'] !== 'true') patch.push({ op: 'add', path: '/fields/System.AreaPath', value: opts['area-path'] });
+      if (opts['parent-id']) {
+        patch.push({ op: 'add', path: '/relations/-', value: { rel: 'System.LinkTypes.Hierarchy-Reverse', url: `${orgBase}/_apis/wit/workItems/${opts['parent-id']}` } });
+      }
+      const r = await adoFetch(`${workItemsBase}/$${encodeURIComponent(opts.type)}?api-version=${api}`, token,
+        { method: 'POST', body: JSON.stringify(patch), headers: { 'Content-Type': 'application/json-patch+json' } });
+      output({ id: r.id, url: webItemUrl(r.id) }, opts.out);
+      return;
+    }
+    case 'comment-work-item': {
+      const r = await adoFetch(`${workItemsBase}/${opts.id}/comments?api-version=${COMMENTS_API}`, token,
+        { method: 'POST', body: JSON.stringify({ text: readBody() }) });
+      output({ commentId: r.id }, opts.out);
+      return;
+    }
+    case 'link-pr': {
+      // The artifact link needs the PR's project and repository ids; the org-level route finds the PR by id alone.
+      const pr = await adoFetch(`${orgBase}/_apis/git/pullrequests/${prId}?api-version=${api}`, token);
+      const artifact = `vstfs:///Git/PullRequestId/${pr.repository.project.id}%2F${pr.repository.id}%2F${prId}`;
+      const item = await adoFetch(`${workItemsBase}/${opts.id}?$expand=relations&api-version=${api}`, token);
+      if ((item.relations || []).some((r) => r.url.toLowerCase() === artifact.toLowerCase())) {
+        output({ linked: true, alreadyLinked: true }, opts.out);
+        return;
+      }
+      const patch = [{ op: 'add', path: '/relations/-', value: { rel: 'ArtifactLink', url: artifact, attributes: { name: 'Pull Request' } } }];
+      await adoFetch(`${workItemsBase}/${opts.id}?api-version=${api}`, token,
+        { method: 'PATCH', body: JSON.stringify(patch), headers: { 'Content-Type': 'application/json-patch+json' } });
+      output({ linked: true, alreadyLinked: false }, opts.out);
+      return;
+    }
     default:
-      fail(2, `unknown op "${op}". One of: get-repo | get-pr | get-threads | post-comment`);
+      fail(2, `unknown op "${op}"`);
   }
 }
 

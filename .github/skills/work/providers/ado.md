@@ -2,28 +2,24 @@
 
 Concrete implementation of the issue-tracker contract for Azure DevOps. Default provider when registry omits `issue-tracker`.
 
-## What the toolkit does not guarantee
+Every operation runs `{toolkit-root}/scripts/ado-rest.mjs` from the terminal. It authenticates with an `az` bearer token, so `az` must be installed and signed in to the tenant of the work-item org. If a call exits non-zero (2 usage, 3 no token, 4 HTTP error), STOP and show its message. Never continue on a tracked item that was not fetched. For sovereign clouds add `--resource-guid <ado-resource-guid>` to every call.
 
-Every operation in this file is an MCP call, and the toolkit ships no MCP wiring.
-These tools reach the agent only if the consumer has configured an ADO MCP
-server for the session. There is no REST
-fallback for work-item operations: `scripts/ado-rest.mjs` covers repo and PR
-reads plus comment posting, nothing on the work-item side.
-
-So: if a required tool is unavailable, STOP and name the missing tool. Never
-continue on a tracked item that was not fetched.
+Write HTML bodies and comments to a file under `tmp/work/<item-id>/` and pass the path; the scripts read bodies only from files.
 
 ## Required registry fields
 
 | Field | Notes |
 | ----- | ----- |
-| `ado-wi-server` | MCP server name to use for WI calls (e.g. `ado-microsoft`) |
 | `ado-wi.org`, `ado-wi.project` | Org + project for WI ops |
-| `area-path` | Used to match WI back to repo during input resolution |
+| `area-path` | Used to match WI back to repo during input resolution; also set on items this provider creates |
 | `default-parent-wi` | (optional) parent WI id used when `createItem(parent=null, type=feature)` and user does not supply one |
-| `ado-repo-server` | MCP server name for PR ops (used by `linkPR` to decide cross-org behavior) |
+| `ado-repo.org` | The repository's org; `linkPR` compares it with `ado-wi.org` |
+
+`ado-wi-server` and `ado-repo-server` from older registry entries are ignored.
 
 ## Operations
+
+In every recipe, `<wi>` stands for `--org <ado-wi.org> --project <ado-wi.project>`.
 
 ### `parseItemUrl(url)`
 
@@ -38,57 +34,43 @@ Return `{ id, providerHint: "ado", org, project }`. Otherwise `null`.
 
 ### `getItem(id)`
 
-```text
-wit_get_work_item(id, project=<ado-wi.project>, expand="relations")
-wit_list_work_item_comments(id, project=<ado-wi.project>)
-```
+`node "{toolkit-root}/scripts/ado-rest.mjs" get-work-item <wi> --id <id>` prints
+`{ id, url, type, title, state, areaPath, description, reproSteps, parentId, attachments[], pullRequests[], comments[] }`.
 
 Map response:
 
-| Abstract field | ADO source |
-| -------------- | ---------- |
-| `title` | `fields["System.Title"]` |
-| `body` | `fields["System.Description"]` (HTML) + `fields["Microsoft.VSTS.TCM.ReproSteps"]` (Bug only) |
-| `type` | `fields["System.WorkItemType"]` → `Deliverable` ⇒ `feature`, `Bug` ⇒ `bug`, others passthrough |
-| `parentId` | from `relations` where `rel == "System.LinkTypes.Hierarchy-Reverse"` |
-| `attachments` | from `relations` where `rel == "AttachedFile"` — list `url + name` |
-| `comments` | from `wit_list_work_item_comments` |
+| Abstract field | Source |
+| -------------- | ------ |
+| `title` | `title` |
+| `body` | `description` (HTML) + `reproSteps` (Bug only) |
+| `type` | `type` → `Deliverable` ⇒ `feature`, `Bug` ⇒ `bug`, others passthrough |
+| `parentId` | `parentId` (from the `System.LinkTypes.Hierarchy-Reverse` relation) |
+| `attachments` | `attachments` — `{ name, url }` |
+| `comments` | `comments` — `{ author, created, text }` |
 
 ### `createItem({ type, title, body, parentId? })`
 
-```text
-wit_create_work_item(
-  project=<ado-wi.project>,
-  type=<map abstract: feature→Deliverable, bug→Bug>,
-  fields={
-    "System.Title": title,
-    "System.Description": body,           # HTML for Deliverable
-    "Microsoft.VSTS.TCM.ReproSteps": body # HTML for Bug
-  },
-  parentId=parentId or <default-parent-wi if type=feature and parent omitted>
-)
-```
+`node "{toolkit-root}/scripts/ado-rest.mjs" create-work-item <wi> --type <Deliverable|Bug> --title "<title>" --body-file <html file> [--area-path "<area-path>"] [--parent-id <parentId or default-parent-wi>]`
 
-Returns `{ id, url: fields["System.WorkItemLink"] or constructed }`.
+- `--type`: map abstract `feature` → `Deliverable`, `bug` → `Bug` (or the consumer's equivalent type name).
+- The body lands in `Microsoft.VSTS.TCM.ReproSteps` for `Bug` and in `System.Description` otherwise.
+- `--area-path`: the registry `area-path`, so the item lands in the repo's area. Omit it when the registry has none or `TODO`, or when it does not start with `<ado-wi.project>`: ADO rejects an area path from another project.
+- `--parent-id`: `parentId`, or `default-parent-wi` when `type=feature` and the parent is omitted.
+
+Prints `{ id, url }`.
 
 ### `addChildren(parentId, items[])`
 
-```text
-wit_add_child_work_items(parentId, [{ title, type, body, ... }, ...])
-```
-
-Returns array of created child ids.
+Run `create-work-item` once per child with `--parent-id <parentId>` and `--type` set to the type the project uses for sub-tasks (commonly `Task`; ask the user once if the project has none by that name). Returns the created ids in order.
 
 ### `addComment(id, body)`
 
-```text
-wit_add_work_item_comment(id, project=<ado-wi.project>, body=body)
-```
+`node "{toolkit-root}/scripts/ado-rest.mjs" comment-work-item <wi> --id <id> --body-file <html file>` prints `{ commentId }`.
 
 ### `linkPR(itemId, prUrl)`
 
-- IF `ado-repo-server == ado-wi-server` (same org): link via MCP `wit_link_work_item_to_pull_request(itemId, prUrl)`.
-- ELSE (cross-org — repo and WI live in different ADO orgs / tenants): do NOT call the MCP; paste `prUrl` into the WI description manually (one comment via `addComment`) and paste the WI URL into the PR description.
+- IF `ado-repo.org == ado-wi.org` (same org): `node "{toolkit-root}/scripts/ado-rest.mjs" link-pr <wi> --id <itemId> --pr-id <prId>`, with `<prId>` from the `create-pr` output (or the last path segment of `prUrl`), adds the pull-request artifact link and prints `{ linked, alreadyLinked }`. It is idempotent.
+- ELSE (cross-org — repo and WI live in different ADO orgs / tenants): an artifact link cannot cross orgs. Paste `prUrl` into the WI as one comment via `addComment`, and the WI URL into the PR description.
 
 ### `commitMessageSuffix(itemId)`
 
@@ -108,7 +90,7 @@ Return markdown like:
 
 Used by the main agent during input resolution to associate a WI with a registered repo:
 
-1. From `wit_get_work_item(..., expand="relations")`, read `fields["System.AreaPath"]`.
+1. Read `areaPath` from `getItem`. No registry entry is matched yet, so take `<wi>` from the work-item URL (`parse-input.mjs` returns its `org` and `project`). For a bare id there is no org to query: ask the user which repo it belongs to.
 2. Match the area path against each registry entry's `area-path` value (longest-prefix wins).
 3. IF no match: ask the user which repo to use.
 
@@ -116,6 +98,6 @@ Used by the main agent during input resolution to associate a WI with a register
 
 If the consumer's repo lives in a different ADO org than the WI:
 
-- Two MCP servers must be configured (`ado-repo-server` for the repo, `ado-wi-server` for the WI).
-- `linkPR` cannot use the MCP relation (cross-tenant boundary); fall back to manual cross-paste as described above.
+- One `az` sign-in serves both orgs only when they share a tenant. Otherwise switch tenants (`az login --tenant <id>`) between WI and repo calls.
+- `linkPR` cannot add an artifact link across orgs; use the manual cross-paste described above.
 - If your consumer hits a cross-org shape not yet documented here, capture the registry shape in a comment so future readers don't re-discover it.

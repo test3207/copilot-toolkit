@@ -93,11 +93,3 @@ After the generic header (name, path, tech, branch), the provider's block:
 ```
 
 The orchestrator may append `monorepo` and other optional rows from user input.
-
-## mcpTools
-
-None required. The provider uses `gh` CLI (or `Invoke-RestMethod` fallback) — both terminal-only. No MCP tools are needed when onboarding a GitHub repo, assuming the session can read, edit, and run terminal commands.
-
-## downstreamPromptUpdates
-
-None unless the consumer wants `gh`-based queries directly inside agents (e.g. a `gh issue list` step in `work`). Those would be terminal commands — still no MCP allowlist edits required.

@@ -90,11 +90,3 @@ After the generic header (name, path, tech, branch), the provider's block:
 ```
 
 All consumer-tool fields (PR review, work) remain `TODO` — the registry entry exists, but `/pr-review` and `/work` will refuse to run against this entry until a dedicated provider is added.
-
-## mcpTools
-
-None. Provider is pure git CLI.
-
-## downstreamPromptUpdates
-
-None. Consumer tools that require host-aware behavior (`pr-review` provider, `work` WI integration) cannot run against `generic-git` entries until a real provider is authored.

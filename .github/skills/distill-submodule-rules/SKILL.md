@@ -145,4 +145,4 @@ Show:
 
 - The `onboard-repo` skill calls this as its final step. If you change
   the output path or the front-matter shape, update
-  `../onboard-repo/SKILL.md` step 8 in the same commit.
+  `../onboard-repo/SKILL.md` step 7 in the same commit.

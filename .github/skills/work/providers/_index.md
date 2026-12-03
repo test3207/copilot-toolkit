@@ -2,7 +2,7 @@
 
 Loaded by the main `/work` agent at Step 0 after registry resolution. Picks the matching provider file under this directory based on the registry `issue-tracker` field (default: `ado`).
 
-> The `/work` workflow body NEVER calls a tracker SDK directly. It calls the abstract operations below; each provider file maps the operation to its concrete tools (ADO MCP, `gh` CLI, etc.).
+> The `/work` workflow body NEVER calls a tracker SDK directly. It calls the abstract operations below; each provider file maps the operation to its concrete tools (`scripts/ado-rest.mjs`, `gh` CLI, etc.).
 
 ## Resolution
 
@@ -51,7 +51,7 @@ The workflow expects these registry fields per entry. Provider files MAY add pro
 | `issue-tracker` | no | `ado` \| `github` \| custom; default `ado` |
 | `incident-source` | no | optional path to a consumer-owned incident-fetch instruction file (see [Incident-source plugin slot](#incident-source-plugin-slot)) |
 
-ADO-specific registry fields (`ado-wi-server`, `ado-wi`, `area-path`, `default-parent-wi`, etc.) live in `providers/ado.md`'s Registry section. GitHub-specific fields likewise in `providers/github.md`.
+ADO-specific registry fields (`ado-wi`, `area-path`, `default-parent-wi`, etc.) live in `providers/ado.md`'s Registry section. GitHub-specific fields likewise in `providers/github.md`.
 
 ## Incident-source plugin slot
 
@@ -69,7 +69,7 @@ If registry does NOT declare `incident-source`, Step 1 proceeds with only the tr
 
 | Value | File | Notes |
 | ----- | ---- | ----- |
-| `ado` | [ado.md](ado.md) | Azure DevOps Work Items via the ADO MCP server(s) declared in registry. Default. |
+| `ado` | [ado.md](ado.md) | Azure DevOps Work Items via `az` + REST (`scripts/ado-rest.mjs`). Default. |
 | `github` | [github.md](github.md) | GitHub Issues via `gh` CLI. |
 
 To add a new provider: author `providers/<name>.md` implementing all eight operations and add a row above. Workflow body changes are NOT required.

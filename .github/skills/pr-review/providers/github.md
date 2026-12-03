@@ -63,6 +63,10 @@ GitHub PRs have two distinct comment surfaces — the script fetches BOTH into o
 - File-anchored comments expose `path`, `line`, and `original_line` fields.
 - Review states: `APPROVED`, `CHANGES_REQUESTED`, `COMMENTED`. A `DISMISSED` review is invalidated by a subsequent push.
 
+## listMyPrs
+
+Used by `my prs`. `node "{toolkit-root}/scripts/github-rest.mjs" list-prs --owner {github-owner} --repo {github-repo}` (add `--host {github-host}` for GHES) prints the authenticated user's open PRs in that repository as `[{ id, title, created, isDraft, sourceBranch, targetBranch }]`. Prefers `gh`; falls back to REST + `GITHUB_TOKEN`.
+
 ## fetchDiff
 
 Optional override of Step 4's default (`git --no-pager diff origin/{target}...origin/{source}`). Use it **only** as a fallback when that three-dot diff is empty because the PR is already merged (its head is an ancestor of the target) -- e.g. a Step 1 override that reviews a merged PR. `gh pr diff` returns the canonical PR patch regardless of merge state:

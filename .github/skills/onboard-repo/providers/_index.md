@@ -21,10 +21,7 @@ Every `providers/{name}.md` MUST contain these sections, in this order, with the
 | `## resolveOwnership` | Recipe to resolve ownership metadata (ADO area-path from WI, GitHub CODEOWNERS, etc.). MAY return `TODO` if the host has no equivalent — orchestrator records it as a registry TODO. |
 | `## registryTemplate` | The provider-specific block to render into `registry/{repo-name}.md` (after the generic header). |
 
-Optional sections:
-
-- `## mcpTools` — if the provider needs MCP tools (not terminal-only), list the tool IDs the session must provide. The orchestrator STOPs if any required tool is unavailable; see Step 3 of the skill.
-- `## downstreamPromptUpdates` — if onboarding a repo on this host requires editing a consumer-owned prompt or agent `tools:` allowlist (e.g. to add a per-org ADO MCP server), document the edit here.
+Recipes run from the terminal (a toolkit script or the host's CLI). A provider must not depend on an MCP server: the toolkit ships none and names none.
 
 ### Standard `repoInput` object
 
@@ -59,7 +56,7 @@ Dispatch order (first match wins):
 
 | # | `provider` | File | URL pattern summary | Tool surface |
 | --- | --- | --- | --- | --- |
-| 1 | `ado` | [ado.md](ado.md) | `*.visualstudio.com/.../_git/...` or `dev.azure.com/.../_git/...` | ADO REST + `ado-*` MCP tools |
+| 1 | `ado` | [ado.md](ado.md) | `*.visualstudio.com/.../_git/...` or `dev.azure.com/.../_git/...` | `az` + REST (`scripts/ado-rest.mjs`) |
 | 2 | `github` | [github.md](github.md) | `github.com/{owner}/{repo}` or GHES `<host>/{owner}/{repo}` | `gh` CLI + REST fallback |
 | 3 | `gitlab` | (not shipped) | TODO when first GitLab consumer requests it. Author per this contract. |
 | 4 | `generic-git` | [generic-git.md](generic-git.md) | Any other git remote (`*.git`, `git@host:owner/repo`, etc.) | git CLI only; ownership = user-supplied |
