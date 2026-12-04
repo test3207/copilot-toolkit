@@ -23,8 +23,10 @@
 //
 // Exit codes:
 //   0     success
-//   1+    child process exit code. On Windows that is the exit code of the last native command when
-//         it failed, 1 when the last command was a failing cmdlet or script error.
+//   1+    child process exit code. On Windows a failing last command exits with $LASTEXITCODE, the code
+//         of the most recent native command, when that is non-zero, else with 1. So a failing
+//         native command reports its own code and a failing cmdlet reports 1, except that a cmdlet
+//         failing after an earlier failed native command reports that command's code.
 //   2     wrapper error (bad usage, or no PowerShell 7 on Windows). Ambiguous with a child that
 //         itself exits 2; wrapper errors always print a line prefixed "run-safe:" to stderr.
 //   124   timeout (Linux convention)
