@@ -16,7 +16,7 @@ You will receive:
 <!-- include: pr-review-agent-inputs.md -->
 - **Intent**: what the PR is trying to do (problem, solution, expected behavior, change type)
 - **Changed files**: list of modified files
-- **Target branch**: for git diff context
+- **Target branch**: the PR's base branch, for context only (the change set is `diff.txt`)
 - **Anti-pattern groups to load**: list of file paths under `{toolkit-root}/skills/pr-review/anti-patterns/`
 
 You build your own per-caller table, branch-equivalence table, and reachability matrix internally -- do NOT expect them in the input. The main agent stopped pre-building them.
@@ -153,7 +153,7 @@ Return ONLY this to the main agent:
 
 Section file: pr-review/{repo}/{prId}/sections/20-logic.md
 
-Findings (severity | file link | one-line) -- use the [File Reference URL Rule](#file-reference-url-rule) for every link:
+Findings (severity | file link | one-line; every link follows the File Reference URL Rule above):
 - [High] [Bug] [path/to/file.ts#L42](<fileLinkTemplate with {path}/{startLine}/{endLine} substituted>) -- {one-line description}
 - [Medium] [other.tsx#L15-L20](<fileLinkTemplate with {path}/{startLine}/{endLine} substituted>) -- {one-line description}
 - [Nit] [Style] [x.ts#L5](<fileLinkTemplate with {path}/{startLine}/{endLine} substituted>) -- {one-line description}

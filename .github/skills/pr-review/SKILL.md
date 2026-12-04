@@ -41,9 +41,11 @@ When NOT to use it:
 
 ## Input Resolution (Step 0)
 
-This skill is its own entry point; run Step 0 before anything else. Two modes, one output shape (`repoContext`):
+This skill is its own entry point; run Step 0 before anything else.
 
 <!-- include: toolkit-root-resolution.md -->
+
+Then resolve the repo context. Two modes, one output shape (`repoContext`):
 
 0. If the input is `my prs`, run [my prs](#my-prs) now instead of steps 1-6.
 1. Parse the input ID / URL via `node "{toolkit-root}/scripts/parse-input.mjs" "<input>"`.
@@ -151,7 +153,7 @@ When posting review comments to PR:
 ## Rules
 
 - Skill body and all files in this directory are HOST-AGNOSTIC. Any host-specific recipe (URL format, fetch / post, auto-link rules) belongs in `providers/<name>.md`, never in `workflow.md` / `reference.md` / `rules.md` / `decision.md`.
-- Subagents under `{toolkit-root}/agents/pr-*.md` read this skill's files via `{toolkit-root}/skills/pr-review/...` paths (where `{toolkit-root}` is the path Step 0 resolved). When moving files inside this skill, update the subagent path refs.
+- Subagents under `{toolkit-root}/agents/pr-*.agent.md` read this skill's files via `{toolkit-root}/skills/pr-review/...` paths (where `{toolkit-root}` is the path Step 0 resolved). When moving files inside this skill, update those path refs in the agent files and in the toolkit's `.github/fragments/` sources they include.
 - This skill declares no `tools`; the session's tool policy applies.
 
 ## References

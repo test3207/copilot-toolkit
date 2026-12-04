@@ -51,7 +51,7 @@ These rules apply to ALL behavioral anti-pattern checks:
 
 | Pack | File | Patterns | Detected when |
 | ---- | ---- | -------- | ------------- |
-| TypeScript / React | [lang/typescript-react.md](lang/typescript-react.md) | BAP-06, 10, 11, TSR-01, 02, 03 | diff has `.ts` / `.tsx` / `.js` / `.jsx` files |
+| TypeScript / React | [lang/typescript-react.md](lang/typescript-react.md) | BAP-06, 10, 11, TSR-01, 02, 03 | diff has `.ts` / `.tsx` / `.js` / `.jsx` / `.mjs` / `.cjs` files |
 
 > No C#/Python language packs ship yet — add `lang/csharp.md` / `lang/python.md` when the first repo needs them (mirror this file's pattern template). Until then, those languages get core groups only (a clean no-op, not an error).
 
@@ -61,7 +61,7 @@ The core groups above are language-agnostic and apply to any repo. Language-spec
 
 | Detected extension(s) | Language pack |
 | --------------------- | ------------- |
-| `.ts` `.tsx` `.js` `.jsx` | `lang/typescript-react.md` |
+| `.ts` `.tsx` `.js` `.jsx` `.mjs` `.cjs` | `lang/typescript-react.md` |
 | `.cs` | `lang/csharp.md` (not shipped yet — no-op) |
 | `.py` | `lang/python.md` (not shipped yet — no-op) |
 

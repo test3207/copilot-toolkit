@@ -25,7 +25,7 @@ You build your own per-caller table, co-writer table, and reachability matrix in
 
 <!-- include: pr-review-file-links.md -->
 
-This applies to per-caller table rows, co-writer table rows, call-chain bullets, and findings.
+In this agent the rule covers per-caller table rows, co-writer table rows, call-chain bullets, and findings.
 
 ## Auto-link Forbidden Patterns
 
@@ -149,12 +149,12 @@ Return ONLY this:
 
 Section file: pr-review/{repo}/{prId}/sections/30-impact.md
 
-Findings (use the [File Reference URL Rule](#file-reference-url-rule) for every link):
+Findings (every link follows the File Reference URL Rule above):
 - [High] [Bug] [path/to/file.ts#L42](<fileLinkTemplate with {path}/{startLine}/{endLine} substituted>) -- {one-line}
 - [Medium] [path/to/file.ts#L88](<fileLinkTemplate with {path}/{startLine}/{endLine} substituted>) -- {one-line}
 
 Risk: Low / Medium / High
-Counts -- Severity: High=1 Medium=2 Low=0 Nit=0; Kind: Bug=0
+Counts -- Severity: High=1 Medium=1 Low=0 Nit=0; Kind: Bug=1
 Verdict-relevant: {one sentence on the worst issue}
 ```
 

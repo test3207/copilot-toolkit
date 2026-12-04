@@ -93,7 +93,7 @@ For each finding, assign one of:
 - **unverifiable** -- irreducibly uncertain (class ii: runtime-only / external-system / product-intent, not in the repo); keep severity. Append the literal ` (needs human/author confirmation)` after the verdict label everywhere you emit it: the section-table Verdict cell, the per-finding `Verdict:` line, and the response verdict list. Author-facing effect: the Action Item gains the Confidence tag `[needs-confirm]` (keep Severity / Kind) -- see the "Validator verdict -> tag effect" table in `{toolkit-root}/skills/pr-review/tags.md`.
 
 Rules:
-- Apply global detection rules from `anti-patterns/index.md`: simplest repro first, severity floor for standard workflows
+- Apply global detection rules from `{toolkit-root}/skills/pr-review/anti-patterns/index.md`: simplest repro first, severity floor for standard workflows
 - **Never downgrade on unresolved GENUINE uncertainty** -- if `X` is irreducibly uncertain (class ii), keep it elevated so a human reviews it (a silently dropped real bug costs more than a false positive the human dismisses). Downgrading -- including **refuted** -- is allowed ONLY after you resolved a determinable precondition (class i); never as a shortcut around an unresolved question.
 - If the simplest repro is a standard user workflow, severity MUST be Medium+
 

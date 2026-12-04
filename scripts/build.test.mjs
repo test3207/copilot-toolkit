@@ -325,12 +325,33 @@ test('fragments are written in place of include lines, and a bad include or unus
   const nested = new Map([['outer.md', Buffer.from('<!-- include: shared.md -->\n')]]);
   assert.throws(() => expandIncludes('a.md', Buffer.from('<!-- include: outer.md -->\n'), nested), /Fragment outer\.md includes another fragment/);
 
-  // The template and the shipped terminal rules carry the same fragment text.
+  // Each reader that cannot follow a pointer carries the shared text: dropping one include line
+  // from one file must fail here, since the expected-set test only mirrors what the source says.
   const temporary = temporaryDirectory(context);
   const candidate = await stageBuild({ sourceRoot, stagingParent: temporary });
-  const rules = fs.readFileSync(path.join(sourceRoot, '.github/fragments/terminal-safety-rules.md'), 'utf8').replace(/\r?\n$/, '');
-  for (const output of ['build/skills/work/rules/terminal-safety.md', 'build/templates/copilot-instructions.template.md']) {
-    assert.ok(fs.readFileSync(path.join(candidate.root, output), 'utf8').includes(rules), output);
+  const prReviewAgents = ['pr-logic-reviewer', 'pr-impact-analyzer', 'pr-quality-checker', 'pr-finding-validator']
+    .map(name => `build/agents/${name}.agent.md`);
+  const closureValidators = ['work-closure-direction-validator', 'work-closure-detail-validator']
+    .map(name => `build/agents/${name}.agent.md`);
+  const readers = {
+    'terminal-safety-rules.md': ['build/skills/work/rules/terminal-safety.md', 'build/templates/copilot-instructions.template.md'],
+    'toolkit-root-input.md': [...prReviewAgents, ...closureValidators, 'build/agents/work-implementer.agent.md'],
+    'toolkit-root-resolution.md': ['pr-review', 'work', 'onboard-repo', 'tool-dev'].map(name => `build/skills/${name}/SKILL.md`),
+    'pr-review-agent-inputs.md': prReviewAgents,
+    'pr-review-file-links.md': prReviewAgents,
+    'pr-review-auto-links.md': prReviewAgents,
+    'pr-review-tag-allowlist.md': [...prReviewAgents, 'build/skills/pr-review/tags.md'],
+    'closure-validator-inputs.md': closureValidators,
+    'closure-validator-refuted-note.md': closureValidators,
+    'closure-validator-gate.md': closureValidators,
+    'closure-validator-summary-counts.md': closureValidators,
+    'work-explorer-dispatch-inputs.md': ['build/skills/work/feature.md', 'build/skills/work/bugfix.md'],
+    'work-publish-design-confirm.md': ['build/skills/work/feature.md', 'build/skills/work/bugfix.md'],
+  };
+  assert.deepEqual(Object.keys(readers).sort(), expectedFragments.map(relative => path.posix.basename(relative)).sort());
+  for (const [name, outputs] of Object.entries(readers)) {
+    const text = fs.readFileSync(path.join(sourceRoot, '.github/fragments', name), 'utf8').replace(/\r?\n$/, '');
+    for (const output of outputs) assert.ok(fs.readFileSync(path.join(candidate.root, output), 'utf8').includes(text), `${output} lacks ${name}`);
   }
 
   // A generated entry is accepted only on a Markdown runtime file, and only as generated: true.

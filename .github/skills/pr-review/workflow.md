@@ -69,7 +69,7 @@ Do NOT:
 - Condense tables in the included sections into summary counts (e.g., "3 High issues" instead of the actual 3 rows in `50-validation.md`)
 - Hand-edit the assembler's collapsible structure -- the curated section set and the outer wrapper are the assembler's job, driven by the provider's `commentCapabilities` ([reference.md](reference.md#pr-comment-artifact-template)).
 
-**Verification before Step 9.2**: `(Get-Content "pr-review/$repo/$prId/pr-comment.md").Count` is reasonable (typically ~150-300 lines for a non-trivial PR; not 5 lines because the concat silently broke). If suspiciously short, re-run the assembly.
+**Verification before Step 9.2**: `pr-comment.md` holds the header, the TL;DR with its Action Items, and a collapsed block for each curated section that exists (dozens of lines for a non-trivial PR). A handful of lines means the assembly silently broke: re-run it.
 
 ## Flow Summary
 
