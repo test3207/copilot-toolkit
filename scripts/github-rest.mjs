@@ -26,18 +26,11 @@
 // Exit codes: 0 ok | 2 usage error | 3 auth (no gh and no GITHUB_TOKEN) | 4 call failed.
 
 import { execFileSync } from 'node:child_process';
-import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
-import { dirname } from 'node:path';
+import { readFileSync, existsSync } from 'node:fs';
 import { parseCli, UsageError } from './cli-args.mjs';
+import { fail, runMain, writeOutput } from './rest-common.mjs';
 
 const PR_FIELDS = 'number,title,body,author,headRefName,baseRefName,headRefOid,state,isDraft,createdAt,reviewRequests,reviews,additions,deletions,changedFiles,closingIssuesReferences';
-
-class ExitError extends Error {
-  constructor(code, message) { super(message); this.code = code; }
-}
-// Signal an exit WITHOUT process.exit(): a hard exit while undici's keep-alive socket is mid
-// teardown trips a libuv assertion on Windows. Throw instead; the top-level catch sets exitCode.
-function fail(code, msg) { throw new ExitError(code, msg); }
 
 function parseArgs(argv) {
   const strings = ['owner', 'repo', 'host', 'pr-id', 'out', 'body-file', 'commit-id', 'path', 'pr-file', 'diff-file'];
@@ -91,9 +84,7 @@ async function ghFetch(url, init = {}) {
 }
 
 function output(obj, outPath, isText = false) {
-  const data = isText ? String(obj) : `${JSON.stringify(obj, null, 2)}\n`;
-  if (outPath) { mkdirSync(dirname(outPath), { recursive: true }); writeFileSync(outPath, data); console.error(`github-rest: wrote ${outPath}`); }
-  else process.stdout.write(data.endsWith('\n') ? data : `${data}\n`);
+  writeOutput('github-rest', isText ? String(obj) : `${JSON.stringify(obj, null, 2)}\n`, outPath);
 }
 
 function readJsonFile(p) { try { return JSON.parse(readFileSync(p, 'utf8')); } catch { return null; } }
@@ -267,7 +258,4 @@ async function main() {
   }
 }
 
-main().catch((e) => {
-  if (e instanceof ExitError) { if (e.message) console.error(`github-rest: ${e.message}`); process.exitCode = e.code; }
-  else { console.error(`github-rest: ${e.stack || e.message}`); process.exitCode = 1; }
-});
+runMain('github-rest', main);

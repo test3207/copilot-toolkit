@@ -81,6 +81,7 @@ scripts/preflight.mjs
 scripts/pr-review-assemble.mjs
 scripts/pr-review-config.mjs
 scripts/pr-review-worktree.mjs
+scripts/rest-common.mjs
 scripts/run-safe.mjs
 scripts/work-snapshot.mjs
 templates/_template.agent.md
