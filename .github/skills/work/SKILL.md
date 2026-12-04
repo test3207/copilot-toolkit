@@ -70,6 +70,8 @@ The work is finished when the PR phase is done (PR created and linked) and every
 
 ## **MANDATORY**: Subagent dispatch before any write op
 
+<!-- layer 4 (toolkit #24): the main agent dispatches subagents instead of writing before a confirm gate, and instead of editing code after it. This table owns the rule; the phase files point here. -->
+
 **Self-check before EVERY file-write call** (any tool call that creates or edits a file):
 
 | Phase | Depth | Required action |
@@ -83,13 +85,9 @@ The work is finished when the PR phase is done (PR created and linked) and every
 The pre-confirm explorers stop the main agent from patching the symptom layer. The post-confirm implementer stops the main agent's context from filling with file reads / multi-edit hunks / build output once design is frozen. PR creation, commit message, and tracked-item updates stay with the main agent.
 
 **Post-implement closure validation is mandatory too, but it is NOT in the table
-above** — its trigger is `work-implementer` returning `overall: complete` or
-`overall: partial`, not a file-write call. Once the implementer reports done,
-dispatch
-`work-closure-direction-validator` and `work-closure-detail-validator` in a single
-parallel block before acknowledging to the user. Contract, inputs, and the
-auto-bounce / surface-to-user gate live in
-[closure-validation.md](./closure-validation.md).
+above**: its trigger is `work-implementer` returning `overall: complete` or
+`overall: partial`, not a file-write call. [shared.md](./shared.md) Implement step 3
+owns it, and [closure-validation.md](./closure-validation.md) holds the contract.
 
 ### Classification is sticky
 
@@ -109,6 +107,21 @@ Self-check: if your next planned action is "inline edit because actually this is
 Light", and the recorded classification is not Light, **STOP** and either dispatch
 the subagent the recorded depth requires, or surface the downgrade request to the
 user with reason.
+
+### Subagent fidelity
+
+<!-- layer 4 (toolkit #24): assembled artifacts cite the subagent that supports them. This section owns the rule; the phase files point here. -->
+
+At any depth that dispatched subagents (Medium / Full / Standard / Deep), each
+artifact the main agent presents at a confirm gate must either (a) cite a specific
+section of a subagent's return that supports it (e.g. `architect-explorer
+§Touch-points row 2`, `rca-tracer §Call-chain frame 3`, `impact-tracer §Regression
+row 4`), or (b) be explicitly marked `main-agent addition: <reason>` when you add a
+point the subagent did not raise. Silent divergence between subagent findings and
+your assembled artifacts is the #1 way a design or an RCA drifts back to your own
+guess about the codebase. If you cannot cite a subagent source for a point, you have
+not yet earned the right to assert it: re-dispatch with a narrower question, or ask
+the user.
 
 ## Rules
 
