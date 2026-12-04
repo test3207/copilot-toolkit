@@ -1087,7 +1087,7 @@ test('pr-review-worktree builds a PR whose branch is gone from the --source-ref 
   const gone = setup([]);
   assert.equal(gone.status, 2, gone.stdout);
   assert.match(gone.stderr, /--source-ref/);
-  for (const bad of ['-upload-pack=x', 'pull/7/head:refs/heads/x', 'pull/../7', 'pull//7']) {
+  for (const bad of ['', '-upload-pack=x', 'pull/7/head:refs/heads/x', 'pull/../7', 'pull//7']) {
     const result = setup([`--source-ref=${bad}`]);
     assert.equal(result.status, 1, `${bad}: ${result.stderr}`);
     assert.match(result.stderr, /--source-ref must be a ref name/);

@@ -262,7 +262,9 @@ if (command === 'cleanup') {
 // ---- setup ----
 const source = arg('--source');
 const target = arg('--target');
-const sourceRef = arg('--source-ref');
+// Read directly: arg() turns an empty value into undefined, and `--source-ref=` must not fall back to
+// the branch fetch.
+const sourceRef = cli.values['source-ref'];
 if (!source || !target) {
   fail(1, 'setup requires --source and --target');
 }
