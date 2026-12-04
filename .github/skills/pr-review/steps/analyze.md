@@ -14,10 +14,10 @@ Sourced from [workflow.md](../workflow.md). Step 6 is main-agent inline; Step 7 
      - `IF diff restructures control flow / adds guards / multiple params on shared component call -> control-flow.md`
      - `IF diff adds async ops / new enum values -> async-types.md`
    - Language packs (by changed-file extension; see `anti-patterns/index.md` -> Language Packs):
-     - `IF diff has .ts/.tsx/.js/.jsx -> lang/typescript-react.md` (its KO patterns BAP-06/10/11 apply only if the diff touches `ko.computed`/`pureComputed`/`subscribe`)
+     - `IF diff has .ts/.tsx/.js/.jsx/.mjs/.cjs -> lang/typescript-react.md` (its KO patterns BAP-06/10/11 apply only if the diff touches `ko.computed`/`pureComputed`/`subscribe`)
      - `.cs -> lang/csharp.md`, `.py -> lang/python.md` once those packs exist (no-op until shipped)
    - **Resolution precedence**: an explicit `anti-pattern-allowlist` from the registry entry / `.github/pr-review.json` wins (registry mode, unchanged); otherwise auto-detect from the diff (derive mode). A mixed-language diff loads every matching pack. An allowlist that names `semantic.md` also loads `dataflow.md`: BAP-13 lived in `semantic.md` before it moved.
-   - **Coding-standards list**: in registry mode pass the registry `coding-standards` list through unchanged. In derive mode (no list), auto-detect the same way: `common.md` always, plus the per-language file (`typescript.md` for `.ts/.tsx/.js/.jsx`, `csharp.md` for `.cs`). Subagents prepend `{toolkit-root}/skills/coding-standards/`.
+   - **Coding-standards list**: in registry mode pass the registry `coding-standards` list through unchanged. In derive mode (no list), auto-detect the same way: `common.md` always, plus the per-language file (`typescript.md` for `.ts/.tsx/.js/.jsx/.mjs/.cjs`, `csharp.md` for `.cs`). Subagents prepend `{toolkit-root}/skills/coding-standards/`.
 
 Write `pr-review/{repo}/{prId}/sections/10-intent.md`:
 
@@ -88,4 +88,4 @@ Each subagent returns a compact summary message; collect the three. A spilled re
 2. IF none: skip to Step 8
 3. Dispatch **pr-finding-validator** with: `toolkit-root` + `repo` + `prId` from main agent (so it can locate `pr-review/{repo}/{prId}/sections/`), the Medium+ findings list (with the original URL links preserved), intent summary, `fileLinkTemplate + forbiddenAutoLinkPatterns` from Step 5, paths to `20-logic.md` / `30-impact.md` / `40-quality.md`, the absolute worktree path from Step 3 (forward `worktreeInfo.worktree` verbatim, do NOT reconstruct from `{repo}/{prId}`: the leaf name is unique per run), the search glob from Step 3 (forward `worktreeInfo.searchGlob` verbatim, do NOT reconstruct), and the diff-file path (`worktreeInfo.diffFile`)
 4. Validator writes `50-validation.md`; returns per-finding verdicts
-5. Apply verdicts to the in-context summaries per the validator's output -- `pr-finding-validator.md` §3 (Verdict) owns the semantics: upgrade where it upgraded; apply **refuted** downgrades where it resolved a determinable precondition (class i); keep genuinely-uncertain findings (class ii) elevated. Do NOT redefine verdict semantics in this dispatch.
+5. Apply verdicts to the in-context summaries per the validator's output -- the `pr-finding-validator` agent's Task 3 (Verdict) owns the semantics: upgrade where it upgraded; apply **refuted** downgrades where it resolved a determinable precondition (class i); keep genuinely-uncertain findings (class ii) elevated. Do NOT redefine verdict semantics in this dispatch.

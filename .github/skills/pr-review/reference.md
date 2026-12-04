@@ -40,9 +40,9 @@ Write to `pr-review/{repo}/{prId}/sections/05-tldr.md`:
 
 {count} items for author response (tags per tags.md — Severity -> Kind -> Confidence):
 
-- [ ] **[High]** **[Bug]** `file.ts:42` -- Description.
-- [ ] **[Medium]** `file.ts:88` -- Description.
-- [ ] **[Low]** **[Style]** `file.ts:15` -- Description.
+- [ ] **[High]** **[Bug]** [file.ts#L42](<fileLinkTemplate with {path}/{startLine}/{endLine} substituted>) -- Description.
+- [ ] **[Medium]** [file.ts#L88](<fileLinkTemplate ...>) -- Description.
+- [ ] **[Low]** **[Style]** [file.ts#L15](<fileLinkTemplate ...>) -- Description.
 
 {If zero items survive the G1-G4 gates: write "(none)".}
 
@@ -51,7 +51,7 @@ Write to `pr-review/{repo}/{prId}/sections/05-tldr.md`:
 
 ### Intent section file template
 
-Already shown in `workflow.md` Step 6. Includes Problem / Solution / Change Type / Anti-pattern groups dispatched.
+Already shown in [steps/analyze.md](steps/analyze.md) Step 6. Includes Problem / Solution / Change Type / Anti-pattern groups dispatched.
 
 ### ICM Comment section file template
 

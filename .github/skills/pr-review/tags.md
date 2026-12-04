@@ -67,10 +67,12 @@ Fixed order so the list scans uniformly: **Severity → Kind → Confidence**.
 Examples:
 
 ```text
-- [ ] **[High]** **[Bug]** `file.ts:42` — description
-- [ ] **[Medium]** **[Bug]** **[needs-confirm]** `file.ts:88` — description
-- [ ] **[Low]** **[Style]** `file.ts:10` — description
-- [ ] **[Medium]** `file.ts:15` — description        (severity only)
+- [ ] **[High]** **[Bug]** [file.ts#L42](<url>) — description
+- [ ] **[Medium]** **[Bug]** **[needs-confirm]** [file.ts#L88](<url>) — description
+- [ ] **[Low]** **[Style]** [file.ts#L10](<url>) — description
+- [ ] **[Medium]** [file.ts#L15](<url>) — description        (severity only)
+
+(`<url>` is the file link the File Reference URL Rule builds from `fileLinkTemplate`.)
 ```
 
 ## Sort order BETWEEN Action Items

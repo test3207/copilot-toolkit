@@ -22,7 +22,7 @@ You will receive:
 
 <!-- include: pr-review-file-links.md -->
 
-This applies to smell-table Location cells, similar-code findings, and the response top-findings list.
+In this agent the rule covers smell-table Location cells, similar-code findings, and the response top-findings list.
 
 ## Auto-link Forbidden Patterns
 
@@ -135,7 +135,7 @@ Section file: pr-review/{repo}/{prId}/sections/40-quality.md
 Smell counts: High=0 Medium=2 Low=1 (internal axis-1 smell-tier metric — not Action-Item tags; see tags.md)
 Completeness: ok / incomplete -- {one-line if incomplete}
 DRY: ok / consolidate -- {one-line if consolidate}
-Top findings (Medium+) (use the [File Reference URL Rule](#file-reference-url-rule) for every link):
+Top findings (Medium+; every link follows the File Reference URL Rule above):
 - [Medium] [path/to/file.ts#L88](<fileLinkTemplate with {path}/{startLine}/{endLine} substituted>) -- {one-line}
 - [Medium] [Style] [other.tsx#L15](<fileLinkTemplate with {path}/{startLine}/{endLine} substituted>) -- {one-line}
 ```
