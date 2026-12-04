@@ -25,11 +25,9 @@ The lifecycle item MUST be created by the main agent (subagent has no provider t
 
 ## Implement
 
-**Default: the main agent does NOT edit code.** The `work-implementer` subagent does.
-**Exception (per the SKILL.md MANDATORY rule)**: a confirmed Light change — a
-one-line typo, a single-value config tweak — MAY be applied inline by the main
-agent without writing a spec. Everything Medium / Full / Standard / Deep MUST be
-dispatched.
+Who edits is set by the SKILL.md MANDATORY table: a confirmed Light change (a
+one-line typo, a single-value config tweak) inline and without a spec, every other
+depth through `work-implementer` with the steps below.
 
 ### 1. Write spec to `tmp/work/<item-id>/spec.md`
 
@@ -119,10 +117,11 @@ The implementer reports its outcome in an `overall:` field.
   to "I'll write the code myself" — that defeats the context-isolation gain.
 - IF `overall: partial` -> closure validation still fires, against what was
   actually done. Afterwards always **Surface to user**: present the validator
-  findings together with the remainder the implementer did not finish. Never
-  auto-bounce a `partial`; the unfinished remainder is a user decision, not a
-  validator finding.
+  findings together with the remainder the implementer did not finish; the
+  remainder is a user decision, not a validator finding.
 - IF `overall: complete` -> closure validation fires.
+
+<!-- layer 4 (toolkit #24): closure validation runs before the user hears "done". This step owns the rule; SKILL.md and closure-validation.md point here. -->
 
 **On `complete` and on `partial` only — MANDATORY: closure validation before user
 acknowledgement.** Read [closure-validation.md](./closure-validation.md) and

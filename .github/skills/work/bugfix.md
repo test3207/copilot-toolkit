@@ -38,9 +38,8 @@ When unsure, escalate one level.
 
 ### 2.2 MANDATORY tracer dispatch (Standard + Deep)
 
-**Self-check**: if your next planned tool call writes a file AND
-`[Confirm RCA]` has not been given, **STOP**. Dispatch `work-rca-tracer`
-(and `work-impact-tracer` for Deep) instead.
+Before `[Confirm RCA]`, dispatch `work-rca-tracer` (and `work-impact-tracer` for
+Deep) rather than writing anything; the SKILL.md MANDATORY table owns this rule.
 
 Why: the main agent under context pressure tends to stop at the first plausible
 patch site. The tracer walks the call chain to the actual origin and ranks hypotheses
@@ -48,9 +47,7 @@ so the user confirms the real cause, not a symptom layer.
 
 Pass to tracer:
 - Symptom, repro / context, initial code pointer (if any), repo path
-- **`toolkit-root`**: from main agent (the value substituted into `{toolkit-root}` below)
-- **`anti-patterns-file`**: `{toolkit-root}/skills/work/anti-patterns/design.md`
-  (subagent loads it in its own window; main agent never reads it directly)
+<!-- include: work-explorer-dispatch-inputs.md -->
 
 ### 2.3 Required RCA artifacts (output to user BEFORE `[Confirm RCA]`)
 
@@ -61,15 +58,9 @@ Pass to tracer:
    cheapest verification
 5. **Impact assessment** — affected users, severity, when introduced (if cheaply found)
 
-**Subagent-fidelity rule** (Standard + Deep only): each artifact above must
-either (a) cite a specific section of the tracer's return that supports it
-(e.g. `rca-tracer §Call-chain frame 3`), or (b) be explicitly marked
-`main-agent addition: <reason>` when you add a point the tracer did not
-raise. Silent divergence between tracer findings and your assembled artifacts
-is the #1 way RCAs collapse back to the first plausible patch site. If you
-cannot cite a tracer source for a code-location-chain frame or a ranked
-hypothesis, you have not yet earned the right to assert it — re-dispatch
-with a narrower question, or ask the user.
+At Standard and Deep depth, each artifact above follows the subagent-fidelity rule in
+SKILL.md: cite the tracer section that supports it (a code-location-chain frame, a
+ranked hypothesis), or mark it `main-agent addition`.
 
 ### 2.4 RCA confirmation
 
@@ -93,27 +84,19 @@ before designing the fix.**
 4. **Test cases** — verify fix works (happy path) + verify no regression + edge cases
 5. **Rejected alternatives** (>=1) — what else was considered, why this approach wins
 
-When the registry entry has `publish-design: true`, a tracked item exists and the
-change will go through a spec (any depth but Light), the confirm request also says
-that the implementation spec will be posted to the item (give its URL) and that the
-user can decline for this item. Everyone who can see the item can read the comment.
-A Light change writes no spec, so nothing is posted. See [shared.md](./shared.md)
-Implement step 1.
+<!-- include: work-publish-design-confirm.md -->
 
-**Subagent-fidelity rule** (Standard + Deep only): each artifact above must
-either (a) cite a specific section of the impact-tracer return that supports
-it (e.g. `impact-tracer §Regression row 4`), or (b) be explicitly marked
-`main-agent addition: <reason>`. The regression risk table (§3.1.3) is the
+At Standard and Deep depth, each artifact above follows the subagent-fidelity rule in
+SKILL.md, citing the impact-tracer return. The regression risk table (§3.1.3) is the
 most dangerous artifact to populate from memory — under context pressure the
 main agent systematically underestimates blast radius. If §3.2 has already
 dispatched the tracer, every regression-table row should cite a tracer row.
 
 ### 3.2 MANDATORY impact dispatch (Standard + Deep)
 
-**Self-check**: if your next planned tool call writes a file AND
-`[Confirm Fix]` has not been given AND depth is Standard or Deep, **STOP**. Dispatch
-`work-impact-tracer` to populate §3.1.3 (Regression risk table)
-from real call-chain data, not from your own recall of the codebase.
+Before `[Confirm Fix]` at Standard or Deep depth, dispatch `work-impact-tracer` to
+populate §3.1.3 (Regression risk table) from real call-chain data, not from your own
+recall of the codebase; the SKILL.md MANDATORY table owns the no-write rule.
 
 - Standard depth: dispatch `work-impact-tracer` against the chosen fix layer + the
   touch list derived from §3.1.1 / §3.1.2.
