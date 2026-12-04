@@ -54,10 +54,12 @@ For self-hosting, run `node install/init.mjs --build` from the toolkit checkout.
 Discovery uses `build/skills` and `build/agents` and explicitly disables the
 matching source locations. For a later explicit rebuild without settings changes, run
 `node scripts/build.mjs` from the source checkout. It does not fetch or update
-Git, and it copies declared working-tree buffers byte-for-byte. The finite
+Git, and it copies declared working-tree buffers byte-for-byte, except that a
+Markdown file's `<!-- include: <name>.md -->` line is replaced by that build
+fragment's text (provenance marks such a file `generated`). The finite
 declaration is in `install/runtime.mjs`; a newly required runtime resource must
-be declared there and in the independent expected-set test. Build-only inputs
-are declared separately in `scripts/build.mjs`.
+be declared there and in the independent expected-set test. Build-only inputs,
+fragments included, are declared separately in `scripts/build.mjs`.
 
 The runtime `build/` is a plugin: `plugin.json`, `skills/`, `agents/`,
 `scripts/` and `templates/`. The ignored `build/provenance.json` records the full commit, relevant dirty

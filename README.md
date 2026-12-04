@@ -12,6 +12,7 @@ License: MIT.
 | --- | --- |
 | `.github/skills/<tool>/SKILL.md` | Skill authoring source; execution uses the explicit build under `build/skills/`. The slash commands `/dep-audit`, `/pr-review`, `/work`, `/tool-dev` and `/onboard-repo` are user-invocable skills that resolve their own input; no prompt files are shipped. |
 | `.github/agents/<name>.agent.md` | Subagent authoring source; execution uses `build/agents/`. Outside a `.github/agents` folder VS Code only discovers `*.agent.md`, so keep the suffix. |
+| `.github/fragments/` | Text that several shipped files must carry in full, kept once. A shipped Markdown file names one on a line of its own, `<!-- include: <name>.md -->`, and the build writes the fragment there; see Contributing. Fragments do not ship. |
 | `plugin.json` | Plugin manifest, copied to `build/plugin.json`. |
 | `scripts/` | Helper scripts, all Node. The gates are `lint-public.mjs`, `lint-recipes.mjs` and `lint-links.mjs`; see Contributing. |
 | `templates/` | Starter files (`template-skill/`, `_template.agent.md`, `copilot-instructions.template.md`). |
@@ -89,6 +90,12 @@ PRs welcome. Every PR that touches `.github/skills/`, `.github/agents/`,
      names a shipped file.
 2. Keep documentation generic (placeholder org / repo / tenant names).
 3. Update the relevant `SKILL.md` if behavior changes.
+4. State a fact once. Where the reader can open another file, point to it. Where it cannot (a
+   dispatched agent file, the consumer template), put the text in `.github/fragments/<name>.md`,
+   list it in `fragmentFiles` in `scripts/build.mjs`, and include it. A fragment holds no relative
+   link (it lands in files in different directories) and includes no other fragment; the build
+   fails on an unknown, nested or unused fragment, and provenance marks each file it wrote one
+   into as `generated`.
 
 CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs the three gates, the build
 (`node scripts/build.mjs`) and the tests (`node --test install/init.test.mjs scripts/build.test.mjs scripts/preflight.test.mjs scripts/helpers.test.mjs`)

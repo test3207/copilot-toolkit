@@ -784,9 +784,12 @@ test('lint-links requires a shipped document to link only to files that ship wit
     'Exists in source only: [draft](draft.md), [readme](../../../README.md).',
   ].join('\n'));
   copy('.github/skills/pr-review/rules.md', '# Shipped\n');
+  // The build writes a fragment into files in other directories, so no relative link fits all of them.
+  copy('.github/fragments/shared-text.md', 'See [rules](../skills/pr-review/rules.md), [the anchor](#rules) and `{toolkit-root}/skills/work/shared.md`.\n');
 
   const skill = path.join(toolkit, '.github', 'skills', 'work', 'SKILL.md');
-  const result = spawnSync(process.execPath, [path.join(toolkit, 'scripts', 'lint-links.mjs'), skill], {
+  const fragment = path.join(toolkit, '.github', 'fragments', 'shared-text.md');
+  const result = spawnSync(process.execPath, [path.join(toolkit, 'scripts', 'lint-links.mjs'), skill, fragment], {
     encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 30000, windowsHide: true,
   });
   assert.ifError(result.error);
@@ -794,6 +797,7 @@ test('lint-links requires a shipped document to link only to files that ship wit
   assert.deepEqual(result.stdout.trim().split(/\r?\n/), [
     `${skill}:2: draft.md (not in the built runtime)`,
     `${skill}:2: ../../../README.md (not in the built runtime)`,
+    `${fragment}:1: ../skills/pr-review/rules.md (relative link in a fragment)`,
   ]);
 });
 
@@ -937,20 +941,6 @@ test('pr-review-worktree never follows a .gitignore symlink from the PR when it 
     fs.chmodSync(first.worktree, 0o755);
   }
 });
-test('the template copies the shipped terminal rules verbatim', () => {
-  const rules = (rel, end) => {
-    const text = fs.readFileSync(fileURLToPath(new URL(`../${rel}`, import.meta.url)), 'utf8').replace(/\r\n/g, '\n');
-    const start = text.indexOf('**Rules**:\n\n');
-    assert.ok(start >= 0, rel);
-    const stop = end ? text.indexOf(end, start) : text.length;
-    assert.ok(stop > start, rel);
-    return text.slice(start, stop).trimEnd();
-  };
-  assert.equal(
-    rules('templates/copilot-instructions.template.md', '\nThe toolkit ships no companion anti-pattern list.'),
-    rules('.github/skills/work/rules/terminal-safety.md'));
-});
-
 test('kusto-rest rejects bad usage with exit 2 before asking az for a token', () => {
   const cluster = ['--cluster', 'https://cluster.example'];
   for (const [args, message] of [

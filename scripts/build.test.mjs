@@ -7,8 +7,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import { createHash } from 'node:crypto';
-import { build, stageBuild, snapshotInputs } from './build.mjs';
-import { validatePackage, validateActiveRuntime, activateRuntime } from '../install/runtime.mjs';
+import { build, stageBuild, snapshotInputs, expandIncludes } from './build.mjs';
+import { validatePackage, validateActiveRuntime, activateRuntime, identity } from '../install/runtime.mjs';
 import { initialize } from '../install/init.mjs';
 
 const sourceRoot = fileURLToPath(new URL('../', import.meta.url));
@@ -104,7 +104,11 @@ install/vendor/jsonc-parser/lib/umd/impl/parser.js
 install/vendor/jsonc-parser/lib/umd/impl/scanner.js
 install/vendor/jsonc-parser/lib/umd/impl/string-intern.js
 `.trim().split('\n').sort();
+const expectedFragments = ['.github/fragments/terminal-safety-rules.md'];
 const runtimeOutput = relative => `build/${relative.replace(/^\.github\//, '')}`;
+// The build writes a fragment's text in place of each `<!-- include: <name> -->` line, which keeps its own ending.
+const expandSource = bytes => Buffer.from(bytes.toString('utf8').replace(/^<!-- include: ([a-z0-9-]+\.md) -->(\r?\n|\r?$)/gm,
+  (line, name, ending) => fs.readFileSync(path.join(sourceRoot, '.github/fragments', name), 'utf8').replace(/\r?\n$/, '') + ending));
 
 function temporaryDirectory(context) {
   const temporary = fs.mkdtempSync(path.join(os.tmpdir(), 'toolkit-build-'));
@@ -255,15 +259,20 @@ test('independent expected set and every raw byte match the complete isolated pa
     '.gitignore', 'build/.gitignore', 'build/provenance.json'].sort();
   assert.deepEqual(fileSet(candidate.root), expected);
   assert.deepEqual(candidate.manifest.inputs.map(entry => entry.path),
-    [...expectedRuntime, ...expectedBootstrap, 'scripts/build.mjs'].sort());
+    [...expectedRuntime, ...expectedBootstrap, ...expectedFragments, 'scripts/build.mjs'].sort());
   for (const relative of [...expectedRuntime, ...expectedBootstrap]) {
     const bytes = fs.readFileSync(path.join(sourceRoot, relative));
-    const output = expectedBootstrap.includes(relative) ? relative : runtimeOutput(relative);
-    assert.deepEqual(fs.readFileSync(path.join(candidate.root, output)), bytes, relative);
+    const bootstrap = expectedBootstrap.includes(relative);
+    const output = bootstrap ? relative : runtimeOutput(relative);
+    const built = bootstrap ? bytes : expandSource(bytes);
+    assert.deepEqual(fs.readFileSync(path.join(candidate.root, output)), built, relative);
+    assert.equal(candidate.manifest.payload.find(entry => entry.path === output).generated,
+      built.equals(bytes) ? undefined : true, relative);
     assert.equal(candidate.manifest.inputs.find(entry => entry.path === relative).sha256,
       createHash('sha256').update(bytes).digest('hex'));
     if (relative.endsWith('.md') && !relative.startsWith('install/')) {
-      const text = bytes.toString('utf8');
+      const text = built.toString('utf8');
+      assert.doesNotMatch(text, /<!-- include:/, relative);
       assert.doesNotMatch(text, /\.copilot-toolkit\/(?:\.github|scripts|templates)\//, relative);
       for (const match of text.matchAll(/(?:\.copilot-toolkit\/build|\{toolkit-root\})\/(scripts\/[a-z-]+\.mjs)/g)) {
         assert.ok(expectedRuntime.includes(match[1]), `${relative}: ${match[1]}`);
@@ -295,6 +304,54 @@ test('staged build is a plugin and its skills and agents name no legacy runtime 
   for (const relative of files) {
     assert.doesNotMatch(fs.readFileSync(path.join(runtime, relative), 'utf8'), /\.copilot-toolkit\/build\/|build\/\.github|node \{toolkit-root\}/, relative);
   }
+});
+
+test('fragments are written in place of include lines, and a bad include or unused fragment fails the build', async context => {
+  const fragments = new Map([['shared.md', Buffer.from('Shared line one.\r\nShared line two.\r\n')]]);
+  const plain = Buffer.from('# No include\n');
+  assert.equal(expandIncludes('a.md', plain, fragments), plain);
+  const include = Buffer.from('<!-- include: shared.md -->\n');
+  assert.equal(expandIncludes('a.mjs', include, fragments), include);
+  const used = new Set();
+  assert.equal(expandIncludes('a.md', Buffer.from('# Title\r\n\r\n<!-- include: shared.md -->\r\n\r\nAfter.\r\n'), fragments, used).toString(),
+    '# Title\r\n\r\nShared line one.\r\nShared line two.\r\n\r\nAfter.\r\n');
+  assert.deepEqual([...used], ['shared.md']);
+  assert.throws(() => expandIncludes('a.md', Buffer.from('Text <!-- include: shared.md -->\n'), fragments), /Malformed include in a\.md/);
+  assert.throws(() => expandIncludes('a.md', Buffer.from('<!-- include: missing.md -->\n'), fragments), /Unknown fragment missing\.md in a\.md/);
+  const nested = new Map([['outer.md', Buffer.from('<!-- include: shared.md -->\n')]]);
+  assert.throws(() => expandIncludes('a.md', Buffer.from('<!-- include: outer.md -->\n'), nested), /Fragment outer\.md includes another fragment/);
+
+  // The template and the shipped terminal rules carry the same fragment text.
+  const temporary = temporaryDirectory(context);
+  const candidate = await stageBuild({ sourceRoot, stagingParent: temporary });
+  const rules = fs.readFileSync(path.join(sourceRoot, expectedFragments[0]), 'utf8').replace(/\r?\n$/, '');
+  for (const output of ['build/skills/work/rules/terminal-safety.md', 'build/templates/copilot-instructions.template.md']) {
+    assert.ok(fs.readFileSync(path.join(candidate.root, output), 'utf8').includes(rules), output);
+  }
+
+  // A generated entry is accepted only on a Markdown runtime file, and only as generated: true.
+  const manifest = candidate.manifest;
+  const rewrite = payload => write(candidate.root, 'build/provenance.json',
+    `${JSON.stringify({ ...manifest, payload, payloadHash: identity(payload) }, null, 2)}\n`);
+  const generated = manifest.payload.find(entry => entry.generated);
+  assert.ok(generated);
+  for (const [change, message] of [
+    [entry => entry === generated ? { ...entry, generated: 'yes' } : entry, /Invalid hash entries/],
+    [entry => entry.path === 'install/init.mjs' ? { ...entry, generated: true } : entry, /Invalid hash entries/],
+    [entry => entry.path === 'build/scripts/parse-input.mjs' ? { ...entry, generated: true } : entry, /Invalid hash entries/],
+    [entry => entry === generated ? { path: entry.path, sha256: entry.sha256 } : entry, /Input\/payload identity mismatch/],
+  ]) {
+    rewrite(manifest.payload.map(change));
+    assert.throws(() => validatePackage(candidate.root), message);
+  }
+  rewrite(manifest.payload);
+  validatePackage(candidate.root);
+
+  const { root } = sourceFixture(context);
+  for (const relative of ['.github/skills/work/rules/terminal-safety.md', 'templates/copilot-instructions.template.md']) {
+    write(root, relative, fs.readFileSync(path.join(root, relative), 'utf8').replace(/^<!-- include: terminal-safety-rules\.md -->\r?\n/m, ''));
+  }
+  await assert.rejects(stageBuild({ sourceRoot: root, stagingParent: temporary }), /Unused fragment: terminal-safety-rules\.md/);
 });
 
 test('provenance version 1 is rejected', async context => {

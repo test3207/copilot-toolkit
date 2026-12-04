@@ -52,6 +52,7 @@ Before writing **or changing** a statement of a fact (a rule, a threshold, an en
 
 Deciding question: *can the reader at this site follow a pointer?* If yes, the pointer is the answer.
 A restatement with no recorded reason is a defect — the copies drift apart and neither announces which one is canonical.
+In the copilot-toolkit source itself, text that a reader cannot reach by pointer (a dispatched agent file, the consumer template) is kept once as a build fragment and written into each file by the build; the toolkit README's Contributing section describes it.
 
 ## Restructure Verification Checklist
 

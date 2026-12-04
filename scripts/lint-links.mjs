@@ -6,7 +6,8 @@
 //     outside code spans and fenced blocks. The target resolves relative to the document; URLs and
 //     in-page anchors are skipped, and a #fragment is dropped before the check. When the document
 //     itself ships (install/runtime.mjs), the link must also land on a shipped file from the
-//     document's place in the built runtime.
+//     document's place in the built runtime. A fragment (.github/fragments/, written by the build
+//     into files in other directories) may hold no relative link at all.
 //   - Toolkit paths, wherever they appear (prose, code spans, fenced blocks), in the spellings
 //     recipes use:
 //       {toolkit-root}/<path>          the built runtime: <path> must be shipped (install/runtime.mjs);
@@ -133,7 +134,8 @@ function checkLinkTarget(file, lineNumber, target) {
   let rel = target.split('#')[0].split('?')[0];
   try { rel = decodeURIComponent(rel); } catch { /* keep the raw target */ }
   if (!rel) return;
-  if (!existsSync(resolve(dirname(file), rel))) report(file, lineNumber, target);
+  if (relative(root, file).split(sep).join('/').startsWith('.github/fragments/')) report(file, lineNumber, `${target} (relative link in a fragment)`);
+  else if (!existsSync(resolve(dirname(file), rel))) report(file, lineNumber, target);
   else if (!runtimeLinkResolves(file, rel)) report(file, lineNumber, `${target} (not in the built runtime)`);
 }
 

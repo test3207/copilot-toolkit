@@ -86,8 +86,14 @@ function validate(root, completePackage) {
     || typeof manifest.dirty !== 'boolean') throw new Error('Invalid provenance');
   for (const key of ['inputs', 'payload']) {
     const entries = manifest[key];
+    // Only a Markdown runtime file can be generated (the build wrote a fragment into it), so only
+    // its payload entry may carry generated: true.
     if (!Array.isArray(entries) || entries.some(entry => typeof entry.path !== 'string'
-      || !/^[a-f0-9]{64}$/.test(entry.sha256))) throw new Error('Invalid hash entries');
+      || !/^[a-f0-9]{64}$/.test(entry.sha256)
+      || ('generated' in entry && (key !== 'payload' || entry.generated !== true
+        || !entry.path.startsWith('build/') || !entry.path.endsWith('.md'))))) {
+      throw new Error('Invalid hash entries');
+    }
     const names = entries.map(entry => entry.path);
     for (const name of names) {
       if (completePackage || name.startsWith('build/')) safePath(root, name);
@@ -118,7 +124,8 @@ function validate(root, completePackage) {
   if (expected.size) throw new Error('Incomplete runtime');
   for (const entry of manifest.payload) {
     const mapped = input => entry.path.startsWith('build/') ? `build/${runtimePath(input.path)}` : input.path;
-    if (manifest.inputs.find(input => mapped(input) === entry.path)?.sha256 !== entry.sha256) throw new Error('Input/payload identity mismatch');
+    const input = manifest.inputs.find(candidate => mapped(candidate) === entry.path);
+    if (!input || (!entry.generated && input.sha256 !== entry.sha256)) throw new Error('Input/payload identity mismatch');
   }
   return manifest;
 }

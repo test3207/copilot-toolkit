@@ -6,10 +6,35 @@ import { runtimeFiles, bootstrapFiles, runtimePath, hash, identity, safePath, re
   validatePackage, validateActiveRuntime, activateRuntime } from '../install/runtime.mjs';
 
 const buildInputs = ['scripts/build.mjs'];
+// Text that more than one shipped file must carry in full lives once here. A shipped Markdown file
+// names a fragment on a line of its own, `<!-- include: <name>.md -->`, and the build writes the
+// fragment's text in place of that line. Fragments do not ship and cannot include each other.
+export const fragmentFiles = ['terminal-safety-rules.md'].map(name => `.github/fragments/${name}`);
 
 export function snapshotInputs(sourceRoot) {
-  return new Map([...runtimeFiles, ...bootstrapFiles, ...buildInputs].sort()
+  return new Map([...runtimeFiles, ...bootstrapFiles, ...buildInputs, ...fragmentFiles].sort()
     .map(relative => [relative, readBytes(sourceRoot, relative)]));
+}
+
+// Returns the input bytes themselves when the file names no fragment, so a caller can tell a
+// generated file by identity. Records each fragment it writes in `used`.
+export function expandIncludes(relative, bytes, fragments, used = new Set()) {
+  if (!relative.endsWith('.md')) return bytes;
+  const text = bytes.toString('utf8');
+  if (!text.includes('<!-- include:')) return bytes;
+  const lines = text.split('\n').map(line => {
+    if (!line.includes('<!-- include:')) return line;
+    const name = line.match(/^<!-- include: ([a-z0-9-]+\.md) -->\r?$/)?.[1];
+    if (!name) throw new Error(`Malformed include in ${relative}: ${line.trim()}`);
+    const fragment = fragments.get(name);
+    if (!fragment) throw new Error(`Unknown fragment ${name} in ${relative}`);
+    const body = fragment.toString('utf8');
+    if (body.includes('<!-- include:')) throw new Error(`Fragment ${name} includes another fragment`);
+    used.add(name);
+    // The include line keeps its own line ending; the fragment's last one gives way to it.
+    return body.replace(/\r?\n$/, '') + (line.endsWith('\r') ? '\r' : '');
+  });
+  return Buffer.from(lines.join('\n'), 'utf8');
 }
 
 function git(sourceRoot, args) {
@@ -43,13 +68,19 @@ export async function stageBuild({ sourceRoot, stagingParent, fault = () => {} }
   const root = fs.mkdtempSync(path.join(safePath(stagingParent), '.toolkit-stage-'));
   try {
     writeBytes(root, '.gitignore', '*\n');
+    const fragments = new Map(fragmentFiles.map(relative => [path.posix.basename(relative), inputs.get(relative)]));
+    const used = new Set();
     const payload = [];
     for (const [relative, bytes] of inputs) {
-      if (buildInputs.includes(relative)) continue;
-      const target = bootstrapFiles.includes(relative) ? relative : `build/${runtimePath(relative)}`;
-      writeBytes(root, target, bytes);
-      payload.push({ path: target, sha256: hash(bytes) });
+      if (buildInputs.includes(relative) || fragmentFiles.includes(relative)) continue;
+      const bootstrap = bootstrapFiles.includes(relative);
+      const target = bootstrap ? relative : `build/${runtimePath(relative)}`;
+      const output = bootstrap ? bytes : expandIncludes(relative, bytes, fragments, used);
+      writeBytes(root, target, output);
+      payload.push(output === bytes ? { path: target, sha256: hash(output) } : { path: target, sha256: hash(output), generated: true });
     }
+    const unused = [...fragments.keys()].filter(name => !used.has(name));
+    if (unused.length) throw new Error(`Unused fragment: ${unused.join(', ')}`);
     payload.sort((left, right) => left.path < right.path ? -1 : 1);
     const inputEntries = [...inputs].map(([relative, bytes]) => ({ path: relative, sha256: hash(bytes) }));
     const manifest = { version: 2, sourceCommit, dirty, inputs: inputEntries, inputsHash: identity(inputEntries),
