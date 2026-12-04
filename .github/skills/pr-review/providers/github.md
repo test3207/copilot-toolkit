@@ -67,9 +67,13 @@ GitHub PRs have three comment surfaces — the script fetches ALL of them into o
 
 Used by `my prs`. `node "{toolkit-root}/scripts/github-rest.mjs" list-prs --owner {github-owner} --repo {github-repo}` (add `--host {github-host}` for GHES) prints the authenticated user's open PRs in that repository as `[{ id, title, created, isDraft, sourceBranch, targetBranch }]`. Prefers `gh`; falls back to REST + `GITHUB_TOKEN`.
 
+## setupWorktree
+
+GitHub keeps every PR head at `refs/pull/{prId}/head` on the base repository, including a fork PR (whose branch is not on `origin`) and a merged PR whose branch was deleted. Step 3 adds `--source-ref pull/{prId}/head` to the `pr-review-worktree.mjs setup` command, so the worktree and the diff come from that ref instead of `origin/{sourceBranch}`.
+
 ## fetchDiff
 
-Optional override of Step 4's default (`git --no-pager diff origin/{target}...origin/{source}`). Use it **only** as a fallback when that three-dot diff is empty because the PR is already merged (its head is an ancestor of the target) -- e.g. a Step 1 override that reviews a merged PR. `gh pr diff` returns the canonical PR patch regardless of merge state:
+Optional override of Step 4's default (`git --no-pager diff origin/{target}...origin/{source}`). Use it **only** as a fallback when that three-dot diff is empty because the PR is already merged (its head is an ancestor of the target; after a squash merge it is not, and the diff still works) -- e.g. a Step 1 override that reviews a merged PR. `gh pr diff` returns the canonical PR patch regardless of merge state:
 
 `node "{toolkit-root}/scripts/github-rest.mjs" get-diff --owner {github-owner} --repo {github-repo} --pr-id {prId} --out pr-review/{repo}/{prId}/diff.txt` (add `--host {github-host}` for GHES) — the canonical PR patch regardless of merge state.
 

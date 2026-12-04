@@ -1073,3 +1073,36 @@ test('ado-rest and kusto-rest ask az for a token from the temporary directory wi
     assert.equal(options.env.AZURE_CORE_COLLECT_TELEMETRY, 'false');
   }
 });
+
+test('pr-review-worktree builds a PR whose branch is gone from the --source-ref the provider names', (context) => {
+  const { workspace, cleanup } = reviewWorkspace(context);
+  const source = path.join(workspace, 'source');
+  // GitHub keeps refs/pull/<n>/head after a merge deletes the branch, and for a fork PR whose branch
+  // never was on origin.
+  fixtureGit(source, 'update-ref', 'refs/pull/7/head', 'feature');
+  fixtureGit(source, 'branch', '--quiet', '-D', 'feature');
+  const setup = (extra) => run('pr-review-worktree.mjs',
+    ['setup', '--repo-path', 'repo', '--repo', 'r', '--pr-id', '7', '--source', 'feature', '--target', 'main', ...extra], workspace);
+
+  const gone = setup([]);
+  assert.equal(gone.status, 2, gone.stdout);
+  assert.match(gone.stderr, /--source-ref/);
+  for (const bad of ['-upload-pack=x', 'pull/7/head:refs/heads/x', 'pull/../7', 'pull//7']) {
+    const result = setup([`--source-ref=${bad}`]);
+    assert.equal(result.status, 1, `${bad}: ${result.stderr}`);
+    assert.match(result.stderr, /--source-ref must be a ref name/);
+  }
+  const missing = setup(['--source-ref', 'pull/8/head']);
+  assert.equal(missing.status, 2, missing.stderr);
+  assert.match(missing.stderr, /refs\/pull\/8\/head' was not found on origin/);
+
+  for (const ref of ['pull/7/head', 'refs/pull/7/head']) {
+    const built = setup(['--source-ref', ref]);
+    assert.equal(built.status, 0, built.stderr);
+    const info = JSON.parse(built.stdout);
+    assert.match(fs.readFileSync(path.join(info.worktree, 'sentinel.txt'), 'utf8'), /^pr-head-sentinel\r?\n$/);
+    assert.equal(info.changedFiles, 1);
+    assert.match(fs.readFileSync(info.diffFile, 'utf8'), /^\+\+\+ b\/sentinel\.txt$/m);
+  }
+  assert.equal(cleanup('7').removed, true);
+});
