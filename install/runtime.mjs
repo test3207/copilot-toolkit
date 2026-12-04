@@ -86,11 +86,12 @@ function validate(root, completePackage) {
     || typeof manifest.dirty !== 'boolean') throw new Error('Invalid provenance');
   for (const key of ['inputs', 'payload']) {
     const entries = manifest[key];
-    // Only a runtime file can be generated (the build wrote a fragment into it), so only its
-    // payload entry may carry generated: true.
+    // Only a Markdown runtime file can be generated (the build wrote a fragment into it), so only
+    // its payload entry may carry generated: true.
     if (!Array.isArray(entries) || entries.some(entry => typeof entry.path !== 'string'
       || !/^[a-f0-9]{64}$/.test(entry.sha256)
-      || ('generated' in entry && (key !== 'payload' || entry.generated !== true || !entry.path.startsWith('build/'))))) {
+      || ('generated' in entry && (key !== 'payload' || entry.generated !== true
+        || !entry.path.startsWith('build/') || !entry.path.endsWith('.md'))))) {
       throw new Error('Invalid hash entries');
     }
     const names = entries.map(entry => entry.path);
