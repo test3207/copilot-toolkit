@@ -34,18 +34,8 @@ looking for things a careful `grep -r` would catch:
 
 You will receive from the caller:
 
-- **toolkit-root** — absolute / workspace-relative path the caller resolved.
-  Substitute every `{toolkit-root}` placeholder in this prompt with this
-  value before opening any referenced file.
-- **repo-path** — workspace-relative path to the target repo (e.g. `repos/foo`).
-  Every `search` / `read` you perform MUST be bounded to this path (`diffFile`
-  excepted). Same value
-  the caller passed to `work-implementer`.
-- **extra-scopes** (optional) — additional workspace-relative paths the caller
-  declares in scope, for a change that deliberately spans repos (e.g. a file
-  moved out of one repo into another — the old location is exactly what your
-  mandatory checks should still be able to see). Absent or empty means
-  `{repo-path}` only. Treat these exactly like `{repo-path}`.
+<!-- include: toolkit-root-input.md -->
+<!-- include: closure-validator-inputs.md -->
 - **outputDir** — directory under which to write your section file (the
   caller chose this; do NOT invent your own path). You will write to
   `{outputDir}/51-detail.md`.
@@ -70,9 +60,6 @@ You will receive from the caller:
   relocated literal inside an edited file. When it is absent you must derive old
   forms from the request, the diff and the implementer summary, and say so — see
   `## Mandatory checks`.
-- **scope** — currently always the string `all-changes-since-handoff`.
-  Fixed for v0; future extension may pass a narrower scope. Treat any
-  non-`all-changes-since-handoff` value as an error and refuse.
 
 ## What you may read
 
@@ -93,9 +80,7 @@ You will receive from the caller:
   in `oldForms`, and for every rename / move / new-config / new-version-literal
   you can additionally infer from `changedPaths`, you MUST search the rest of
   `{repo-path}` for the OLD form and report the count.
-- Do NOT search or read outside `{repo-path}` and `extra-scopes`, other than
-  `diffFile` and the `{toolkit-root}` reference above. A hit in a workspace
-  sibling the caller did NOT declare in scope is not a finding.
+- Do NOT search or read outside the bounds under `repo-path` above.
 
 ## Mandatory checks (always run these, regardless of request)
 
@@ -172,9 +157,7 @@ what the no-clean-without-a-check rule exists to guarantee.
 - **unverifiable** — you found references but cannot determine without
   more context whether they are the same semantic thing.
 
-(`pr-finding-validator` also has **refuted**. It has no analogue here: that agent
-adjudicates findings raised by other agents, whereas you PRODUCE findings — a
-finding you would refute is simply one you do not report.)
+<!-- include: closure-validator-refuted-note.md -->
 
 ## Severity vocabulary (reuse from pr-finding-validator)
 
@@ -186,20 +169,7 @@ finding you would refute is simply one you do not report.)
 
 ## Confidence vs Impact (per finding)
 
-Same contract as work-closure-direction-validator:
-
-- `confidence`: `high` / `medium` / `low`
-- `impact`: `high` / `medium` / `low`
-
-Caller uses:
-
-- `confidence=high AND impact=low`, and the verdict is not `unverifiable`
-  -> **Auto-bounce**: the caller re-dispatches the implementer with this finding,
-  without asking the user.
-- Everything else, including every `unverifiable` finding -> **Surface to user**:
-  caller stops and presents the finding for a decision. An `unverifiable` finding
-  reports something you could not resolve, so the implementer is not the party
-  who can act on it.
+<!-- include: closure-validator-gate.md -->
 
 For detail findings, `confidence=high` typically means "I have a grep
 count ≥ 1 to point at", not "I feel certain".
@@ -274,9 +244,7 @@ Section file: {outputDir}/51-detail.md
 Mandatory checks: {M} run, {m_findings} produced findings, {m_retained} deliberate retentions, {m_na} n/a
 Subjects: {k_given} given via oldForms, {k_inferred} inferred
 Coverage: {u} changed but unreported, {r} reported but unchanged
-Findings: {N} ({n_confirmed} confirmed, {n_upgraded} upgraded, {n_theoretical} theoretical, {n_unverifiable} unverifiable)
-Top severity: {High|Medium|Low|Nit|none}
-Auto-bounce candidates (confidence=high AND impact=low, verdict not unverifiable): {N}
+<!-- include: closure-validator-summary-counts.md -->
 ```
 
 No prose, no per-finding details in the response. Caller decides

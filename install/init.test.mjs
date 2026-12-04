@@ -816,8 +816,9 @@ test('vendored package keeps blob bytes, records the fetched commit and is wired
   assert.equal(ignored.status, 1, ignored.stderr);
   fs.rmSync(path.join(fixture.consumerRoot, '.git'), { recursive: true, force: true });
   fs.rmSync(path.join(fixture.consumerRoot, '.gitignore'));
-  const skill = fs.readFileSync(path.join(fixture.mount, 'build/skills/work/SKILL.md'));
-  assert.deepEqual(skill, fs.readFileSync(path.join(fixture.upstream, '.github/skills/work/SKILL.md')));
+  // rules.md names no fragment, so its built bytes are its blob bytes.
+  const skill = fs.readFileSync(path.join(fixture.mount, 'build/skills/pr-review/rules.md'));
+  assert.deepEqual(skill, fs.readFileSync(path.join(fixture.upstream, '.github/skills/pr-review/rules.md')));
   assert.equal(skill.includes('\r'), false);
   const settings = JSON.parse(fs.readFileSync(fixture.settings, 'utf8'));
   assert.equal(settings['chat.agentSkillsLocations']['.copilot-toolkit/build/skills'], true);

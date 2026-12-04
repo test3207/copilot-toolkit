@@ -7,7 +7,7 @@ Loaded by the main `/work` agent at Step 0 after registry resolution. Picks the 
 ## Resolution
 
 1. Read registry `<repo>.md` for the `issue-tracker` field. If absent, default to `ado`.
-2. Load `{toolkit-root}/skills/work/providers/<issue-tracker>.md` once per session (where `{toolkit-root}` is the toolkit runtime directory SKILL.md Step 0 resolved; it contains `plugin.json`, `skills/`, `agents/`, `scripts/` and `templates/`).
+2. Load `{toolkit-root}/skills/work/providers/<issue-tracker>.md` once per session (where `{toolkit-root}` is the toolkit runtime directory SKILL.md Step 0 resolved).
 3. All subsequent operations in `feature.md` / `bugfix.md` / `shared.md` resolve via the loaded provider.
 
 If the field value has no matching file: STOP and surface the error to the user (do NOT silently fall back).
