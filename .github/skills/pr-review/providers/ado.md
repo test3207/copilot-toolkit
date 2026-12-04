@@ -104,11 +104,12 @@ ADO renders bare `#<digits>` as work-item auto-links — they resolve to random 
 
 | Pattern (regex) | Auto-links to | Safe replacement |
 | --- | --- | --- |
-| `#\d+` | Work item with that ID | `[N]` for cross-finding refs; `Finding 5` (no `#`) for prose; `AB#<id>` for intentional org-qualified WI link; `ICM <id>` (no `#`) for incident IDs; `!<prId>` for PR refs |
+| `(?<!\w)#\d+` | Work item with that ID | `[N]` for cross-finding refs; `Finding 5` (no `#`) for prose; `AB#<id>` for intentional org-qualified WI link; `ICM <id>` (no `#`) for incident IDs; `!<prId>` for PR refs |
 
-Patterns that the `#\d+` regex does NOT match (intentionally — these are safe):
+Patterns that the `(?<!\w)#\d+` regex does NOT match (intentionally — these are safe):
 
 - Markdown headings: `# Title`, `## Section` — there is a space after `#`.
+- `AB#<id>` -- `#` follows a word character.
 - File line anchors inside link display text: `[Foo.ts#L42](url)` — letter `L` prefix before digits.
 - URL parameters: `&line=42&lineEnd=117` — no `#` preceding the digits.
 
