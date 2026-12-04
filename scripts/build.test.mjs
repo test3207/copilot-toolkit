@@ -112,7 +112,8 @@ function temporaryDirectory(context) {
 }
 
 function execute(command, args, cwd) {
-  return spawnSync(command, args, { cwd, encoding: 'utf8', timeout: 20000,
+  // A rebuild under a loaded Windows runner has taken longer than 20 s; the limit only bounds a hang.
+  return spawnSync(command, args, { cwd, encoding: 'utf8', timeout: 60000,
     stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true,
     env: { ...process.env, GIT_TERMINAL_PROMPT: '0', GIT_CONFIG_NOSYSTEM: '1' } });
 }
