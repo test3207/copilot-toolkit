@@ -1,7 +1,7 @@
 {
   "name": "copilot-toolkit",
   "description": "Reusable Copilot skills, agents and helper scripts for tracked work, PR review, repo onboarding, dependency audits and tool development.",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "author": {
     "name": "test3207"
   },
