@@ -31,14 +31,14 @@ Output artifacts (NOT inside `sections/`, so they don't get re-included by the c
 | File | Owner | Purpose |
 | ---- | ----- | ------- |
 | `review.md` | main agent (Step 9.1) | Concat of `sections/*.md` -- canonical local record (full subagent analysis) |
-| `pr-comment.md` | main agent (Step 8) | AI-header + `## AI Code Review` title + TL;DR (always visible), then Intent / Validation as collapsed `<details>` blocks, all inside an outer `<details open>` (one togglable block per review round) -- verbatim body posted to PR thread in Step 9.2. ICM (`90-icm.md`) is NOT posted -- it stays local-only in `review.md` for manual copy-paste. The raw subagent analyses (20/30/40) are intentionally excluded (they duplicate the validated findings and, being pre-validation, can contradict the Validation verdicts); the full detail stays in the local `review.md`. |
+| `pr-comment.md` | main agent (Step 8) | The curated, validated review: verbatim body posted to the PR thread in Step 9.2. What it shows and what stays local only: [reference.md](reference.md#pr-comment-artifact-template). |
 
 ## Rules
 
-1. **Local-first, post-mode-gated** - Always save content locally before any remote change. Whether Step 9.2 posts the PR comment is governed by `post-mode` (resolved in Step 0): `confirm` (default) asks first, `auto` posts unattended, `skip` never posts. Worktree cleanup (Step 9.3) runs regardless.
+1. **Local-first, post-mode-gated** - Always save content locally before any remote change. Step 9.2 posts the PR comment only as `post-mode` allows ([steps/finalize.md](steps/finalize.md) 9.2).
 2. **Section files are the canonical record** - Each step writes to its own section file. The final `review.md` is a concat artifact, regenerated from sections any time.
 3. **Never replace full PR description** - Only add/modify specific sections when explicitly requested.
-4. **No main-agent reads of `chat-session-resources/*/content.json`** - If you find yourself about to read one, STOP: it's a subagent response blob. The new contract returns small summaries; if you see a blob, the subagent violated its output contract -- log and proceed with the summary it returned, do not read the blob.
+4. <!-- layer 4 (toolkit #24): the main agent does not read subagent response blobs. This rule owns it; other files point here. -->**No main-agent reads of `chat-session-resources/*/content.json`** - If you find yourself about to read one, STOP: it's a subagent response blob. The new contract returns small summaries; if you see a blob, the subagent violated its output contract -- log and proceed with the summary it returned, do not read the blob.
 5. **Terminal discipline (runtime)** - ad-hoc probes and throwaway scripts the main agent runs during a review follow the shared **Terminal Safety** rule (the `## Terminal Safety` section of the consumer's `copilot-instructions.md`; the review subagents have no terminal): no inline multi-line shell/node -- write a `.mjs` to `tmp/` and run it. The failure-mode rationale lives there, not here.
 
 ---
@@ -50,7 +50,7 @@ Workflow is split into three step files to keep this orchestrator under budget. 
 | File | Steps | Read when |
 | ---- | ----- | --------- |
 | [steps/prep.md](steps/prep.md) | 0–5: resolve provider, PR info, threads, isolated worktree, diff, section dir + header | Before Step 0. |
-| [steps/analyze.md](steps/analyze.md) | 6–7: intent + MANDATORY parallel subagent dispatch (7a/b/c) + conditional 7d validator | After Step 5 completes. |
+| [steps/analyze.md](steps/analyze.md) | 6–7: intent + parallel subagent dispatch (7a/b/c) + conditional 7d validator | After Step 5 completes. |
 | [steps/finalize.md](steps/finalize.md) | 8–9: verdict + Action Items + assemble + post + remove worktree | After Step 7 (or 7d) completes. |
 
 Cross-file references: subagent prompts (in `.github/agents/pr-*.md`) call out "Step 9.1b hard gate" by name only -- they do not read the workflow files. The file-link safe-replacement table they need is in `providers/{pr-platform}.md`, not here.
@@ -59,13 +59,15 @@ Cross-file references: subagent prompts (in `.github/agents/pr-*.md`) call out "
 
 ## Anti-Summarization Rule
 
+<!-- layer 4 (toolkit #24): the comment is assembled from files, never rewritten from memory. This section owns the rule; other files point here. -->
+
 The PR Comment body (`pr-comment.md`) MUST be assembled by the `pr-review-assemble.mjs comment` recipe (which pulls the section files + wraps them in the collapsible structure) via terminal, NOT rewritten by the main agent from memory. The reference template shows the exact recipe + `comment-meta.json` fields.
 
 Do NOT:
 
 - Rewrite findings from memory or conversation context
 - Condense tables in the included sections into summary counts (e.g., "3 High issues" instead of the actual 3 rows in `50-validation.md`)
-- Hand-edit the assembler's collapsible structure -- the curated section set (intent / validation folded as collapsed `<details>`; raw sections 20/30/40 excluded) and the outer wrapper are the assembler's job, driven by the provider's `commentCapabilities`. ICM (`90-icm.md`) is written locally only (never posted) and stays in `review.md`.
+- Hand-edit the assembler's collapsible structure -- the curated section set and the outer wrapper are the assembler's job, driven by the provider's `commentCapabilities` ([reference.md](reference.md#pr-comment-artifact-template)).
 
 **Verification before Step 9.2**: `(Get-Content "pr-review/$repo/$prId/pr-comment.md").Count` is reasonable (typically ~150-300 lines for a non-trivial PR; not 5 lines because the concat silently broke). If suspiciously short, re-run the assembly.
 

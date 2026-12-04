@@ -44,6 +44,8 @@ THEN verdict = "Request Changes"
 
 ## Action Items Construction (Anti-Padding Rule)
 
+<!-- layer 4 (toolkit #24): no items invented to look thorough. This section owns the rule; other files point here. -->
+
 The Action Items section MUST be empty when the PR is clean. Do not invent items to look thorough -- an empty list on a clean PR is the correct outcome.
 
 Run every candidate item through these gates. If it fails any gate, drop it.

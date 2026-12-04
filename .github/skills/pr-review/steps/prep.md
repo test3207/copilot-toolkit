@@ -10,9 +10,7 @@ If `providers/{pr-platform}.md` does not exist, STOP and ask the user to author 
 
 **Derive mode only**: if `repoContext` came from git-remote derivation and the provider needs an identity the remote did not supply (e.g. ADO `repo-guid`), run the provider's identity-resolution recipe now (ADO: *Resolving repo identity in derive mode* in `providers/ado.md`). In registry mode the entry already carries these, so skip.
 
-**Preflight + access method**: run `node "{toolkit-root}/scripts/preflight.mjs" --platform {pr-platform}` (SKILL.md Step 0 normally did this already; reuse its result). If the report's `blocking` is non-empty (node / git / the platform credential `az` or `gh` missing) STOP and surface its `remediation` -- there is no offline mode. ADO always uses REST; for GitHub resolve `gh-access` = explicit `.github/pr-review.json` override, else the report's `access.recommended`. Steps 1, 2, and 9 run the recipe variant for the resolved method. See `providers/{pr-platform}.md` -> `accessMethods`.
-
-**Resolve post-mode** (gates Step 9.2): `node "{toolkit-root}/scripts/pr-review-config.mjs" resolve --repo-path {repoContext.path} [--post-mode auto|confirm|skip, translated from a caller flag --auto/--confirm/--skip-post] [--prior-comments ignore|read, translated from a caller flag --clean/--with-comments]`. Capture `postMode` (`confirm` default | `auto` | `skip`) and `priorComments` (`read` default | `ignore`; gates Step 2). If the JSON has a `notice`, surface it (non-blocking): on `firstRun: true` it is the one-time introduction (three post modes + the `auto` safety warning + the `prior-comments` switch); otherwise it names a config value that was ignored. SKILL.md Step 0 normally resolved this already -- if so, skip. Precedence and the machine-local `.github/pr-review.local/` file are documented in SKILL.md.
+**Preflight, access method, post-mode and prior-comments**: SKILL.md Step 0 resolved these (its steps 5 and 6); reuse its results. Steps 1, 2, and 9 run the recipe variant for the resolved access method (`providers/{pr-platform}.md` -> `accessMethods`), Step 2 follows `priorComments`, and Step 9.2 follows `postMode`.
 
 ## Step 1: Get PR Info
 
@@ -68,7 +66,7 @@ Step 3's script already computed and persisted the change set -- no extra `git` 
 
 > **Empty diff on an already-merged PR**: the `target...source` range yields an empty patch when the source is already an ancestor of the target (the PR was merged). Normal reviews never hit this -- Step 1 skips non-`active` PRs -- but when you deliberately review a merged PR (a Step 1 override), fall back to the provider's `fetchDiff` recipe (GitHub: `gh pr diff {prId}`; see `providers/{pr-platform}.md`) so Step 7 analyzes the real change set, not an empty file.
 
-**Context budget signal**: If `worktreeInfo.changedFiles` > 30 OR diff lines > 800, set `contextPressure = high`. This signals only -- subagents in Step 7 are mandatory regardless of this flag.
+**Context budget signal**: If `worktreeInfo.changedFiles` > 30 OR diff lines > 800, set `contextPressure = high`. Step 8 uses it for the Coverage Note; it does not change Step 7.
 
 ## Step 5: Create section dir + header + metadata + build fileLinkTemplate
 

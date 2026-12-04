@@ -1,6 +1,6 @@
 # Step 6–7: Intent Analysis + Subagent Dispatch
 
-Sourced from [workflow.md](../workflow.md). Step 6 is main-agent inline; Step 7 is MANDATORY parallel subagent dispatch.
+Sourced from [workflow.md](../workflow.md). Step 6 is main-agent inline; Step 7 is parallel subagent dispatch.
 
 ## Step 6: Intent Analysis
 
@@ -33,13 +33,15 @@ Write `pr-review/{repo}/{prId}/sections/10-intent.md`:
 **Anti-pattern groups dispatched to subagents**: {list}
 ```
 
-**Do NOT** read source files in Step 6 to build per-caller / branch-equivalence tables. That work has moved into the subagents (they have their own context to spend on it).
+Step 6 builds no per-caller or branch-equivalence tables: the subagents build them in Step 7, in their own context.
 
 ---
 
 ## Step 7: Deep Analysis (Subagent Dispatch)
 
 _Pre-dispatch check_: confirm that (1) `worktreeInfo.worktree` is the absolute path from Step 3 (no `{` placeholder, is POSIX-rooted, drive-rooted (drive letter followed by a separator), or UNC-rooted, and exists on disk) and (2) `worktreeInfo.searchGlob` is present and is NOT absolute (must not start with `/`, a drive letter + `:`, or `\\`); if any condition fails, STOP and surface the failure instead of dispatching subagents.
+
+<!-- layer 4 (toolkit #24): the main agent does not run the review analyses itself. This step owns the rule; other files point here. -->
 
 **MANDATORY**: Dispatch 7a/7b/7c as subagents in a single parallel batch of tool calls. Inline execution by the main agent is FORBIDDEN regardless of context pressure or PR size.
 
@@ -78,7 +80,7 @@ Output contract: WRITE full analysis to pr-review/{repo}/{prId}/sections/{file};
 | **7b: pr-impact-analyzer** | call chain + regression risk | `30-impact.md` |
 | **7c: pr-quality-checker** | similar code + smells | `40-quality.md` |
 
-Each subagent returns a compact summary message. Main agent collects the 3 summaries -- nothing else. No re-reading of `content.json` blobs.
+Each subagent returns a compact summary message; collect the three. A spilled response blob is covered by [workflow.md](../workflow.md) Rule 4.
 
 ### 7d: pr-finding-validator (conditional)
 

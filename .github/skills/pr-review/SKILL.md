@@ -26,8 +26,8 @@ When NOT to use it:
 - `prId` — numeric PR id.
 - `repo` — repo name (from the matched registry entry in registry mode, or `repoName` from the derived git remote in derive mode).
 - `repoContext` — identical shape in both modes: `path`, `targetBranch`, `pr-platform`, `repo-guid` (if ADO), coding-standards list (registry list, or language-autodetected in derive mode), anti-pattern allowlist.
-- `post-mode` — `confirm` (default) | `auto` | `skip`, via `scripts/pr-review-config.mjs`. Gates Step 9.2: `confirm` asks before posting, `auto` posts unattended, `skip` never posts. See [Machine-local `.github/pr-review.local/`](#machine-local-githubpr-reviewlocal).
-- `prior-comments` — `read` (default) | `ignore`, via the same script. Gates Step 2: `read` fetches the PR's existing comments so the review does not repeat them; `ignore` (clean mode, `--clean`) neither fetches nor reads them, so the review rests on the PR description and the diff alone. Use it on a heavily iterated PR whose comment history would crowd the context. `--with-comments` reads them for one run when `config.json` says `ignore`.
+- `post-mode` — `confirm` (default) | `auto` | `skip`, via `scripts/pr-review-config.mjs`; gates Step 9.2. See [Machine-local `.github/pr-review.local/`](#machine-local-githubpr-reviewlocal).
+- `prior-comments` — `read` (default) | `ignore` (clean mode, `--clean`), via the same script; gates Step 2. Use `ignore` on a heavily iterated PR whose comment history would crowd the context. `--with-comments` reads the comments for one run when `config.json` says `ignore`.
 
 ## Quick Reference
 
@@ -51,7 +51,7 @@ This skill is its own entry point; run Step 0 before anything else. Two modes, o
 3. **Derive-fallback** (only when no registry index exists, or no entry matches): build `repoContext` at runtime — `node "{toolkit-root}/scripts/derive-repo-context.mjs" "$(git --no-pager remote get-url origin)" "<input>"` for `{ platform, org/project/repoName | owner/repoName }`. Derive mode reviews only the checkout it runs in: if the output has `mismatch: true` (exit code 3), the input URL names another repository, so STOP and show its `message`. Do not clone that repository or review it from elsewhere. Otherwise set `pr-platform` = derived `platform`, `repo` = `repoName`, `path = .`; then merge any [`.github/pr-review.json`](#optional-githubpr-reviewjson) fields; auto-detect coding-standards / anti-pattern language packs from the diff (see [steps/analyze.md](./steps/analyze.md) Step 6). If `platform == unknown` and no config file supplies one, STOP.
 4. Read `repoContext.pr-platform` (default `ado`). Load [providers/{pr-platform}.md](./providers/) — every PR-host-specific recipe (fetch, post, URL format, auto-link rules) comes from this file. The workflow body is host-agnostic.
 5. **Preflight + access method**: run `node "{toolkit-root}/scripts/preflight.mjs" --platform {pr-platform}`. ADO always uses REST; for GitHub resolve `gh-access` = `.github/pr-review.json` override else the report's `access.recommended`. A missing hard dep (node / git, or the platform credential `az`/`gh`) STOPS with remediation -- there is no offline mode. See [providers/{pr-platform}.md](./providers/) → `accessMethods`.
-6. **Post-mode**: translate a command flag `--auto` / `--confirm` / `--skip-post` to `auto` / `confirm` / `skip`, then run `node "{toolkit-root}/scripts/pr-review-config.mjs" resolve --repo-path {path} [--post-mode <translated value>]` → `postMode` (`confirm` default | `auto` | `skip`), which gates Step 9.2. Precedence: CLI `--auto`/`--confirm`/`--skip-post` > machine-local `.github/pr-review.local/config.json` > `confirm`. Pass `--prior-comments ignore` for `--clean` or `--prior-comments read` for `--with-comments`; the same call returns `priorComments` (`read` default | `ignore`, precedence flag > `config.json` > `read`), which gates Step 2. Surface the returned `notice` whenever it is present: on `firstRun: true` it is the one-time introduction, otherwise it reports a config value that was ignored. See [Machine-local `.github/pr-review.local/`](#machine-local-githubpr-reviewlocal).
+6. **Post-mode**: translate a command flag `--auto` / `--confirm` / `--skip-post` to `auto` / `confirm` / `skip`, then run `node "{toolkit-root}/scripts/pr-review-config.mjs" resolve --repo-path {path} [--post-mode <translated value>]` → `postMode`, which gates Step 9.2. Pass `--prior-comments ignore` for `--clean` or `--prior-comments read` for `--with-comments`; the same call returns `priorComments`, which gates Step 2. The script applies the precedence the Machine-local section below states. Surface the returned `notice` whenever it is present: on `firstRun: true` it is the one-time introduction, otherwise it reports a config value that was ignored. See [Machine-local `.github/pr-review.local/`](#machine-local-githubpr-reviewlocal).
 
 ## my prs
 
@@ -97,9 +97,9 @@ Machine-local, NEVER-committed preferences for the reviewed repo. Holds `config.
 ```
 
 - Resolved in Step 0 by `scripts/pr-review-config.mjs`; precedence **CLI flag (`--auto`/`--confirm`/`--skip-post`) > `config.json` > default `confirm`**.
-- `confirm` (default) = ask before Step 9.2 posts (current behavior). `auto` = post unattended (full hands-off run). `skip` = never post; keep the local `pr-comment.md` only (dry-run).
+- What each mode does is in [steps/finalize.md](./steps/finalize.md) 9.2: `confirm` asks first, `auto` posts unattended, `skip` keeps the local `pr-comment.md` only.
 - **`auto` is deliberately kept OUT of committed config** (registry entry / `.github/pr-review.json`): unattended posting to a real PR is an operator/machine trust decision, not a repo-shared property -- if it rode into the repo, every checkout would silently inherit it. So it lives only here (machine-local) or in a per-call `--auto` flag; the safe default is always `confirm`.
-- `prior-comments`: precedence **CLI `--clean` / `--with-comments` > `config.json` > default `read`**. `ignore` skips Step 2: the PR's existing comments, including earlier AI Code Review rounds, are neither fetched nor read, and the review does not try to avoid repeating them. Unlike `auto`, it is safe to keep on: it changes what the review reads, not what it posts. A `config.json` written before this key existed reads as `read`.
+- `prior-comments`: precedence **CLI `--clean` / `--with-comments` > `config.json` > default `read`**. `ignore` is clean mode ([steps/prep.md](./steps/prep.md) Step 2). Unlike `auto`, it is safe to keep on: it changes what the review reads, not what it posts. A `config.json` written before this key existed reads as `read`.
 - **First-run auto-init**: on an interactive run with no flag and no `config.json`, Step 0's script scaffolds this folder (defaults `confirm` and `read`), self-ignores it, and surfaces a one-time notice (the three post modes, the `auto` safety warning, and the `prior-comments` switch). Any CLI flag (`--auto` / `--confirm` / `--skip-post` / `--clean` / `--with-comments`; the unattended / CI path) writes nothing.
 
 ## Workflow
@@ -124,18 +124,13 @@ Orchestration entry point is [workflow.md](./workflow.md); it indexes three step
 
 The review is finished when all of Step 9 has run, including the 9.3 worktree cleanup, which runs even when posting is declined, skipped or fails. A todo list is optional: keep one when it helps or the user asks for it, but no step waits on it, and every gate applies whether or not you track it.
 
-**Key Principle**: Check out the PR source branch into an isolated git worktree (parallel-safe; never touches the user's working tree); subagents do deep analysis in their own contexts and write directly to section files. Main agent never reads source files inline; main agent never reads back full subagent payloads.
+**Key Principle**: Check out the PR source branch into an isolated git worktree (parallel-safe; never touches the user's working tree); subagents do deep analysis in their own contexts and write directly to section files, and the main agent works from their summaries ([steps/analyze.md](./steps/analyze.md) Step 7, [workflow.md](./workflow.md) Rule 4).
 
 ## PR Comment Rules
 
 When posting review comments to PR:
 
-1. **Posting is gated by `post-mode`** (resolved in Step 0 -- see [Machine-local `.github/pr-review.local/`](#machine-local-githubpr-reviewlocal)):
-   - `confirm` (default): show the verdict, Action-Item count, and the local `pr-comment.md` path, ask the user to confirm, and run the provider's `postComment` recipe only on **yes**.
-   - `auto`: run `postComment` immediately, no prompt (full hands-off).
-   - `skip`: never post; report the local `pr-comment.md` path only.
-
-   The provider's `postComment` recipe (Step 9.2) posts ONE resolvable comment/thread: ADO a new PR thread via `ado-rest.mjs post-comment`; GitHub a file-anchored **review comment** via `github-rest.mjs post-review-comment` (`subject_type=file`, terminal-only so the body never enters main-agent context). Worktree cleanup (Step 9.3) runs regardless of mode.
+1. **Posting is gated by `post-mode`** (resolved in Step 0; [steps/finalize.md](./steps/finalize.md) 9.2 branches on it). The provider's `postComment` recipe (Step 9.2) posts ONE resolvable comment/thread: ADO a new PR thread via `ado-rest.mjs post-comment`; GitHub a file-anchored **review comment** via `github-rest.mjs post-review-comment` (`subject_type=file`, terminal-only so the body never enters main-agent context).
 2. **Fallback** — only where the provider documents one (GitHub: an automatic fall-through to a plain — non-resolvable — issue comment when the review-comment anchor is unavailable). ADO has a single REST path; if it fails, report the error and the local `pr-comment.md` path. Always create NEW comment / thread, never reply.
 3. **AI attribution header is built INTO the section template** (see [reference.md](./reference.md) → PR Comment section file template):
 
@@ -150,7 +145,7 @@ When posting review comments to PR:
    - `<model_name>`: state your exact model name as defined in your system instructions. Do not guess.
    - `<tool_name>`: the **Tool name** value from the Quick Reference table above. Use exactly that string.
    - `<tool_version>`: the **Tool version** value from the Quick Reference table above. Use exactly that string -- do not substitute a different version.
-4. **Post the full assembled body** — the assembler emits the always-visible header + TL;DR + Action Items, then the collapsed `<details>` sections (Intent, Validation) inside an outer `<details open>`. Do NOT condense or rewrite from memory.
+4. **Post the full assembled body** ([workflow.md](./workflow.md) Anti-Summarization Rule; its structure is in [reference.md](./reference.md#pr-comment-artifact-template)).
 5. **ICM Comment is NOT posted to PR** — it is saved in `sections/90-icm.md` for manual copy-paste.
 
 ## Rules
@@ -163,7 +158,7 @@ When posting review comments to PR:
 
 - [workflow.md](./workflow.md) — main orchestrator (intro + section-file model + Rules + step file index + Anti-Summarization Rule + Flow Summary).
 - [steps/prep.md](./steps/prep.md) — Steps 0–5 (provider, fetch, section scaffolding).
-- [steps/analyze.md](./steps/analyze.md) — Steps 6–7 (intent + MANDATORY parallel subagent dispatch).
+- [steps/analyze.md](./steps/analyze.md) — Steps 6–7 (intent + parallel subagent dispatch).
 - [steps/finalize.md](./steps/finalize.md) — Steps 8–9 (verdict, assemble, post).
 - [reference.md](./reference.md) — section file templates, decision rules, review heuristics.
 - [rules.md](./rules.md) — review criteria, smell catalog (subagents).
