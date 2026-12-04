@@ -1038,6 +1038,11 @@ test('pr-review-assemble lint matches auto-link patterns only in text a host wou
     '```',
     `A bare ${sha.slice(0, 9)} in prose.`,
     'And a bare #12 in prose.',
+    'A one-line ```x``` is inline code, not a fence: #13.',
+    'A span with a shorter run inside: ``#14 ` literal``.',
+    '```',
+    '```text is not a closing fence, #15',
+    '```',
   ].join('\n'));
   fs.writeFileSync(path.join(workspace, 'patterns.json'), JSON.stringify([
     { pattern: '\\b[0-9a-f]{7,40}\\b', autoLinksTo: 'commit', safeReplacement: 'link or inline code' },
@@ -1049,6 +1054,6 @@ test('pr-review-assemble lint matches auto-link patterns only in text a host wou
   assert.deepEqual(report.relativeLinks, []);
   assert.deepEqual(report.autoLinks.map(({ pattern, lines }) => ({ pattern, lines })), [
     { pattern: '\\b[0-9a-f]{7,40}\\b', lines: [6] },
-    { pattern: '(?<!\\w)#\\d+', lines: [7] },
+    { pattern: '(?<!\\w)#\\d+', lines: [7, 8] },
   ]);
 });

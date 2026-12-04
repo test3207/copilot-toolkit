@@ -183,14 +183,18 @@ if (command === 'lint') {
   // head commit SHA, so matching whole lines fails every review that links a file.
   let fence = null;
   const visible = lines.map((ln) => {
-    const opener = /^\s*(`{3,}|~{3,})/.exec(ln);
     if (fence) {
-      if (opener && opener[1][0] === fence[0] && opener[1].length >= fence.length) fence = null;
+      // A closing fence is a run of the same character, at least as long, followed by blanks only.
+      const closer = /^\s*(`{3,}|~{3,})\s*$/.exec(ln);
+      if (closer && closer[1][0] === fence[0] && closer[1].length >= fence.length) fence = null;
       return '';
     }
+    // A backtick fence's info string cannot hold a backtick, so ```x``` on one line is inline code.
+    const opener = /^\s*(`{3,}(?=[^`]*$)|~{3,})/.exec(ln);
     if (opener) { fence = opener[1]; return ''; }
     return ln
-      .replace(/(`+)[^`]*?\1/g, ' ')
+      // A code span closes on a backtick run of the same length; shorter runs inside it are content.
+      .replace(/(?<!`)(`+)(?!`)[\s\S]*?(?<!`)\1(?!`)/g, ' ')
       .replace(/!?\[[^\]]*\]\([^)\s]*(?:\s+"[^"]*")?\)/g, ' ')
       .replace(/<(?:https?|mailto):[^>\s]*>/g, ' ')
       .replace(/\bhttps?:\/\/[^\s)>\]]+/g, ' ');
