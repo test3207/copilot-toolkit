@@ -104,7 +104,8 @@ install/vendor/jsonc-parser/lib/umd/impl/parser.js
 install/vendor/jsonc-parser/lib/umd/impl/scanner.js
 install/vendor/jsonc-parser/lib/umd/impl/string-intern.js
 `.trim().split('\n').sort();
-const expectedFragments = ['.github/fragments/terminal-safety-rules.md'];
+const expectedFragments = ['pr-review-agent-inputs.md', 'pr-review-auto-links.md', 'pr-review-file-links.md',
+  'pr-review-tag-allowlist.md', 'terminal-safety-rules.md', 'toolkit-root-input.md'].map(name => `.github/fragments/${name}`);
 const runtimeOutput = relative => `build/${relative.replace(/^\.github\//, '')}`;
 // The build writes a fragment's text in place of each `<!-- include: <name> -->` line, which keeps its own ending.
 const expandSource = bytes => Buffer.from(bytes.toString('utf8').replace(/^<!-- include: ([a-z0-9-]+\.md) -->(\r?\n|\r?$)/gm,
@@ -324,7 +325,7 @@ test('fragments are written in place of include lines, and a bad include or unus
   // The template and the shipped terminal rules carry the same fragment text.
   const temporary = temporaryDirectory(context);
   const candidate = await stageBuild({ sourceRoot, stagingParent: temporary });
-  const rules = fs.readFileSync(path.join(sourceRoot, expectedFragments[0]), 'utf8').replace(/\r?\n$/, '');
+  const rules = fs.readFileSync(path.join(sourceRoot, '.github/fragments/terminal-safety-rules.md'), 'utf8').replace(/\r?\n$/, '');
   for (const output of ['build/skills/work/rules/terminal-safety.md', 'build/templates/copilot-instructions.template.md']) {
     assert.ok(fs.readFileSync(path.join(candidate.root, output), 'utf8').includes(rules), output);
   }

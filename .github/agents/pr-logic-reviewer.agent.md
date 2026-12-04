@@ -12,70 +12,22 @@ You are a code correctness reviewer. Analyze changed code for logic errors, ques
 ## Input
 
 You will receive:
-- **toolkit-root** -- absolute / workspace-relative path of the toolkit runtime directory the calling agent resolved; it contains `plugin.json`, `skills/`, `agents/`, `scripts/` and `templates/` (e.g. `.copilot-toolkit/build` in a workspace mount, `build` when self-hosted, or an installed plugin directory). Every `{toolkit-root}` placeholder in this prompt MUST be replaced with this value before opening the referenced file.
-- **prId** -- used to construct the section file path
-- **repo** -- repo name/key (registry match, or derived repoName in derive mode); used with prId so the output dir is pr-review/{repo}/{prId}/ -- same-number PRs in different repos no longer collide
-- **fileLinkTemplate** -- pre-substituted URL template containing ONLY `{path}`, `{startLine}`, and `{endLine}` placeholders. Substitute these per finding to build file links. Do NOT construct URLs from scratch; the main agent built this from the matched provider file. Example shapes:
-  - ADO: `https://{org}.visualstudio.com/{project}/_git/{repoName}/pullrequest/{prId}?path=/{path}&line={startLine}&lineEnd={endLine}&lineStartColumn=1&lineEndColumn=1&type=2&lineStyle=plain&_a=files`
-  - GitHub: `https://github.com/{owner}/{repo}/blob/{headSha}/{path}#L{startLine}-L{endLine}`
-- **forbiddenAutoLinkPatterns** -- list of `{ pattern, autoLinksTo, safeReplacement }` rows from the provider. Never emit text that matches `pattern`; use the safe replacement shown for that pattern. Examples vary by host (ADO `#\d+` -> work item; GitHub `#\d+` -> issue/PR, `@user` -> mention, bare SHA -> commit).
+<!-- include: toolkit-root-input.md -->
+<!-- include: pr-review-agent-inputs.md -->
 - **Intent**: what the PR is trying to do (problem, solution, expected behavior, change type)
 - **Changed files**: list of modified files
 - **Target branch**: for git diff context
-- **Repo path**: the absolute worktree path given in your dispatch prompt -- read files under it by absolute path (it reflects the PR head; reading it never disturbs the user's live tree).
-- **Search glob**: the workspace-relative POSIX glob given in your dispatch prompt -- it matches the same worktree. Scope every search (text, file name or semantic) to the worktree: give the repo path to a search tool that takes a path (only the path, if it also takes a glob), or this glob to one that takes only a workspace-relative glob, and never an absolute path where a workspace-relative glob is expected. Drop any hit outside the worktree from a search you could not scope. The worktree is not ignored, so no ignored-files option is needed. **Search division**: search the worktree for discovery and cross-references; read a changed file's full content at the repo path; read the exact change set from `pr-review/{repo}/{prId}/diff.txt` (do NOT re-run `git diff`).
 - **Anti-pattern groups to load**: list of file paths under `{toolkit-root}/skills/pr-review/anti-patterns/`
 
 You build your own per-caller table, branch-equivalence table, and reachability matrix internally -- do NOT expect them in the input. The main agent stopped pre-building them.
 
 ## File Reference URL Rule
 
-EVERY file reference you emit (in section file content AND in your compact response summary) MUST be a Markdown link built from the `fileLinkTemplate` input above. Workspace-relative links break for human readers when the content is posted to the PR thread. Substitute `{path}` (repo-relative; check the template — some hosts require a leading `/`, others do not), `{startLine}`, and `{endLine}`.
-
-For a single-line reference: substitute `{startLine}` and `{endLine}` to the same value. If the substituted template ends up with `#L42-L42` and the host is GitHub, drop the trailing `-L{endLine}` so the result reads `#L42` (this matters only for `blob/{sha}/{path}#L{startLine}-L{endLine}`-shape templates; ADO `?line=42&lineEnd=42&...` is fine repeated).
-
-Forbidden alternatives (do NOT emit):
-
-- Workspace-relative paths like `[file.ts](repos/avd-portal/src/foo.ts)`
-- Bare paths without a link
-- Paths to files outside the diff
-
-Good (substituted):
-
-```text
-[src/foo.ts#L42-L88](<fileLinkTemplate with {path}=src/foo.ts, {startLine}=42, {endLine}=88>)
-```
-
-Bad (constructed from your own template):
-
-```text
-[src/foo.ts](repos/avd-portal/src/foo.ts)
-```
-
-Do NOT construct URLs from scratch. Do NOT assume an ADO or GitHub format. Use the template the main agent passed.
+<!-- include: pr-review-file-links.md -->
 
 ## Auto-link Forbidden Patterns
 
-The destination platform auto-links several bare text patterns (different per host). The main agent passed you a `forbiddenAutoLinkPatterns` list. For every entry:
-
-- Never emit text that matches `pattern` anywhere in your section file or compact summary.
-- When you would have written that pattern, use `safeReplacement` from the same row instead.
-
-Common shapes (always check your specific input list, do not memorize these):
-
-| Pattern | Typical auto-link target | Typical safe replacement |
-| --- | --- | --- |
-| `#\d+` | Work item (ADO) or issue/PR (GitHub) | `[N]` for cross-finding refs; `Finding N` (no `#`) in prose |
-| `@<name>` (GitHub) | User mention (sends a notification) | Write the name without `@`, or use a Markdown link to the profile |
-| Bare hex `[0-9a-f]{7,40}` (GitHub) | Commit | Wrap in a Markdown link or inline-code as `` `abc1234` `` |
-
-Safe patterns the regexes typically do NOT match (no need to escape):
-
-- Markdown headings `# Title` (space after `#`)
-- File line anchors `[Foo.ts#L42](url)` (letter prefix before digits)
-- URL query parameters `?line=42` (no leading `#`)
-
-If you are unsure whether a pattern will trigger, prefer the safe replacement — the main agent's Step 9.1b hard gate aborts the PR post on any match.
+<!-- include: pr-review-auto-links.md -->
 
 ## Output Contract (READ THIS BEFORE STARTING)
 
@@ -192,6 +144,8 @@ Write to `pr-review/{repo}/{prId}/sections/20-logic.md` with this structure:
 
 ## Response Message Format (compact summary)
 
+<!-- include: pr-review-tag-allowlist.md -->
+
 Return ONLY this to the main agent:
 
 ```markdown
@@ -200,7 +154,6 @@ Return ONLY this to the main agent:
 Section file: pr-review/{repo}/{prId}/sections/20-logic.md
 
 Findings (severity | file link | one-line) -- use the [File Reference URL Rule](#file-reference-url-rule) for every link:
-**Tag allowlist** — emit ONLY the closed set in `{toolkit-root}/skills/pr-review/tags.md`: exactly one Severity (`High`/`Medium`/`Low`/`Nit`) + optional Kind (`Bug`/`Style`/`Perf`/`Security`/`Test`/`Docs`/`A11y`) + optional Confidence (`needs-confirm`), written in that within-item order. No ad-hoc tags (`[Suggestion]`/`[warn]`/etc.).
 - [High] [Bug] [path/to/file.ts#L42](<fileLinkTemplate with {path}/{startLine}/{endLine} substituted>) -- {one-line description}
 - [Medium] [other.tsx#L15-L20](<fileLinkTemplate with {path}/{startLine}/{endLine} substituted>) -- {one-line description}
 - [Nit] [Style] [x.ts#L5](<fileLinkTemplate with {path}/{startLine}/{endLine} substituted>) -- {one-line description}

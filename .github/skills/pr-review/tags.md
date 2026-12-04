@@ -121,3 +121,8 @@ Otherwise the finding is non-blocking (Approve / Approve with Comments per
 Producers (the four `pr-*` subagents) and the main agent MUST emit only tags
 from the three closed sets above on findings / Action Items. Any other bracket
 tag is a taxonomy violation.
+
+Each producer carries this line in its output-format section; the build writes
+the same text into all four agent files and here:
+
+<!-- include: pr-review-tag-allowlist.md -->

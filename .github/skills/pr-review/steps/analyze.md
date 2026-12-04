@@ -50,20 +50,20 @@ _Why unconditional_:
 - **Independent perspectives** -- 7a/7b/7c each load a different prompt + analysis bias; running inline collapses them into one perspective.
 - **No small-PR exception** -- the cost is 3 dispatches; the benefit applies equally to small PRs.
 
-**Shared subagent prompt template** (fill placeholders per subagent):
+**Shared subagent prompt template** (fill placeholders per subagent). It carries values only: each agent file says how to use them (link rules, search scope, output paths).
 
 ```text
 You are {agentName}. Analyze PR !{prId} for {role}.
 
-toolkit-root: {toolkit-root from main agent}                # toolkit runtime directory the skill's Step 0 resolved; it contains `plugin.json`, `skills/`, `agents/`, `scripts/` and `templates/` (e.g. `.copilot-toolkit/build` in a workspace mount, `build` when self-hosted, or an installed plugin directory). Substitute {toolkit-root} placeholders in your agent prompt with this value.
+toolkit-root: {toolkit-root from Step 0}
 prId: {prId}
-repo: {repo}                                            # repo name/key (registry match, or derived repoName in derive mode). Output dir = pr-review/{repo}/{prId}/ so same-number PRs in different repos don't collide.
-fileLinkTemplate: {fileLinkTemplate from Step 5}        # Template with {path}/{startLine}/{endLine} placeholders. Substitute these per finding. Do NOT construct URLs yourself.
-forbiddenAutoLinkPatterns: {forbiddenAutoLinkPatterns from Step 5}   # Regex list. Never emit text that matches these; use the safe replacements shown in the table.
+repo: {repo}
+fileLinkTemplate: {fileLinkTemplate from Step 5}
+forbiddenAutoLinkPatterns: {forbiddenAutoLinkPatterns from Step 5}
 Intent: {one-line from Step 6}
 Change Type: {Step 6}
-Repo path: {worktreeInfo.worktree}    # absolute path returned by Step 3 setup -- forward verbatim, do NOT reconstruct from {repo}/{prId} (the leaf name is unique per run). Read files under it by absolute path. Do NOT read source from the host repo root.
-Search glob: {worktreeInfo.searchGlob}    # workspace-relative POSIX glob returned by Step 3 setup -- forward verbatim, do NOT reconstruct. Scope searches to the worktree: this glob for a search tool that takes only a workspace-relative glob, the repo path (alone) for one that takes a path; never an absolute path where a glob is expected; drop hits outside the worktree from a search that cannot be scoped. This tree is NOT ignored, so searches reach it directly. Search division: search the worktree for discovery + cross-references; read a changed file's full content at the repo path; the exact change set is pr-review/{repo}/{prId}/diff.txt (do NOT re-run `git diff`).
+Repo path: {worktreeInfo.worktree}    # forward verbatim from Step 3; never rebuild it from {repo}/{prId} (the leaf name is unique per run)
+Search glob: {worktreeInfo.searchGlob}    # forward verbatim from Step 3
 Target branch: {targetBranch}
 Changed files: see pr-review/{repo}/{prId}/diff.txt
 Anti-pattern groups to load: {list of file paths from Step 6 scan}
@@ -84,6 +84,6 @@ Each subagent returns a compact summary message. Main agent collects the 3 summa
 
 1. From the 3 summaries, extract Medium+ findings (severity tag >= Medium) (Severity dimension only — High/Medium in, Low/Nit out; Kind such as Bug does not change this threshold. See [tags.md](../tags.md).)
 2. IF none: skip to Step 8
-3. Dispatch **pr-finding-validator** with: `toolkit-root` + `repo` + `prId` from main agent (so it can locate `pr-review/{repo}/{prId}/sections/`), the Medium+ findings list (with the original URL links preserved), intent summary, `fileLinkTemplate + forbiddenAutoLinkPatterns` from Step 5, paths to `20-logic.md` / `30-impact.md` / `40-quality.md`, the absolute worktree path from Step 3 (forward `worktreeInfo.worktree` verbatim, do NOT reconstruct from `{repo}/{prId}`, a `-N` suffix may be present), the search glob from Step 3 (forward `worktreeInfo.searchGlob` verbatim, do NOT reconstruct), and the diff-file path (`worktreeInfo.diffFile`)
+3. Dispatch **pr-finding-validator** with: `toolkit-root` + `repo` + `prId` from main agent (so it can locate `pr-review/{repo}/{prId}/sections/`), the Medium+ findings list (with the original URL links preserved), intent summary, `fileLinkTemplate + forbiddenAutoLinkPatterns` from Step 5, paths to `20-logic.md` / `30-impact.md` / `40-quality.md`, the absolute worktree path from Step 3 (forward `worktreeInfo.worktree` verbatim, do NOT reconstruct from `{repo}/{prId}`: the leaf name is unique per run), the search glob from Step 3 (forward `worktreeInfo.searchGlob` verbatim, do NOT reconstruct), and the diff-file path (`worktreeInfo.diffFile`)
 4. Validator writes `50-validation.md`; returns per-finding verdicts
 5. Apply verdicts to the in-context summaries per the validator's output -- `pr-finding-validator.md` §3 (Verdict) owns the semantics: upgrade where it upgraded; apply **refuted** downgrades where it resolved a determinable precondition (class i); keep genuinely-uncertain findings (class ii) elevated. Do NOT redefine verdict semantics in this dispatch.
