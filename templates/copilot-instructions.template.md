@@ -42,44 +42,14 @@ Keep generic enough that prompts don't need to re-list. Example:
 
 ## Terminal Safety
 
-<!-- The list under Rules is the toolkit's: it copies <toolkit-root>/skills/work/rules/terminal-safety.md
-     verbatim, and the toolkit's release notes say when it changes. -->
+<!-- The list under Rules is the toolkit's: the build writes the same text into
+     <toolkit-root>/skills/work/rules/terminal-safety.md, and the toolkit's release notes say when it changes. -->
 
 These rules reach the main agent. They do not reach a toolkit agent (an agent with its own
 agent file does not receive this file); the toolkit agents that run commands read the same
 list from the toolkit.
 
-The terminal tool cannot recover from interactive prompts. A `Read-Host`, git pager,
-or auth prompt = silent hang.
-
-**Rules**:
-
-- Always `git --no-pager <cmd>`. Never bare `git log` / `git diff` / `git show`.
-- Nested pwsh: pass `-NonInteractive -NoProfile` (Read-Host then throws instead of
-  pending).
-- Wrap unknown-duration / external commands in `<toolkit-root>/scripts/run-safe.mjs` (hard
-  timeout + closed stdin + pager defang). `<toolkit-root>` is `.copilot-toolkit/build` for a
-  submodule mount or a vendored package, or the installed plugin directory (two levels above a toolkit skill's own
-  directory; it holds `plugin.json` and `scripts/`).
-  - Usage: `node "<toolkit-root>/scripts/run-safe.mjs" --command "<cmd>" --timeout-sec <n>`
-  - Returns `124` on timeout (process killed).
-  - The child shell is PowerShell 7 on Windows and `/bin/sh` on POSIX, so a command written
-    in PowerShell syntax is not portable through this wrapper. On Windows it exits `2` if
-    PowerShell 7 is not installed rather than falling back to Windows PowerShell 5.1.
-- **No inline temp scripts -- write a `.mjs`, then run it.** Applies to BOTH committed
-  recipe glue AND runtime ad-hoc / throwaway probes. If logic needs more than a single
-  command (loops, JSON parsing, multi-step git, conditionals), write a Node ES-module to
-  a file and run `node <file>` -- never type a multi-line `pwsh`/`bash`/`node -e` blob at
-  the terminal. Multi-line inline scripts hang the terminal in three known ways:
-  bracketed-paste corruption (`bash: [200~: command not found`), bash `!` history
-  expansion mangling the command, and Git-Bash leading-`/` path mangling / cross-shell
-  quote breakage (`pwsh -File` vs `-Command` arg binding). Node is the one runtime every
-  consumer has (preflight enforces it). Single commands (`git --no-pager ...`,
-  `node "<toolkit-root>/scripts/<helper>.mjs" ...`) stay inline.
-- Never `Start-Sleep` to wait for a previous command -- you get auto-notified when
-  it completes.
-- For env-level git defang in long scripts:
-  `$env:GIT_PAGER='cat'; $env:GIT_TERMINAL_PROMPT='0'`.
+<!-- include: terminal-safety-rules.md -->
 
 The toolkit ships no companion anti-pattern list. IF you keep one in user memory
 (e.g. `/memories/terminal-safety.md`), it extends this section.
