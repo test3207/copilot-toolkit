@@ -32,8 +32,13 @@
 // RCE surface) and arbitrary `setup` shell commands (postinstall RCE surface) -- ONLY enable for
 // repos you trust. Any enrichment failure DEGRADES (adds a warning) and never blocks the review.
 //
+// The worktree is checked out at origin/<source>. A provider whose PR head can live outside the
+// source branch (a GitHub fork PR, or a merged PR whose branch was deleted) passes --source-ref, a
+// ref on origin that always names the head (GitHub: pull/<prId>/head); the script then resolves that
+// ref with ls-remote, fetches it, and uses the commit it named.
+//
 // Usage:
-//   setup:   node pr-review-worktree.mjs setup   --repo-path <p> --repo <name> --pr-id <id> --source <branch> --target <branch> [--config <json-file>]
+//   setup:   node pr-review-worktree.mjs setup   --repo-path <p> --repo <name> --pr-id <id> --source <branch> --target <branch> [--source-ref <ref>] [--config <json-file>]
 //   cleanup: node pr-review-worktree.mjs cleanup --repo-path <p> --repo <name> --pr-id <id>
 //
 // stdout (setup) = one JSON object:
@@ -67,7 +72,7 @@ function fail(code, message) {
 let cli;
 try {
   cli = parseCli(process.argv.slice(2), {
-    options: Object.fromEntries(['repo-path', 'repo', 'pr-id', 'source', 'target', 'config'].map((name) => [name, { type: 'string' }])),
+    options: Object.fromEntries(['repo-path', 'repo', 'pr-id', 'source', 'target', 'source-ref', 'config'].map((name) => [name, { type: 'string' }])),
     positionals: [0, 1],
   });
 } catch (error) {
@@ -257,8 +262,15 @@ if (command === 'cleanup') {
 // ---- setup ----
 const source = arg('--source');
 const target = arg('--target');
+// Read directly: arg() turns an empty value into undefined, and `--source-ref=` must not fall back to
+// the branch fetch.
+const sourceRef = cli.values['source-ref'];
 if (!source || !target) {
   fail(1, 'setup requires --source and --target');
+}
+// It reaches git as one argument; a leading dash or a refspec colon must not change what git does.
+if (sourceRef !== undefined && (!/^(?:refs\/)?[A-Za-z0-9._-]+(?:\/[A-Za-z0-9._-]+)*$/.test(sourceRef) || sourceRef.startsWith('-') || sourceRef.includes('..'))) {
+  fail(1, `--source-ref must be a ref name such as pull/42/head, got "${sourceRef}"`);
 }
 
 const warnings = [];
@@ -291,9 +303,26 @@ const searchGlob = relative(process.cwd(), worktree).replace(/\\/g, '/') + '/**'
 
 // Fetch both refs. Source fetch is fatal (can't build the worktree); target fetch is a warning
 // (diff base may be stale -- B-031 -- but the worktree still builds).
-const fetchSource = gitTry(['--no-pager', 'fetch', 'origin', source]);
-if (!fetchSource.ok) {
-  fail(2, `fetch of source branch '${source}' failed -- cannot build the review worktree: ${fetchSource.err.trim()}`);
+let sourceCommit = `origin/${source}`;
+if (sourceRef) {
+  // ls-remote names the commit without touching FETCH_HEAD, which a parallel setup in the same
+  // repository may overwrite between a fetch and a read.
+  const wanted = sourceRef.startsWith('refs/') ? sourceRef : `refs/${sourceRef}`;
+  const listed = gitTry(['--no-pager', 'ls-remote', 'origin', wanted]);
+  const sha = listed.ok ? listed.out.split('\n').map((line) => line.split('\t')).find(([, name]) => name === wanted)?.[0] : undefined;
+  if (!sha) {
+    fail(2, `source ref '${wanted}' was not found on origin -- cannot build the review worktree${listed.ok ? '' : `: ${listed.err.trim()}`}`);
+  }
+  const fetched = gitTry(['--no-pager', 'fetch', 'origin', wanted]);
+  if (!fetched.ok || !gitTry(['cat-file', '-e', `${sha}^{commit}`]).ok) {
+    fail(2, `fetch of source ref '${wanted}' did not bring ${sha} (the PR head may have moved; run setup again): ${(fetched.err || '').trim()}`);
+  }
+  sourceCommit = sha;
+} else {
+  const fetchSource = gitTry(['--no-pager', 'fetch', 'origin', source]);
+  if (!fetchSource.ok) {
+    fail(2, `fetch of source branch '${source}' failed -- cannot build the review worktree (if the branch is gone or lives in a fork, pass the provider's --source-ref): ${fetchSource.err.trim()}`);
+  }
 }
 const fetchTarget = gitTry(['--no-pager', 'fetch', 'origin', target]);
 if (!fetchTarget.ok) {
@@ -302,7 +331,7 @@ if (!fetchTarget.ok) {
 
 // Detached HEAD at the fetched source ref -- a branch can be checked out in only one worktree,
 // so detaching keeps the user's own checkout of the same branch collision-free.
-const add = gitTry(['worktree', 'add', '--detach', worktree, `origin/${source}`]);
+const add = gitTry(['worktree', 'add', '--detach', worktree, sourceCommit]);
 if (!add.ok) {
   const addErr = add.err.trim();
   let addHint = '';
@@ -344,7 +373,7 @@ if (enrichment.configSource === 'none' && repoPath === '.') {
 }
 
 // Diff is computed from refs (target...source), independent of the worktree HEAD.
-const range = `origin/${target}...origin/${source}`;
+const range = `origin/${target}...${sourceCommit}`;
 const nameOnly = gitTry(['--no-pager', 'diff', '--name-only', range]);
 const changedList = nameOnly.ok ? nameOnly.out.split('\n').map((s) => s.trim()).filter(Boolean) : [];
 writeFileSync(resolve(outDir, 'changed-files.txt'), changedList.join('\n') + (changedList.length ? '\n' : ''));

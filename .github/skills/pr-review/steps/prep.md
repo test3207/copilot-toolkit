@@ -14,7 +14,7 @@ If `providers/{pr-platform}.md` does not exist, STOP and ask the user to author 
 
 ## Step 1: Get PR Info
 
-Run the **getPrInfo** recipe from `providers/{pr-platform}.md`. Extract the standard `prInfo` object (fields documented in `providers/_index.md`). Skip the review if `state` is not `active`.
+Run the **getPrInfo** recipe from `providers/{pr-platform}.md`. Extract the standard `prInfo` object (fields documented in `providers/_index.md`). Skip the review if `state` is not `active` -- unless the user explicitly asked to review this PR in its current state (a *Step 1 override*); then continue and say the state in the TL;DR.
 
 ## Step 2: Get Existing PR Comments
 
@@ -36,11 +36,13 @@ node "{toolkit-root}/scripts/pr-review-worktree.mjs" setup \
   --source {sourceBranch} --target {targetBranch}
 ```
 
+If `providers/{pr-platform}.md` has a `## setupWorktree` section, add the arguments it names (GitHub: `--source-ref pull/{prId}/head`, which also covers a fork PR and a merged PR whose branch was deleted).
+
 The script prints ONE JSON object to stdout -- capture it as `worktreeInfo`:
 
 | Field | Use |
 | ----- | --- |
-| `worktree` | Absolute path of the searchable worktree (NOT ignored), e.g. `pr-review-worktree/{repo}/{prId}/20261203081500-3fa2`. The leaf name is unique per run. Forward this value verbatim to subagents -- do NOT reconstruct from `{repo}/{prId}`. |
+| `worktree` | Absolute path of the searchable worktree (NOT ignored), e.g. `C:/work/app/pr-review-worktree/{repo}/{prId}/20261203081500-3fa2`. The leaf name is unique per run. Forward this value verbatim to subagents -- do NOT reconstruct from `{repo}/{prId}`. |
 | `searchGlob` | Workspace-relative POSIX glob for the allocated leaf, e.g. `pr-review-worktree/{repo}/{prId}/20261203081500-3fa2/**`. Scope searches with it when the search tool takes only a workspace-relative glob; a tool that takes a path gets `worktree` instead. Forward verbatim -- do NOT reconstruct. Reads by absolute path use `worktree`, not this field; the two must not be swapped. This scope is what keeps a search off other reviews' worktrees, so a dropped glob mixes another PR's code into the findings. |
 | `outDir` | `pr-review/{repo}/{prId}` (self-ignored) -- holds `diff.txt`, `changed-files.txt`, sections. |
 | `diffFile` | Full-patch path for Step 7 subagents. |
@@ -64,7 +66,7 @@ Step 3's script already computed and persisted the change set -- no extra `git` 
 - Size: `worktreeInfo.additions` / `worktreeInfo.deletions`.
 - Submodule pointer bumps: `worktreeInfo.submoduleBumps`. If non-empty, note each `{path}: {from}..{to}` in the review. When submodule enrichment is enabled, a bump also carries `commits` (the resolved `from..to` log) -- summarize those instead of the bare pointer, since a lone gitlink bump hides the submodule's real change. Deep diff is opt-in (see `providers/_index.md`).
 
-> **Empty diff on an already-merged PR**: the `target...source` range yields an empty patch when the source is already an ancestor of the target (the PR was merged). Normal reviews never hit this -- Step 1 skips non-`active` PRs -- but when you deliberately review a merged PR (a Step 1 override), fall back to the provider's `fetchDiff` recipe (GitHub: `gh pr diff {prId}`; see `providers/{pr-platform}.md`) so Step 7 analyzes the real change set, not an empty file.
+> **Empty diff on an already-merged PR**: the `target...source` range yields an empty patch when the PR head is already an ancestor of the target (the PR was merged with a merge commit or a fast-forward; a squash merge leaves the head off the target, so its diff is not empty). Normal reviews never hit this -- Step 1 skips non-`active` PRs -- but when you deliberately review a merged PR (a Step 1 override), fall back to the provider's `fetchDiff` recipe (GitHub: `gh pr diff {prId}`; see `providers/{pr-platform}.md`) so Step 7 analyzes the real change set, not an empty file. That recipe replaces only `diff.txt`, so the rest of the change set is still empty: rewrite `changed-files.txt` with a file-writing tool from the patch's `diff --git a/<old> b/<new>` headers (one `<new>` path per line), and take the change size and any submodule bump (a hunk of `Subproject commit` lines) from the patch instead of `worktreeInfo`.
 
 **Context budget signal**: If `worktreeInfo.changedFiles` > 30 OR diff lines > 800, set `contextPressure = high`. Step 8 uses it for the Coverage Note; it does not change Step 7.
 
