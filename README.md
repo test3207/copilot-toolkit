@@ -42,81 +42,27 @@ loaded skill path is in `build/`. After source edits, explicitly run
 `node scripts/build.mjs` again; edits do not change the active runtime until a
 successful build. There is no watcher or automatic fetch/update.
 
-Before pushing a change, run the drift gate to catch any private /
-host-specific identifiers or emoji that snuck in:
-
-```pwsh
-node scripts/lint-public.mjs --path .github,scripts,templates,install,INSTALL.md,README.md,plugin.json
-```
-
-```pwsh
-node scripts/lint-recipes.mjs
-```
-
-```pwsh
-node scripts/lint-links.mjs
-```
-
-Run each as a separate command (so no exit code masks another); each must exit `0`.
-`lint-public.mjs` output = a host-marker leak to sanitize or an emoji to remove; `lint-recipes.mjs` output = a
-multi-step inline `pwsh`/`bash` block in a recipe file that
-must move to a `scripts/<name>.mjs` (tool-dev's "recipe glue = Node script" rule);
-`lint-links.mjs` output = a markdown link or toolkit path naming a file that does not exist
-(or, for `{toolkit-root}/...`, does not ship).
-The `--exclude` switch exists for documented exceptions only -- never use it to
-silence a real leak.
+Before pushing a change, run the three gates and the tests listed under
+[Contributing](#contributing).
 
 The toolkit depends on no MCP server: Azure DevOps steps use `az` and REST, GitHub
 steps use `gh`; see [INSTALL.md](INSTALL.md#mcp-servers).
 
 ## Consume from another repo
 
-Three install channels:
-
-* **Plugin** -- install `copilot-toolkit` from the marketplace
-  `test3207/agent-plugins-marketplace`; see
-  [Install as a plugin](INSTALL.md#install-as-a-plugin). No mount and no build,
-  but the install is per user, so a repository cannot pin its version.
-* **Submodule** -- mount at `.copilot-toolkit/` as a git submodule, pin to a
-  tag, and build the runtime with shared init. Node 24+ (LTS recommended).
-* **Vendored package** -- `install/vendor-package.mjs --ref <tag>` builds a tag
-  and writes the package to `.copilot-toolkit/` for you to commit; every clone
-  has that exact version with no build. See
-  [Install as a vendored package](INSTALL.md#install-as-a-vendored-package).
-
+Three install channels: a **plugin** from the marketplace
+`test3207/agent-plugins-marketplace`, a **submodule** at `.copilot-toolkit/`, or a
+**vendored package** committed to the consumer repository.
+[`INSTALL.md`](INSTALL.md) compares them (which one pins a version, which one
+needs a build) and gives the scenarios (fresh consumer, existing consumer,
+upgrade, uninstall and rollback) with exact commands and verification steps.
 Sync mode is retired; see
 [Migrating from sync mode](INSTALL.md#migrating-from-sync-mode).
 
-See [`INSTALL.md`](INSTALL.md) for the scenarios (fresh consumer, existing
-consumer, upgrade, uninstall and rollback) with exact commands and
-verification steps. Use [shared init](INSTALL.md#build-and-init)
-for setup and discovery migration. The
+A submodule or a vendored package is set up with [shared init](INSTALL.md#build-and-init),
+which also migrates discovery settings. The
 [`install/settings-snippet.jsonc`](install/settings-snippet.jsonc) artifact is
 reference-only, not a copy-paste migration procedure.
-
-Short version (submodule mode) -- pick a tag from
-[Releases](https://github.com/test3207/copilot-toolkit/releases):
-
-```pwsh
-git submodule add -b <tag> https://github.com/test3207/copilot-toolkit.git .copilot-toolkit
-```
-
-For a source checkout containing the builder, initialize from the consumer root:
-
-```sh
-node .copilot-toolkit/install/init.mjs --build
-```
-
-For an already built minimal package, omit `--build`. Ordinary init validates
-the selected package and merges JSONC settings without requiring Git, source,
-npm or user-profile changes. Historical source tags use their own setup. See
-[INSTALL.md](INSTALL.md#build-and-init) for the lifecycle.
-
-Reload the VS Code window. Built toolkit skills and agents coexist with the
-consumer's own `.github/skills/` and `.github/agents/` — with one caveat: two files of the same kind declaring the
-same `name:` have
-no defined precedence, so if you keep a local copy of something the toolkit also
-ships, delete your copy. See INSTALL.md, Upgrade.
 
 ## Versioning
 
@@ -130,12 +76,17 @@ published to the marketplace.
 PRs welcome. Every PR that touches `.github/skills/`, `.github/agents/`,
 `scripts/`, `install/`, or any root markdown must:
 
-1. Pass `node scripts/lint-public.mjs --path .github,scripts,templates,install,INSTALL.md,README.md,plugin.json`
-   (exit `0`, no `--exclude`) AND `node scripts/lint-recipes.mjs` (exit `0`) — the latter
-   fails on multi-step inline `pwsh`/`bash` in recipe files ("recipe glue = Node script" rule).
-   Also pass `node scripts/lint-links.mjs` (exit `0`): every markdown link target and toolkit
-   path exists, a relative link in a shipped file lands on a shipped file, and a
-   `{toolkit-root}/` path names a shipped file.
+1. Pass the three gates, each run as a separate command so no exit code masks another, each
+   with exit `0`:
+   - `node scripts/lint-public.mjs --path .github,scripts,templates,install,INSTALL.md,README.md,plugin.json`:
+     a hit is a host-marker leak to sanitize or an emoji to remove. Its `--exclude` switch is
+     for documented exceptions only; never use it to silence a real leak.
+   - `node scripts/lint-recipes.mjs .github`: a hit is a multi-step inline `pwsh`/`bash` block
+     in a recipe file, which must move to a `scripts/<name>.mjs` (tool-dev's "recipe glue =
+     Node script" rule).
+   - `node scripts/lint-links.mjs`: every markdown link target and toolkit path exists, a
+     relative link in a shipped file lands on a shipped file, and a `{toolkit-root}/` path
+     names a shipped file.
 2. Keep documentation generic (placeholder org / repo / tenant names).
 3. Update the relevant `SKILL.md` if behavior changes.
 

@@ -103,11 +103,7 @@ For non-ADO providers, leave the ADO columns empty (`-`).
 
 ### 7. Distill submodule rules
 
-VS Code only auto-loads the host workspace's root `.github/copilot-instructions.md`. If the newly mounted submodule carries its own `.github/copilot-instructions.md` (or any `.github/instructions/*.instructions.md`), the host agent will NOT see those rules and may violate the submodule's red lines.
-
-Dispatch [`distill-submodule-rules`](../distill-submodule-rules/SKILL.md) with the just-onboarded `repoName`. It writes `.github/instructions/repos-<repoName>.instructions.md` with frontmatter `applyTo: "repos/<repoName>/**"` so the submodule's hard rules auto-load whenever the agent touches a file under that path.
-
-If the submodule has no `.github/copilot-instructions.md` and no companion instructions files, the distill skill reports "nothing to distill" and writes nothing. That is the expected outcome for repos with no agent rules; continue to Step 8.
+Run [`distill-submodule-rules`](../distill-submodule-rules/SKILL.md) with the just-onboarded `repoName`; that skill says why the host agent needs it and what it writes. When it reports "nothing to distill" (the repo has no agent rules), continue to Step 8.
 
 ### 8. Commit
 
