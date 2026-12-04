@@ -118,14 +118,15 @@ GitHub auto-links several bare patterns in posted comments. Subagents must avoid
 
 | Pattern (regex) | Auto-links to | Safe replacement |
 | --- | --- | --- |
-| `#\d+` | Issue or PR with that number in the same repo | `[N]` for cross-finding refs; `Finding 5` (no `#`) for prose; `{owner}/{repo}#N` for intentional cross-repo issue refs (already an absolute auto-link target — fine); `GH-1234` for plain text mentions |
+| `(?<!\w)#\d+` | Issue or PR with that number in the same repo | `[N]` for cross-finding refs; `Finding 5` (no `#`) for prose; `{owner}/{repo}#N` for intentional cross-repo issue refs (already an absolute auto-link target — fine); `GH-1234` for plain text mentions |
 | `@[A-Za-z0-9-]+` | User or team mention (sends a notification) | `@<user>` only when an actual at-mention is intended; otherwise write the name without `@`, or escape as `\@user` |
 | `\b[0-9a-f]{7,40}\b` (bare hex) | Commit in the same repo | Wrap in a Markdown link `[abc1234](https://github.com/.../commit/abc1234567)` or quote as inline code `` `abc1234` `` |
 | `GH-\d+` | Issue/PR (alt syntax for `#N`) | Use sparingly; same rule as `#N`. |
 
-Patterns NOT matched by `#\d+` (safe):
+Patterns NOT matched by `(?<!\w)#\d+` (safe):
 
 - Markdown headings: `# Title`, `## Section`.
+- A qualified reference `{owner}/{repo}#N` -- `#` follows a word character.
 - File line anchors in link display text: `[Foo.ts#L42](url)` — letter prefix.
 - URL parameters: `?line=42` — no `#`.
 

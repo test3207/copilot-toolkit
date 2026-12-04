@@ -177,7 +177,28 @@ if (command === 'lint') {
   const relativeLinks = [];
   lines.forEach((ln, i) => { if (relRe.test(ln)) relativeLinks.push({ line: i + 1, text: ln.trim() }); });
 
-  // Check 2: each provider forbiddenAutoLinkPatterns entry (regex that a host would auto-link).
+  // Check 2: each provider forbiddenAutoLinkPatterns entry (regex that a host would auto-link), matched
+  // against the text a host would auto-link: not inside a Markdown link, a URL, an inline code span or
+  // a fenced code block. Those are the providers' safe replacements, and a file permalink embeds the
+  // head commit SHA, so matching whole lines fails every review that links a file.
+  let fence = null;
+  const visible = lines.map((ln) => {
+    if (fence) {
+      // A closing fence is a run of the same character, at least as long, followed by blanks only.
+      const closer = /^\s*(`{3,}|~{3,})\s*$/.exec(ln);
+      if (closer && closer[1][0] === fence[0] && closer[1].length >= fence.length) fence = null;
+      return '';
+    }
+    // A backtick fence's info string cannot hold a backtick, so ```x``` on one line is inline code.
+    const opener = /^\s*(`{3,}(?=[^`]*$)|~{3,})/.exec(ln);
+    if (opener) { fence = opener[1]; return ''; }
+    return ln
+      // A code span closes on a backtick run of the same length; shorter runs inside it are content.
+      .replace(/(?<!`)(`+)(?!`)[\s\S]*?(?<!`)\1(?!`)/g, ' ')
+      .replace(/!?\[[^\]]*\]\([^)\s]*(?:\s+"[^"]*")?\)/g, ' ')
+      .replace(/<(?:https?|mailto):[^>\s]*>/g, ' ')
+      .replace(/\bhttps?:\/\/[^\s)>\]]+/g, ' ');
+  });
   const autoLinks = [];
   const patternsPath = arg('--patterns', '');
   if (patternsPath) {
@@ -188,7 +209,7 @@ if (command === 'lint') {
       let re;
       try { re = new RegExp(p.pattern); } catch { continue; }
       const hits = [];
-      lines.forEach((ln, i) => { if (re.test(ln)) hits.push(i + 1); });
+      visible.forEach((ln, i) => { if (re.test(ln)) hits.push(i + 1); });
       if (hits.length) autoLinks.push({ pattern: p.pattern, autoLinksTo: p.autoLinksTo, safe: p.safeReplacement, lines: hits });
     }
   }

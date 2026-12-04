@@ -44,7 +44,7 @@ node "{toolkit-root}/scripts/pr-review-assemble.mjs" lint --repo {repo} --pr-id 
   --patterns pr-review/{repo}/{prId}/link-patterns.json
 ```
 
-`link-patterns.json` is a JSON array `[{ "pattern", "autoLinksTo", "safeReplacement" }, ...]` copied from the provider's `autoLinkForbiddenPatterns` table (omit `--patterns` only if the provider defines none). The gate checks (1) any markdown link whose target is not an absolute URL / anchor (workspace-relative -- forbidden), and (2) each provider pattern.
+`link-patterns.json` is a JSON array `[{ "pattern", "autoLinksTo", "safeReplacement" }, ...]` copied from the provider's `autoLinkForbiddenPatterns` table (omit `--patterns` only if the provider defines none). The gate checks (1) any markdown link whose target is not an absolute URL / anchor (workspace-relative -- forbidden), and (2) each provider pattern, matched only against text a host would auto-link: Markdown links (text and target), URLs, inline code and fenced code blocks are skipped, since those are the providers' safe forms and a file permalink carries the head commit SHA.
 
 Exit `0` = clean, proceed. Exit `3` = the JSON stdout lists `relativeLinks` and `autoLinks` (each with line numbers + the safe replacement) -> STOP: edit the offending section file(s), re-run 9.1 to rebuild `review.md`, then re-run 9.1b. Do NOT proceed to 9.2 with violations.
 

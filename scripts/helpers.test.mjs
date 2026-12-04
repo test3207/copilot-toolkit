@@ -1023,3 +1023,37 @@ test('kusto-rest reads the primary result, caps its rows and explains a refused 
   assert.match(kusto.httpError(403, '{"error":{"message":"denied"}}', 'https://c.example'), /not authorized on this cluster or database[\s\S]*denied/);
   assert.match(kusto.httpError(400, 'plain text', 'https://c.example'), /HTTP 400 from https:\/\/c\.example\.\nplain text/);
 });
+
+test('pr-review-assemble lint matches auto-link patterns only in text a host would auto-link', (context) => {
+  const workspace = fs.mkdtempSync(path.join(os.tmpdir(), 'pr-review-lint-'));
+  context.after(() => fs.rmSync(workspace, { recursive: true, force: true }));
+  const out = path.join(workspace, 'pr-review', 'r', '1');
+  fs.mkdirSync(out, { recursive: true });
+  const sha = '49cc83de364b005dfabb578dcbe2bfe11b8429a2';
+  fs.writeFileSync(path.join(out, 'pr-comment.md'), [
+    `- [ ] **[Medium]** [scripts/run-safe.mjs#L110-L111](https://github.com/o/r/blob/${sha}/scripts/run-safe.mjs#L110-L111) -- see [${sha.slice(0, 7)}](https://github.com/o/r/commit/${sha})`,
+    `Inline code is safe: \`${sha.slice(0, 7)}\` and \`#12\`; so is a bare URL https://github.com/o/r/blob/${sha}/a.md and <https://github.com/o/r/pull/12>; a qualified o/r#12 is too.`,
+    '```text',
+    `fenced ${sha} and #12`,
+    '```',
+    `A bare ${sha.slice(0, 9)} in prose.`,
+    'And a bare #12 in prose.',
+    'A one-line ```x``` is inline code, not a fence: #13.',
+    'A span with a shorter run inside: ``#14 ` literal``.',
+    '```',
+    '```text is not a closing fence, #15',
+    '```',
+  ].join('\n'));
+  fs.writeFileSync(path.join(workspace, 'patterns.json'), JSON.stringify([
+    { pattern: '\\b[0-9a-f]{7,40}\\b', autoLinksTo: 'commit', safeReplacement: 'link or inline code' },
+    { pattern: '(?<!\\w)#\\d+', autoLinksTo: 'issue', safeReplacement: '[N]' },
+  ]));
+  const result = run('pr-review-assemble.mjs', ['lint', '--repo', 'r', '--pr-id', '1', '--patterns', 'patterns.json'], workspace);
+  assert.equal(result.status, 3, result.stderr);
+  const report = JSON.parse(result.stdout);
+  assert.deepEqual(report.relativeLinks, []);
+  assert.deepEqual(report.autoLinks.map(({ pattern, lines }) => ({ pattern, lines })), [
+    { pattern: '\\b[0-9a-f]{7,40}\\b', lines: [6] },
+    { pattern: '(?<!\\w)#\\d+', lines: [7, 8] },
+  ]);
+});
