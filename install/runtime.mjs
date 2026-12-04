@@ -28,7 +28,8 @@ export const runtimeFiles = [
   ...Object.entries(skills).flatMap(([name, files]) => files.map(file => `.github/skills/${name}/${file}`)),
   ...['parse-input', 'derive-repo-context', 'preflight', 'pr-review-config',
     'pr-review-worktree', 'pr-review-assemble', 'ado-rest', 'github-rest',
-    'parse-git-remote', 'add-submodule', 'run-safe', 'lint-recipes', 'work-snapshot', 'cli-args', 'kusto-rest'].map(name => `scripts/${name}.mjs`),
+    'parse-git-remote', 'add-submodule', 'run-safe', 'lint-recipes', 'work-snapshot', 'cli-args', 'kusto-rest',
+    'rest-common'].map(name => `scripts/${name}.mjs`),
   'templates/_template.agent.md', 'templates/copilot-instructions.template.md',
   'templates/template-skill/SKILL.md', 'LICENSE', 'plugin.json',
 ].sort();

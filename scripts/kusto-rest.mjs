@@ -28,23 +28,16 @@
 // Exit codes: 0 ok | 2 usage error | 3 auth (no az token) | 4 HTTP or network error, a reply that is not a result,
 //   or a query that did not complete (a limit or a partial failure; its rows would be incomplete).
 
-import { execSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseCli, UsageError } from './cli-args.mjs';
+import { ExitError, azToken, fail, runMain, writeOutput } from './rest-common.mjs';
 
 const DEFAULT_MAX_ROWS = 200;
 const MAX_ROWS_LIMIT = 10000;
 const REQUEST_TIMEOUT_MS = 120000;
-
-class ExitError extends Error {
-  constructor(code, message) { super(message); this.code = code; }
-}
-// Signal an exit WITHOUT process.exit(): a hard exit while undici's keep-alive socket is mid
-// teardown trips a libuv assertion on Windows. Throw instead; the top-level catch sets exitCode.
-function fail(code, msg) { throw new ExitError(code, msg); }
 
 // Entity names: letters, digits, underscore, space, dot and dash. Quoted as ['name'] in the command.
 const ENTITY_NAME_RE = /^[\w .-]{1,1024}$/;
@@ -135,19 +128,6 @@ export function httpError(status, text, origin) {
   return `HTTP ${status} from ${origin}.${detail}`;
 }
 
-function getToken(resource) {
-  try {
-    const out = execSync(`az account get-access-token --resource ${resource} --query accessToken -o tsv`, {
-      stdio: ['ignore', 'pipe', 'pipe'], encoding: 'utf8', timeout: 30000, windowsHide: true,
-      env: { ...process.env, AZURE_CORE_COLLECT_TELEMETRY: 'false' },
-    }).trim();
-    if (!out) throw new Error('empty token');
-    return out;
-  } catch (e) {
-    return fail(3, `could not get a Kusto token via az (resource ${resource}). Run \`az login\`. ${(e.stderr || e.message || '').toString().trim()}`);
-  }
-}
-
 async function kustoFetch(origin, endpoint, db, csl, token) {
   const url = `${origin}/v1/rest/${endpoint}`;
   let res;
@@ -184,9 +164,7 @@ export function render({ columns, rowCount, truncated, rows }) {
 }
 
 function output(result, outPath) {
-  const json = render(result);
-  if (outPath) { mkdirSync(path.dirname(outPath), { recursive: true }); writeFileSync(outPath, json); console.error(`kusto-rest: wrote ${outPath}`); }
-  else process.stdout.write(json);
+  writeOutput('kusto-rest', render(result), outPath);
 }
 
 async function main() {
@@ -237,15 +215,12 @@ async function main() {
     endpoint = 'mgmt';
   }
 
-  const token = getToken(resource);
+  const token = azToken(resource, 'a Kusto');
   const response = await kustoFetch(origin, endpoint, opts.db, csl, token);
   assertComplete(response);
   output(primaryResult(response, maxRows), opts.out);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
-  main().catch((e) => {
-    if (e instanceof ExitError) { if (e.message) console.error(`kusto-rest: ${e.message}`); process.exitCode = e.code; }
-    else { console.error(`kusto-rest: ${e.stack || e.message}`); process.exitCode = 1; }
-  });
+  runMain('kusto-rest', main);
 }

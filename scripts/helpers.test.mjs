@@ -1057,3 +1057,29 @@ test('pr-review-assemble lint matches auto-link patterns only in text a host wou
     { pattern: '(?<!\\w)#\\d+', lines: [7, 8] },
   ]);
 });
+
+test('ado-rest and kusto-rest ask az for a token from the temporary directory with telemetry off', async (context) => {
+  const childProcess = (await import('node:child_process')).default;
+  const { syncBuiltinESMExports } = await import('node:module');
+  const { azToken } = await import('./rest-common.mjs');
+  const calls = [];
+  context.mock.method(childProcess, 'execSync', (command, options) => {
+    calls.push({ command, options });
+    if (command.includes('refused')) throw Object.assign(new Error('failed'), { stderr: "ERROR: Please run 'az login'" });
+    return 'token\n';
+  });
+  syncBuiltinESMExports();
+  try {
+    assert.equal(azToken('https://cluster.example', 'a Kusto'), 'token');
+    assert.throws(() => azToken('https://refused.example', 'an ADO'),
+      { code: 3, message: /^could not get an ADO token via az \(resource https:\/\/refused\.example\)\. Run `az login`\. ERROR: Please run 'az login'$/ });
+  } finally {
+    context.mock.restoreAll();
+    syncBuiltinESMExports();
+  }
+  assert.equal(calls[0].command, 'az account get-access-token --resource https://cluster.example --query accessToken -o tsv');
+  for (const { options } of calls) {
+    assert.equal(options.cwd, os.tmpdir());
+    assert.equal(options.env.AZURE_CORE_COLLECT_TELEMETRY, 'false');
+  }
+});
