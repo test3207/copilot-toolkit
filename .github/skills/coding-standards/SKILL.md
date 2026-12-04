@@ -28,7 +28,7 @@ field listing bare filenames in load order. Example:
 | coding-standards | common.md, typescript.md |
 ```
 
-The requesting agent prepends `{toolkit-root}/skills/coding-standards/` (where `{toolkit-root}` is the toolkit runtime directory resolved by the invoking skill's Step 0; it contains `plugin.json`, `skills/`, `agents/`, `scripts/` and `templates/`) to each entry. The
+The requesting agent prepends `{toolkit-root}/skills/coding-standards/` (where `{toolkit-root}` is the toolkit runtime directory resolved by the invoking skill's Step 0) to each entry. The
 registry stays compact; the directory is a fixed convention.
 
 Repos that ship their own root-level standards (e.g. `CONTRIBUTING.md`) can set the

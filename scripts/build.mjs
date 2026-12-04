@@ -9,8 +9,10 @@ const buildInputs = ['scripts/build.mjs'];
 // Text that more than one shipped file must carry in full lives once here. A shipped Markdown file
 // names a fragment on a line of its own, `<!-- include: <name>.md -->`, and the build writes the
 // fragment's text in place of that line. Fragments do not ship and cannot include each other.
-export const fragmentFiles = ['pr-review-agent-inputs.md', 'pr-review-auto-links.md', 'pr-review-file-links.md',
-  'pr-review-tag-allowlist.md', 'terminal-safety-rules.md', 'toolkit-root-input.md'].map(name => `.github/fragments/${name}`);
+export const fragmentFiles = ['closure-validator-gate.md', 'closure-validator-inputs.md', 'closure-validator-refuted-note.md',
+  'closure-validator-summary-counts.md', 'pr-review-agent-inputs.md', 'pr-review-auto-links.md', 'pr-review-file-links.md',
+  'pr-review-tag-allowlist.md', 'terminal-safety-rules.md', 'toolkit-root-input.md', 'toolkit-root-resolution.md',
+].map(name => `.github/fragments/${name}`);
 
 export function snapshotInputs(sourceRoot) {
   return new Map([...runtimeFiles, ...bootstrapFiles, ...buildInputs, ...fragmentFiles].sort()

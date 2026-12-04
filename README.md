@@ -91,7 +91,8 @@ PRs welcome. Every PR that touches `.github/skills/`, `.github/agents/`,
 2. Keep documentation generic (placeholder org / repo / tenant names).
 3. Update the relevant `SKILL.md` if behavior changes.
 4. State a fact once. Where the reader can open another file, point to it. Where it cannot (a
-   dispatched agent file, the consumer template), put the text in `.github/fragments/<name>.md`,
+   dispatched agent file, the consumer template, a skill's Step 0 before it has located the
+   runtime), put the text in `.github/fragments/<name>.md`,
    list it in `fragmentFiles` in `scripts/build.mjs`, and include it. A fragment holds no relative
    link (it lands in files in different directories) and includes no other fragment; the build
    fails on an unknown, nested or unused fragment, and provenance marks each file it wrote one
