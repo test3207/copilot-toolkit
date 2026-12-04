@@ -1,6 +1,6 @@
 # Step 8–9: Verdict, Assemble, Post
 
-Sourced from [workflow.md](../workflow.md). Step 8 operates only on Step 7 summaries (no reading of section files). Step 9 assembles by terminal concat and posts.
+Sourced from [workflow.md](../workflow.md). Step 8 builds the verdict and Action Items from the Step 7 summaries. Step 9 assembles by terminal concat and posts.
 
 ## Step 8: Verdict + TL;DR + Action Items + Comments
 
@@ -17,10 +17,10 @@ The main agent operates ONLY on the compact summaries returned by 7a-7d. Do NOT 
    - File-reference link format (MANDATORY -- never emit relative paths like `[file.ts](repos/...)`):
      `[<repo-relative path>#L<startLine>(-L<endLine>)](<fileLinkTemplate with {path}/{startLine}/{endLine} substituted>)`
      The subagent summaries already returned links in this format -- copy them verbatim into the Action Items. Do NOT construct URLs yourself; the template comes from the provider file (see `providers/{pr-platform}.md`).
-   - Zero items survive -> write `(none)`. Do NOT invent items.
+   - Zero items survive -> write `(none)` ([decision.md](../decision.md#action-items-construction-anti-padding-rule)).
 3. Write `pr-review/{repo}/{prId}/sections/05-tldr.md`. See [reference.md](../reference.md#tldr-section-file-template) for template. In clean mode (`priorComments = ignore`, Step 0) it carries the clean-mode line, so the posted comment says the PR's earlier comments were not read.
 4. IF this PR fixes an ICM incident -> write `pr-review/{repo}/{prId}/sections/90-icm.md` with the ICM-comment template from [reference.md](../reference.md#icm-comment-section-file-template). Otherwise skip (the section won't be included in the concat).
-5. Build `pr-review/{repo}/{prId}/pr-comment.md` -- this is the verbatim PR-comment body, a single togglable block per review round (v3.6.0). **Always-visible**: AI header + `## AI Code Review` title + TL;DR (with Action Items). **Collapsed `<details>` (default-closed)**: Intent and Validation (chain per blocking item). The whole comment is wrapped in an outer `<details open>` (default-expanded; click the summary to collapse the entire round). The raw subagent analyses (20-logic / 30-impact / 40-quality) are NOT posted -- they duplicate the validated findings and, being pre-validation, can contradict the Validation verdicts; they stay in `review.md` for local exploration. See [reference.md](../reference.md#pr-comment-artifact-template) for the `pr-review-assemble.mjs comment` recipe + the `comment-meta.json` fields (`verdict` / `wrap` / `collapse`; the last two come from the provider's `commentCapabilities`). This file lives OUTSIDE `sections/` so it does not get duplicated by the `review.md` concat in Step 9.1.
+5. Build `pr-review/{repo}/{prId}/pr-comment.md`, the verbatim PR-comment body, with the `pr-review-assemble.mjs comment` recipe and the `comment-meta.json` fields in [reference.md](../reference.md#pr-comment-artifact-template). That section owns what the comment shows (always visible, collapsed, not posted) and why.
 6. IF `contextPressure = high` from Step 4: append a Coverage Note inside `05-tldr.md` listing analyzed / sampled / skipped files.
 
 ---
