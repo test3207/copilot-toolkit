@@ -444,15 +444,26 @@ test('run-safe relays captured output unchanged and starts the stderr heading on
     ['no stderr', 'only\n', '', 'only\n'],
   ]) {
     const child = path.join(dir, `${name.replace(/\W+/g, '-')}.mjs`);
-    fs.writeFileSync(child, `process.stdout.write(${JSON.stringify(stdout)});\nprocess.stderr.write(${JSON.stringify(stderr)});\nprocess.exitCode = 1;\n`);
+    fs.writeFileSync(child, `process.stdout.write(${JSON.stringify(stdout)});\nprocess.stderr.write(${JSON.stringify(stderr)});\nprocess.exitCode = 5;\n`);
     const result = spawnSync(process.execPath, [script('run-safe.mjs'), '--command', `node "${child}"`, '--timeout-sec', '120'], {
       encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 150000, windowsHide: true, maxBuffer: 4 * large.length,
     });
     assert.ifError(result.error);
-    // pwsh -Command reports any failing native command as 1, so 1 is the code both shells relay.
-    assert.equal(result.status, 1, `${name}: ${result.stderr}`);
+    assert.equal(result.status, 5, `${name}: ${result.stderr}`);
     assert.equal(result.stdout.length, expected.length, name);
     assert.ok(result.stdout === expected, `${name}: relayed output differs`);
+  }
+});
+
+test('run-safe relays the exit code of the last command', () => {
+  for (const [command, expected] of [
+    ['node -e "process.exit(5)"', 5],
+    ['node -e "process.exit(5)" # a trailing comment', 5],
+    ['node -e "process.exit(5)"; node -e "process.exit(0)"', 0],
+    ['node -e "process.exit(0)"', 0],
+  ]) {
+    const result = run('run-safe.mjs', ['--command', command, '--timeout-sec', '60']);
+    assert.equal(result.status, expected, `${command}: ${result.stderr}`);
   }
 });
 

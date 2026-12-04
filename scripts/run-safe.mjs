@@ -23,7 +23,10 @@
 //
 // Exit codes:
 //   0     success
-//   1+    child process exit code
+//   1+    child process exit code. On Windows a failing last command exits with $LASTEXITCODE, the code
+//         of the most recent native command, when that is non-zero, else with 1. So a failing
+//         native command reports its own code and a failing cmdlet reports 1, except that a cmdlet
+//         failing after an earlier failed native command reports that command's code.
 //   2     wrapper error (bad usage, or no PowerShell 7 on Windows). Ambiguous with a child that
 //         itself exits 2; wrapper errors always print a line prefixed "run-safe:" to stderr.
 //   124   timeout (Linux convention)
@@ -104,7 +107,10 @@ function resolveShell() {
     );
     process.exit(2);
   }
-  return { exe, args: ['-NonInteractive', '-NoProfile', '-NoLogo', '-Command', command] };
+  // pwsh -Command reduces a failing native command's exit code to 1; the trailer passes it through.
+  // It sits on its own line so a trailing comment in the command cannot swallow it.
+  const trailer = 'if (-not $?) { if ($LASTEXITCODE) { exit $LASTEXITCODE }; exit 1 }';
+  return { exe, args: ['-NonInteractive', '-NoProfile', '-NoLogo', '-Command', `${command}\n${trailer}`] };
 }
 
 // Resolve before creating anything: the exit-2 path above must not have truncated the caller's
