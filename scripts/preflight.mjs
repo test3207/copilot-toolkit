@@ -15,6 +15,7 @@
 // 1 = bad usage (unknown option, missing value, a platform other than ado or github).
 
 import { execSync } from 'node:child_process';
+import os from 'node:os';
 
 // preflight exists to tell a user that Node is too old, so it must still start on a Node whose
 // util.parseArgs is missing or lacks tokens. Then it skips argument checks and reports anyway.
@@ -37,9 +38,9 @@ try {
 
 // Run a FIXED command (constant -- no user input, so shell use is safe). Returns
 // { ok, out } where ok=false means the binary is missing or the command failed.
-function run(cmd) {
+function run(cmd, options) {
   try {
-    const out = execSync(cmd, { stdio: ['ignore', 'pipe', 'pipe'], timeout: 10000, windowsHide: true, encoding: 'utf8' });
+    const out = execSync(cmd, { stdio: ['ignore', 'pipe', 'pipe'], timeout: 10000, windowsHide: true, encoding: 'utf8', ...options });
     return { ok: true, out: out.trim() };
   } catch (e) {
     return { ok: false, out: (e.stdout || '').toString().trim(), err: (e.stderr || e.message || '').toString().trim() };
@@ -84,7 +85,10 @@ const remediation = [];  // actionable items for missing / unauthenticated capab
 }
 
 if (platform === 'ado') {
-  const azv = run('az version');
+  // az runs from the temporary directory with telemetry off, as in rest-common.mjs: its telemetry
+  // uploader outlives the call and would hold the caller's directory open on Windows.
+  const azOptions = { cwd: os.tmpdir(), env: { ...process.env, AZURE_CORE_COLLECT_TELEMETRY: 'false' } };
+  const azv = run('az version', azOptions);
   if (!azv.ok) {
     deps.az = { present: false, signedIn: false };
     blocking.push('az');
@@ -94,7 +98,7 @@ if (platform === 'ado') {
       fix: `${HINTS.az.install}\nThen: ${HINTS.az.auth}`,
     });
   } else {
-    const acct = run('az account show -o json');
+    const acct = run('az account show -o json', azOptions);
     let signedIn = false; let account = null; let tenantId = null;
     if (acct.ok) {
       try { const j = JSON.parse(acct.out); signedIn = true; account = j.user && j.user.name; tenantId = j.tenantId; } catch { /* unparseable -> treat as not signed in */ }
