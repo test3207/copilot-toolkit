@@ -17,28 +17,11 @@ Agents are custom AI agents defined in `.github/agents/`. They can be invoked as
 
 Location: `.github/agents/<name>.agent.md` (the `.agent.md` suffix is required for discovery from a custom location such as `build/agents`)
 
-```markdown
----
-name: agent-name
-description: What this agent does (shown in picker)
-tools: ['read', 'search']           # Only the tools this agent needs
-user-invokable: false                # true = appears in dropdown, false = subagent only
-# disable-model-invocation: false    # true = cannot be called as subagent
-# agents: ['other-agent']            # Optional: restrict which subagents this agent can use
----
+Start from `{toolkit-root}/templates/_template.agent.md`. Its header lists every frontmatter field with its default (`name`, `description`, `tools`, `model`, `user-invocable`, `disable-model-invocation`, `agents`) and the visibility matrix. Choices for a subagent:
 
-Instructions for the agent.
-```
-
-## Key Frontmatter Properties
-
-| Property | Default | Purpose |
-| --- | --- | --- |
-| `tools` | inherits from caller | Limit tools for least-privilege |
-| `user-invokable` | `true` | `false` = hidden from dropdown, subagent-only |
-| `disable-model-invocation` | `false` | `true` = cannot be invoked as subagent |
-| `agents` | `*` (all) | Restrict which subagents this agent can call |
-| `model` | inherits | Leave unset in toolkit agents. A named model is not available to every consumer and is withdrawn over time; the agent then fails or silently runs on a model its prompt was not written for |
+- `tools`: only what the agent needs (Design Principles 1 below).
+- `user-invocable: false` for a subagent-only helper, so it stays out of the agents dropdown.
+- `model`: leave unset in toolkit agents. A named model is not available to every consumer and is withdrawn over time; the agent then fails or silently runs on a model its prompt was not written for.
 
 ## Design Principles
 
@@ -65,7 +48,7 @@ Subagents run in their own context window. Both their input and output consume t
 ---
 name: my-agent
 tools: ['read', 'search']
-user-invokable: false
+user-invocable: false
 ---
 
 # My Agent
