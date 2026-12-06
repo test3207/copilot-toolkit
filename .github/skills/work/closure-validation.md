@@ -44,6 +44,7 @@ appear as the implementer's.
 | `outputDir` | `tmp/work/<item-id>/` |
 | `request` | the original user request that led to this work item |
 | `implementerSummary` | the verbatim summary just returned |
+| `specFile` | `tmp/work/<item-id>/spec.md`, the spec the implementer was dispatched with, including any Notes an auto-bounce added |
 | `changedPaths` | every `changed` entry from `work-snapshot.mjs diff`, as `<status> <path>` (`R <from> -> <path>` for a rename) |
 | `roundChangedPaths` | detail validator only; every `roundChanged` entry, same form |
 | `diffFile` | `tmp/work/<item-id>/diff.txt` |
@@ -66,6 +67,16 @@ which subsystem the claim covers — so the validator doesn't generalize it acro
 the whole repo (e.g. "every `v1.x.y` literal in the tree is fictional" must say
 "only in `install/`, `scripts/`, `INSTALL.md`, `README.md`" if other dirs
 intentionally carry their own version literals).
+
+**`specFile`** — The confirmed spec is what the implementer was asked to do, and
+it can give part of the job to someone else: the main agent runs the full test
+suite, the user runs the manual cases. A validator that sees only `request`
+judges the implementer against the whole job and reports that split as an
+undeclared deviation; rated `confirmed` with `confidence=high` and `impact=low`,
+it auto-bounces and costs an implementer round and a test run for nothing. With
+the spec, work it gives elsewhere is not a finding, and a concern with the
+design itself comes back as `unverifiable`, which reaches the user rather than
+the implementer.
 
 **`oldForms`** — copy the **Old form replaced** column from the spec's Touch
 Points. `changedPaths` and the diff show a renamed file, but not a renamed symbol
@@ -106,8 +117,9 @@ act on. Applying the gate per finding requires that finding's `confidence`,
     finding; when you present it, name the move it will take: re-dispatch with
     `oldForms` or `extra-scopes` when the validator could not reach the subject,
     clarify the `request` scope when it could not tell whether a retention was
-    deliberate, or a call only the user can make. Sending any of those to the
-    implementer instead wastes a bounce round on a party who cannot act on it.
+    deliberate, or a call only the user can make, such as a concern with the
+    confirmed spec itself. Sending any of those to the implementer instead
+    wastes a bounce round on a party who cannot act on it.
 - **Surface to user** (stop): every other combination. Present the implementer
   summary AND the validator findings (counts per severity per validator + brief
   one-line description per finding, with paths to the full section files at

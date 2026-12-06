@@ -32,8 +32,11 @@ depth through `work-implementer` with the steps below.
 ### 1. Write spec to `tmp/work/<item-id>/spec.md`
 
 `tmp/work/` self-ignores (see SKILL.md Working dir); create `tmp/work/.gitignore`
-first if it is missing. The spec is a working file: `work-implementer` reads it, a
-`blocked` resolution updates it, and auto-bounce records its rounds in Notes.
+first if it is missing. The spec is a working file: `work-implementer` and the
+closure validators read it, a `blocked` resolution updates it, and auto-bounce
+records its rounds in Notes. Say in it who does what the implementer does not (for
+example, the main agent runs the full test suite): the validators judge the
+implementer against the spec.
 
 Template (~25 lines):
 
@@ -134,9 +137,9 @@ Self-check, on those same two branches: if your next planned action is anything
 other than reading [closure-validation.md](./closure-validation.md) and
 dispatching both validators, **STOP** and do that. Firing the dispatch from
 memory without opening the contract loses `repo-path`, `extra-scopes`,
-`oldForms` and the snapshot diff behind `changedPaths` — and a subject the
-detail validator never identifies produces zero checks that read as a clean
-result.
+`specFile`, `oldForms` and the snapshot diff behind `changedPaths` — and a
+subject the detail validator never identifies produces zero checks that read as
+a clean result.
 
 ---
 
