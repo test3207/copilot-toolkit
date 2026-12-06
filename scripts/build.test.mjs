@@ -379,6 +379,20 @@ test('fragments are written in place of include lines, and a bad include or unus
   await assert.rejects(stageBuild({ sourceRoot: root, stagingParent: temporary }), /Unused fragment: terminal-safety-rules\.md/);
 });
 
+test('closure validators declare exactly the inputs closure-validation.md passes them', () => {
+  const read = relative => expandSource(fs.readFileSync(path.join(sourceRoot, relative))).toString('utf8').replace(/\r\n/g, '\n');
+  const section = (text, heading) => text.split(`\n${heading}\n`)[1].split(/\n#{2,3} /)[0];
+  const rows = [...section(read('.github/skills/work/closure-validation.md'), '## Inputs').matchAll(/^\| `([\w-]+)` \| (.+) \|$/gm)]
+    .map(([, name, value]) => ({ name, value }));
+  assert.ok(rows.some(row => row.name === 'specFile'));
+  for (const [role, other] of [['direction', 'detail'], ['detail', 'direction']]) {
+    const expected = rows.filter(row => !row.value.startsWith(`${other} validator only`)).map(row => row.name).sort();
+    const agent = read(`.github/agents/work-closure-${role}-validator.agent.md`);
+    const declared = [...section(agent, '## Input').matchAll(/^- \*\*([\w-]+)\*\*/gm)].map(([, name]) => name).sort();
+    assert.deepEqual(declared, expected, role);
+  }
+});
+
 test('provenance version 1 is rejected', async context => {
   const temporary = temporaryDirectory(context);
   const candidate = await stageBuild({ sourceRoot, stagingParent: temporary });

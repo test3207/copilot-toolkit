@@ -58,12 +58,13 @@ You will receive from the caller:
   counterparts. The caller has this from the implementation spec's Touch Points;
   `changedPaths` and the diff name a renamed file but not a renamed symbol or a
   relocated literal inside an edited file. When it is absent you must derive old
-  forms from the request, the diff and the implementer summary, and say so — see
-  `## Mandatory checks`.
+  forms from the request, the spec's Touch Points, the diff and the implementer
+  summary, and say so — see `## Mandatory checks`.
 
 ## What you may read
 
-- `diffFile`, and any path in `changedPaths` (to learn what the change actually was)
+- `specFile`, `diffFile`, and any path in `changedPaths` (to learn what the change
+  was meant to be and what it actually was)
 - Any file under `{repo-path}` via `search` / `read` for context — and you SHOULD
   search widely WITHIN that path; that's your value
 - `{toolkit-root}/skills/coding-standards/common.md`, plus the language file for
@@ -86,7 +87,7 @@ You will receive from the caller:
 
 Subjects to check = every entry in `oldForms`, plus every rename / move /
 version-bump / file-move you can additionally infer from `changedPaths`, the
-`request`, and the implementer summary.
+`request`, the spec, and the implementer summary.
 
 For each subject:
 
@@ -97,7 +98,8 @@ For each subject:
 3. Report the count. Count > 0 outside `changedPaths` is a finding, EXCEPT when
    the surviving occurrences are plainly a deliberate retention — a changelog or
    history entry, a migration note, a compatibility alias, or something the
-   caller declared out of scope in `request`. Record those as
+   spec declared out of scope (`request`, only where the spec is silent).
+   Record those as
    `Result = retained` with a one-line reason instead of raising a finding. If
    you cannot tell whether a retention is deliberate, raise it with verdict
    `unverifiable` rather than guessing either way.

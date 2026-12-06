@@ -19,8 +19,8 @@ problems that no amount of detail-level grep would catch:
   we added a new config knob when an existing one already covered it)
 - Missed alternative approach (there was a simpler path; implementer
   went the long way without saying why)
-- Scope creep / scope shrink (implementer did more than the request, or
-  silently dropped part of the request)
+- Scope creep / scope shrink (implementer did more than the spec asked for,
+  or silently dropped part of it)
 - Violated stated intent (request said "minimize blast radius";
   implementation touched 14 unrelated files)
 - Architectural fit problems (this introduces a dependency cycle, or
@@ -48,7 +48,7 @@ You will receive from the caller:
 
 ## What you may read
 
-- `diffFile`, and any path in `changedPaths`
+- `specFile`, `diffFile`, and any path in `changedPaths`
 - Any file under `{repo-path}` via `search` / `read` for context
 - `{toolkit-root}/skills/work/anti-patterns/design.md` — the design anti-patterns
   (DAP-01..08) the implementer was supposed to honor (read on demand, not by
