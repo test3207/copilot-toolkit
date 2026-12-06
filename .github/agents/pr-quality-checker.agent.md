@@ -16,7 +16,7 @@ You will receive:
 <!-- include: pr-review-agent-inputs.md -->
 - **Changed files**: list of modified files with diff content
 - **Change summary**: brief description of what was changed
-- **Coding-standards files to load**: list from the registry entry, or language-autodetected in derive mode (e.g. `common.md`, `typescript.md`)
+- **Repo coding-standards**: the standards files to load, as paths the main agent already resolved (under `{toolkit-root}/skills/coding-standards/`, or the repo's own files). Replace `{toolkit-root}` as above, then read each path as given; never prepend a directory. A path outside the worktree is a standards file, not PR source, so the host-root rule above does not apply to it.
 
 ## File Reference URL Rule
 
@@ -88,7 +88,7 @@ Read `{toolkit-root}/skills/pr-review/rules.md` and check the changed files agai
 
 ### Repo-Specific Rules
 
-Read each coding-standards file the main agent told you to load (e.g., `common.md`, `typescript.md`). Apply rules from those files as additional smell checks.
+Read each path in **Repo coding-standards**. Apply rules from those files as additional smell checks.
 
 ## Section File Format
 

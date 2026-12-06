@@ -67,9 +67,9 @@ You will receive from the caller:
   was meant to be and what it actually was)
 - Any file under `{repo-path}` via `search` / `read` for context — and you SHOULD
   search widely WITHIN that path; that's your value
-- `{toolkit-root}/skills/coding-standards/common.md`, plus the language file for
-  the repo's stack (`typescript.md` / `csharp.md`), for consistency rules (read
-  on demand). `SKILL.md` in that folder is only an index and carries no rules.
+- The files the spec's Context lists under **Coding standards**, for consistency
+  rules (read on demand). They are paths the caller already resolved: replace
+  `{toolkit-root}` as above, then read each as given.
 
 ## What you may NOT do
 

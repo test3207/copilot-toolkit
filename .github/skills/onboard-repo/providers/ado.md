@@ -23,7 +23,7 @@ This provider populates:
 | `ado-wi` | Default to `ado-repo`; user may override if work items live in a different ADO org or project. |
 | `area-path` | `resolveOwnership` (from WI link or direct input). |
 
-Provider does NOT set: `build`, `frameworks`, `coding-standards`, `icm-teams`, `kusto`, `bot-identity-ids`, `feature-gating`, `pr-template`. Those are marked `TODO` by the orchestrator's generic step.
+Provider does NOT set: `build`, `frameworks`, `icm-teams`, `kusto`, `bot-identity-ids`, `feature-gating`, `pr-template`. Those are marked `TODO` by the orchestrator's generic step.
 
 Every recipe below runs `{toolkit-root}/scripts/ado-rest.mjs`, which authenticates with an `az` bearer token: `az` must be signed in to the org's tenant. For sovereign clouds add `--resource-guid <ado-resource-guid>` to every call.
 
@@ -86,7 +86,7 @@ If neither is supplied, return `value = "TODO"` and prompt user to fill the regi
 
 ## registryTemplate
 
-After the generic header (name, path, tech, branch), the provider's block:
+After the generic header (name, path, tech, branch, coding-standards), the provider's block:
 
 ```markdown
 | pr-platform | `ado` |
@@ -95,7 +95,6 @@ After the generic header (name, path, tech, branch), the provider's block:
 | ado-wi | org: `<org>`, project: `<project>` |
 | area-path | `<area-path or TODO>` |
 | build | `TODO` |
-| coding-standards | `TODO` |
 | feature-gating | `TODO` |
 | icm-teams | `TODO` |
 | kusto | cluster: `TODO`, db: `TODO`, filter: `TODO` |

@@ -30,7 +30,7 @@ Ask the user for:
 
 | Item | Value |
 | ---- | ----- |
-| Skill version | `v1.2` (skill conversion of onboard-repo tool v2.0; own `/onboard-repo` entry in v1.1; no MCP in v1.2) |
+| Skill version | `v1.3` (skill conversion of onboard-repo tool v2.0; own `/onboard-repo` entry in v1.1; no MCP in v1.2; `coding-standards` written from the tech stack in v1.3) |
 | Providers | [providers/ado.md](./providers/ado.md), [providers/github.md](./providers/github.md), [providers/generic-git.md](./providers/generic-git.md). Add a new file under `providers/` for new hosts; no workflow edits required. |
 | Subagents | None — all steps sequential / deterministic. |
 | Hand-off | Step 7 dispatches [`distill-submodule-rules`](../distill-submodule-rules/SKILL.md) to surface the submodule's own Copilot rules in the host workspace. |
@@ -85,7 +85,10 @@ Create `.github/prompts/workflows/registry/<repoName>.md` with:
    | path | `repos/<repoName>` |
    | tech | `<tech stack>` |
    | branch | `<branch>` |
+   | coding-standards | `{toolkit-root}/skills/coding-standards/common.md`, <more paths> |
    ```
+
+   Write `coding-standards` as paths ([coding-standards SKILL.md](../coding-standards/SKILL.md) defines the field), keeping the literal `{toolkit-root}`: `common.md` as shown; then the language file for the tech stack in the same directory, when the toolkit ships one (`typescript.md` for TypeScript or JavaScript, `csharp.md` for C#); then `repos/<repoName>/.github/copilot-instructions.md` if the submodule has that file. The user can add the repo's other standards files later.
 
 2. **Provider block**: insert the table rows from the provider's **registryTemplate** section verbatim (with substituted values).
 

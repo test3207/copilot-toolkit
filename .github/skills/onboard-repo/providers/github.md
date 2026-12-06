@@ -25,7 +25,7 @@ This provider populates:
 | `default-branch` | `getRepoMetadata.defaultBranch`. |
 | `codeowners-path` | `resolveOwnership` (or `TODO`). |
 
-Provider does NOT set: `build`, `frameworks`, `coding-standards`, `icm-teams`, `kusto`, `bot-identity-ids`, `feature-gating`, `pr-template`. Those are marked `TODO` by the orchestrator's generic step.
+Provider does NOT set: `build`, `frameworks`, `icm-teams`, `kusto`, `bot-identity-ids`, `feature-gating`, `pr-template`. Those are marked `TODO` by the orchestrator's generic step.
 
 ## parseRepoUrl
 
@@ -76,7 +76,7 @@ The orchestrator records this as `codeowners-path` in the registry entry. No WI-
 
 ## registryTemplate
 
-After the generic header (name, path, tech, branch), the provider's block:
+After the generic header (name, path, tech, branch, coding-standards), the provider's block:
 
 ```markdown
 | pr-platform | `github` |
@@ -87,7 +87,6 @@ After the generic header (name, path, tech, branch), the provider's block:
 | default-branch | `<defaultBranch>` |
 | codeowners-path | `<path or TODO>` |
 | build | `TODO` |
-| coding-standards | `TODO` |
 | icm-teams | `TODO`  <!-- omit if consumer does not use ICM -->
 | kusto | cluster: `TODO`, db: `TODO`, filter: `TODO`  <!-- omit if consumer does not use Kusto; several sources go in a ## Kusto Sources table -->
 | publish-design | `false`  <!-- true: /work posts the confirmed design to the tracked item -->

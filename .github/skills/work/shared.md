@@ -46,7 +46,7 @@ Template (~25 lines):
 ## Context
 - Intent: <one paragraph>
 - Repo path: <from registry>
-- Coding standards: <ordered list from registry>
+- Coding standards: <ordered list of resolved paths, see below>
 - Feature-gating file: <path or N/A>
 - Build command: <from registry>
 
@@ -79,6 +79,10 @@ and at spec time the old-to-new pair is the substance of what you are describing
 Reconstructed from memory at dispatch time it gets forgotten, and a rename nobody
 names is a rename the detail validator never checks.
 
+Fill **Coding standards** with paths: resolve the registry `coding-standards` list as
+[coding-standards SKILL.md](../coding-standards/SKILL.md#resolution) says. The
+implementer and the detail validator read each path as given.
+
 **Publish the confirmed design (opt-in).** Only when the registry entry has
 `publish-design: true`, a tracked item exists, and the user did not decline at the
 confirm gate (feature.md §2.3, bugfix.md §3.1): right after writing the spec, post
@@ -107,7 +111,7 @@ If `take` fails (exit 1, for example `repo-path` is not a git work tree), STOP
 and Surface to user before dispatching.
 
 Pass in the prompt: `toolkit-root` (from main agent), `spec-path`, `repo-path`, `registry-path`, `coding-standards`
-list, `feature-gating-file` (or `N/A`), `anti-patterns-file`
+(the spec's resolved paths), `feature-gating-file` (or `N/A`), `anti-patterns-file`
 (`{toolkit-root}/skills/work/anti-patterns/design.md`). The implementer reads
 files, edits, builds, runs UTs, audits DAP-07/08, and returns a compact summary.
 

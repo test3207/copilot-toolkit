@@ -77,7 +77,7 @@ Orchestrator records this as a registry TODO. Suggest in the final report that t
 
 ## registryTemplate
 
-After the generic header (name, path, tech, branch), the provider's block:
+After the generic header (name, path, tech, branch, coding-standards), the provider's block:
 
 ```markdown
 | pr-platform | `generic-git` |
@@ -86,7 +86,6 @@ After the generic header (name, path, tech, branch), the provider's block:
 | default-branch | `<branch>` |
 | ownership-notes | `TODO` |
 | build | `TODO` |
-| coding-standards | `TODO` |
 ```
 
 All consumer-tool fields (PR review, work) remain `TODO` — the registry entry exists, but `/pr-review` and `/work` will refuse to run against this entry until a dedicated provider is added.
