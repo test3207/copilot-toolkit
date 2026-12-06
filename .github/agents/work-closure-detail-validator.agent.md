@@ -97,8 +97,9 @@ For each subject:
    record the scope you actually searched.
 3. Report the count. Count > 0 outside `changedPaths` is a finding, EXCEPT when
    the surviving occurrences are plainly a deliberate retention — a changelog or
-   history entry, a migration note, a compatibility alias, or something
-   `request` or the spec declared out of scope. Record those as
+   history entry, a migration note, a compatibility alias, or something the
+   spec declared out of scope (`request`, only where the spec is silent).
+   Record those as
    `Result = retained` with a one-line reason instead of raising a finding. If
    you cannot tell whether a retention is deliberate, raise it with verdict
    `unverifiable` rather than guessing either way.
