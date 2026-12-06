@@ -41,16 +41,18 @@ means no list.
 ## Resolution
 
 The skill that dispatches the readers (`/work`, `/pr-review`) resolves the list once,
-before dispatch: it expands each `*` and passes the resulting paths in order. It may
-leave `{toolkit-root}` in a path: every reader agent receives `toolkit-root` and
-replaces the placeholder itself, and a `/work` spec posted to a tracked item then
-carries no machine-local directory. A reader agent reads each path as given and never
-prepends a directory.
+before dispatch: it expands each `*` and passes the resulting paths in order. It keeps
+`{toolkit-root}` in every path, including the paths a `*` expands to: each reader
+agent receives `toolkit-root` and replaces the placeholder when it opens the file, and
+a `/work` spec posted to a tracked item then carries no machine-local directory. A
+reader agent reads each path as given and never prepends a directory.
 
 An entry that is not a path is an older form. Read it as it was meant for this run,
-then tell the user the registry line to write instead, and write it if they agree
-(the registry is the consumer's file):
+then tell the user the value to write instead in the file that supplied the list (the
+registry entry, or `.github/pr-review.json`), and write it there if they agree (that
+file is the consumer's):
 
 - a bare file name (`common.md`) meant `{toolkit-root}/skills/coding-standards/common.md`;
-- `See <file>` meant `<file>` at the root of the repo, under its registry `path`;
+- `See <file>` meant `<file>` at the root of the repo (`<path>/<file>`, `path` being
+  the repo's path in the workspace);
 - a Markdown link means its target, relative to the file that holds the link.
