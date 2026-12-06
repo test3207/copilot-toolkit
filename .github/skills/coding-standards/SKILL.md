@@ -7,9 +7,10 @@ disable-model-invocation: true
 
 # Coding Standards
 
-Generic coding standards split by scope. Each consuming tool's implementer subagent
-(e.g. `work-implementer`) receives the per-repo file list from the registry and reads
-the matching files from THIS directory.
+Generic coding standards split by scope. The reader agents (`work-implementer`,
+`work-closure-detail-validator`, `pr-quality-checker`) receive the per-repo list of
+standards files from the consumer's registry, which may name the files below and the
+repo's own standards files.
 
 ## Files
 
@@ -19,18 +20,37 @@ the matching files from THIS directory.
 | [typescript.md](./typescript.md) | TypeScript / React repositories. Loads after `common.md`. |
 | [csharp.md](./csharp.md) | C# / .NET repositories. Loads after `common.md`. |
 
-## Resolution
+## The `coding-standards` field
 
-Consumer registry entries declare which files apply per repo via a `coding-standards`
-field listing bare filenames in load order. Example:
+A consumer's registry entry (in `/pr-review` derive mode, the reviewed repo's
+`.github/pr-review.json`) lists the standards files that apply to the repo, in load
+order. Every entry is a path:
+
+- a file of this skill is `{toolkit-root}/skills/coding-standards/<file>`;
+- any other file is a path relative to the workspace root, the directory the session
+  runs in, such as `repos/foo/.github/copilot-instructions.md` (a file at the
+  workspace root itself is `./<file>`). A `*` matches several files.
 
 ```text
-| coding-standards | common.md, typescript.md |
+| coding-standards | `{toolkit-root}/skills/coding-standards/common.md`, `{toolkit-root}/skills/coding-standards/typescript.md`, `repos/foo/CONTRIBUTING.md` |
 ```
 
-The requesting agent prepends `{toolkit-root}/skills/coding-standards/` (where `{toolkit-root}` is the toolkit runtime directory resolved by the invoking skill's Step 0) to each entry. The
-registry stays compact; the directory is a fixed convention.
+`/onboard-repo` writes this field from the repo's tech stack. `TODO`, or no field,
+means no list.
 
-Repos that ship their own root-level standards (e.g. `CONTRIBUTING.md`) can set the
-registry value to a pointer (`See CONTRIBUTING.md`) — the agent then reads the named
-file instead.
+## Resolution
+
+The skill that dispatches the readers (`/work`, `/pr-review`) resolves the list once,
+before dispatch: it expands each `*` and passes the resulting paths in order. It may
+leave `{toolkit-root}` in a path: every reader agent receives `toolkit-root` and
+replaces the placeholder itself, and a `/work` spec posted to a tracked item then
+carries no machine-local directory. A reader agent reads each path as given and never
+prepends a directory.
+
+An entry that is not a path is an older form. Read it as it was meant for this run,
+then tell the user the registry line to write instead, and write it if they agree
+(the registry is the consumer's file):
+
+- a bare file name (`common.md`) meant `{toolkit-root}/skills/coding-standards/common.md`;
+- `See <file>` meant `<file>` at the root of the repo, under its registry `path`;
+- a Markdown link means its target, relative to the file that holds the link.
