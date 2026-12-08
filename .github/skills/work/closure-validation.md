@@ -124,14 +124,17 @@ act on. Applying the gate per finding requires that finding's `confidence`,
   summary AND the validator findings (counts per severity per validator + brief
   one-line description per finding, with paths to the full section files at
   `{outputDir}/50-direction.md` and `{outputDir}/51-detail.md`). Wait for the
-  user's response before doing anything else. An answer that asks for a change
-  is carried out as a fix round (see below).
+  user's response before doing anything else. An answer that asks for a change to
+  the code or the spec is carried out as a fix round (see below). An answer that
+  only supplies a validator input (`oldForms`, `extra-scopes`, a clarified
+  `request` scope) re-runs the validators with it; that is not a fix round.
 
 ## Fix rounds are bounded
 
 A **fix round** is a re-dispatch of `work-implementer` that answers closure
 findings: an auto-bounce, or a surfaced finding the user answered by asking for a
-change. A `blocked` re-dispatch is not one; nothing was validated. Closure
+change to the code or the spec. A `blocked` re-dispatch is not one (nothing was
+validated), nor is re-running the validators with a corrected input. Closure
 validation re-runs after every fix round and reads everything changed since the
 handoff, so it can raise something new each time (an earlier round's miss, or a gap
 in the amended spec), and without a cap the implementer and the validators loop.
