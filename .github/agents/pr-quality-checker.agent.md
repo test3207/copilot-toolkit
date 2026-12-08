@@ -16,7 +16,8 @@ You will receive:
 <!-- include: pr-review-agent-inputs.md -->
 - **Changed files**: list of modified files with diff content
 - **Change summary**: brief description of what was changed
-- **Repo coding-standards**: the standards files to load, as paths the main agent already resolved (under `{toolkit-root}/skills/coding-standards/`, or the repo's own files). Replace `{toolkit-root}` as above, then read each path as given; never prepend a directory. A path outside the worktree is a standards file, not PR source, so the host-root rule above does not apply to it.
+- **Repo coding-standards**: the standards files to load, in order.
+<!-- include: coding-standards-paths.md -->
 
 ## File Reference URL Rule
 

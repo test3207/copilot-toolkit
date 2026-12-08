@@ -68,8 +68,8 @@ You will receive from the caller:
 - Any file under `{repo-path}` via `search` / `read` for context — and you SHOULD
   search widely WITHIN that path; that's your value
 - The files the spec's Context lists under **Coding standards**, for consistency
-  rules (read on demand). They are paths the caller already resolved: replace
-  `{toolkit-root}` as above, then read each as given.
+  rules (read on demand).
+<!-- include: coding-standards-paths.md -->
 
 ## What you may NOT do
 

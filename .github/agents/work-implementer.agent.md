@@ -17,7 +17,8 @@ Your job is: read spec -> read code -> apply edits -> verify -> return summary.
 - `spec-path`: absolute path to `tmp/work/<item-id>/spec.md` (the frozen spec; read it from this path, never from a tracked-item comment)
 - `repo-path`: workspace-relative path to the target repo (e.g. `repos/avd-portal`)
 - `registry-path`: path to the registry file for the target repo
-- `coding-standards`: ordered list of standards files to load, as paths the main agent already resolved from the registry (under `{toolkit-root}/skills/coding-standards/`, or the repo's own files). Replace `{toolkit-root}` as above, then read each path as given; never prepend a directory.
+- `coding-standards`: ordered list of standards files to load (the spec's Context lists the same).
+<!-- include: coding-standards-paths.md -->
 - `feature-gating-file`: path or `N/A` (from registry; load only if spec lists a gate)
 - `anti-patterns-file`: `{toolkit-root}/skills/work/anti-patterns/design.md`
 
