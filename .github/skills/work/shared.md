@@ -33,10 +33,11 @@ depth through `work-implementer` with the steps below.
 
 `tmp/work/` self-ignores (see SKILL.md Working dir); create `tmp/work/.gitignore`
 first if it is missing. The spec is a working file: `work-implementer` and the
-closure validators read it, a `blocked` resolution updates it, and auto-bounce
-records its rounds in Notes. Say in it who does what the implementer does not (for
-example, the main agent runs the full test suite, or the build of a self-hosting
-entry, see below): the validators judge the implementer against the spec.
+closure validators read it, a `blocked` resolution updates it, and each fix round
+after closure validation is recorded in Notes. Say in it who does what the
+implementer does not (for example, the main agent runs the full test suite, or the
+build of a self-hosting entry, see below): the validators judge the implementer
+against the spec.
 
 Template (~25 lines):
 
@@ -112,8 +113,8 @@ the implementer changed without relying on its own report:
 - Before the **first** dispatch for this item only:
   `node "{toolkit-root}/scripts/work-snapshot.mjs" take --repo-path <repo-path> --out tmp/work/<item-id>/snapshot-base.json`.
   Never retake it: every round is measured from the original handoff.
-- Before **every** dispatch, including the first and any re-dispatch after
-  `blocked` or an auto-bounce:
+- Before **every** dispatch, including the first, a re-dispatch after `blocked`,
+  and every fix round:
   `node "{toolkit-root}/scripts/work-snapshot.mjs" take --repo-path <repo-path> --out tmp/work/<item-id>/snapshot-round.json`.
 
 If `take` fails (exit 1, for example `repo-path` is not a git work tree), STOP
@@ -143,7 +144,7 @@ The implementer reports its outcome in an `overall:` field.
 **On `complete` and on `partial` only — MANDATORY: closure validation before user
 acknowledgement.** Read [closure-validation.md](./closure-validation.md) and
 follow it; it owns the dispatch inputs, which section files to read, the
-auto-bounce / surface-to-user gate, and the bound on auto-bounce rounds. The
+auto-bounce / surface-to-user gate, and the bound on fix rounds. The
 `blocked` branch does not trigger closure validation — there is nothing finished
 to validate; resolve the question and re-dispatch the implementer instead.
 

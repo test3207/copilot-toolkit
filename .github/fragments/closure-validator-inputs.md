@@ -17,5 +17,6 @@
   example, the main agent runs the full test suite, or the user runs the manual cases) is
   neither an omission nor an undeclared deviation; do not report it. A concern with the
   confirmed design itself is not the implementer's to fix: report it with verdict
-  `unverifiable`, so that it reaches the user. Notes entries prefixed `auto-bounce round N:`
-  are earlier findings the implementer was sent back to fix.
+  `unverifiable`, so that it reaches the user. Notes entries prefixed `fix round N`
+  (`auto-bounce round N:` in an older spec) are earlier findings the implementer was sent
+  back to fix.
