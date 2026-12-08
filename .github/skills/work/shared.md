@@ -81,9 +81,9 @@ names is a rename the detail validator never checks.
 
 Fill **Coding standards** with paths: resolve the registry `coding-standards` list as
 [coding-standards SKILL.md](../coding-standards/SKILL.md#resolution) says; with no
-list (or `TODO`), use that file's default list, by the extensions of the Touch Points
-files. Never leave it empty: the implementer and the detail validator read only these
-paths, each as given.
+list (or `TODO`), or when resolution leaves nothing, use that file's default list, by
+the extensions of the Touch Points files. Never leave it empty: the implementer and
+the detail validator read only these paths, each as given.
 
 **Publish the confirmed design (opt-in).** Only when the registry entry has
 `publish-design: true`, a tracked item exists, and the user did not decline at the

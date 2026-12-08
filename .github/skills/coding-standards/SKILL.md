@@ -24,7 +24,7 @@ repo's own standards files.
 
 A consumer's registry entry (in `/pr-review` derive mode, the reviewed repo's
 `.github/pr-review.json`) lists the standards files that apply to the repo, in load
-order. Every entry is a path, which means it contains `/` (use `/`, also on Windows):
+order. Every entry is a path (use `/`, also on Windows):
 
 - a file of this skill is `{toolkit-root}/skills/coding-standards/<file>`;
 - any other file is a path relative to the workspace root, the directory the session
@@ -52,7 +52,9 @@ agent receives `toolkit-root` and replaces the placeholder when it opens the fil
 a `/work` spec posted to a tracked item then carries no machine-local directory. A
 reader agent reads each path as given and never prepends a directory.
 
-An entry that is not a path is an older form. Read it as it was meant for this run
+Classify each entry before resolving it. A Markdown link and an entry starting with
+`See ` are older forms even when they contain `/`, and so is an entry without `/` (a
+bare file name); every other entry is a path. Read an older form as it was meant for this run
 and tell the user the value to write instead in the file that supplied the list (the
 registry entry, or `.github/pr-review.json`). That file is the consumer's: `/work`
 writes the new value there only if the user agrees, and `/pr-review`, which changes no
@@ -63,5 +65,8 @@ consumer file, only names it in its final report (also with `--auto`). The older
   the repo's path in the workspace);
 - a Markdown link means its target, relative to the file that holds the link.
 
-A bare file name this skill does not ship, or an entry that fits none of these forms,
-cannot be resolved: leave it out and name it to the user.
+A bare file name this skill does not ship cannot be resolved: leave it out and name
+it to the user.
+
+If nothing is left of a list after resolution, use the default list instead and say so;
+it always holds `common.md`, so a reader never receives an empty list.
