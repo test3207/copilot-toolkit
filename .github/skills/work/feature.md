@@ -1,12 +1,12 @@
 # Feature Development Workflow
 
 ```text
-Understand → Analyze & Design → [Review Confirm] → Implement → Test → PR
+Understand → Analyze & Design → [Review Confirm] → Estimate & Split → Implement → Test → PR
 ```
 
 **[Review Confirm]** is the key checkpoint. Implementation starts only after confirmation.
 
-After confirmation, read `shared.md` for Implement → Test → PR steps.
+After confirmation, run §3 Estimate & Split below, then read `shared.md` for Feature Gating → Implement → Test → PR steps.
 
 ---
 

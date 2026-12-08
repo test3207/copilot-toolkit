@@ -31,7 +31,7 @@ When NOT to use it:
 
 | Item | Value |
 | ---- | ----- |
-| Skill version | `v1.7` (skill conversion of work tool v2.x; closure validators shipped in v1.1; own `/work` entry in v1.2; ADO over REST in v1.3; harness-neutral tool wording in v1.4; spec under `tmp/work` and opt-in design publication in v1.5; shipped terminal rules for `work-implementer` in v1.6; `coding-standards` entries are paths in v1.7) |
+| Skill version | `v1.8` (skill conversion of work tool v2.x; closure validators shipped in v1.1; own `/work` entry in v1.2; ADO over REST in v1.3; harness-neutral tool wording in v1.4; spec under `tmp/work` and opt-in design publication in v1.5; shipped terminal rules for `work-implementer` in v1.6; `coding-standards` entries are paths in v1.7; `task` routing, Estimate & Split in the phase table, the registry commit convention, the self-hosting build handoff and fixed `Terminal rules` values in v1.8) |
 | Working dir | `tmp/work/{itemId}/` holds every working file of an item: `spec.md`, the implementation spec (main agent writes, `work-implementer` and the closure validators read, auto-bounce notes accumulate in it), the closure sections `50-direction.md` + `51-detail.md` (validators write, main agent reads), the working-tree snapshots and `diff.txt` that record what the implementer changed, and request bodies such as `pr-description.md`. `tmp/work/` self-ignores: before the first write under it, create `tmp/work/.gitignore` containing `*` if it is missing, so none of these files is ever committed and the consumer needs no root `.gitignore` entry. The record that outlives the session is the tracked item: with `publish-design: true` the confirmed design is posted there. |
 | Providers | [providers/ado.md](./providers/ado.md), [providers/github.md](./providers/github.md). Add a new file under `providers/` for new hosts; no workflow edits required. |
 | Subagents | `.github/agents/work-architect-explorer.agent.md` (Analyze · Medium/Full) · `.github/agents/work-impact-tracer.agent.md` (Analyze Full · RCA Deep) · `.github/agents/work-rca-tracer.agent.md` (RCA Standard/Deep) · `.github/agents/work-implementer.agent.md` (post-confirm Implement) · `.github/agents/work-closure-direction-validator.agent.md` + `.github/agents/work-closure-detail-validator.agent.md` (post-implement closure, parallel). When the toolkit runs as an installed plugin, agent names carry the plugin prefix, for example `copilot-toolkit:work-implementer`. |
@@ -53,7 +53,7 @@ This skill is its own entry point; run Step 0 before anything else.
 
 1. Call provider `getItem(itemId)` — returns `{ title, body, type, parentId, attachments[], comments[] }`. ADO provider expands relations under the hood; GitHub provider derives the parent from task-list checkboxes. See [providers/{active}.md](./providers/).
 2. Review `attachments[]` for specs / screenshots / repro files.
-3. Determine type from the provider's mapping: `feature` or `bug`.
+3. Determine type from the provider's mapping: `feature`, `bug` or `task`. A `task` takes the Feature workflow.
 4. Read the matching workflow file + shared steps:
    - Feature: [feature.md](./feature.md) + [shared.md](./shared.md)
    - Bug: [bugfix.md](./bugfix.md) + [shared.md](./shared.md)
@@ -65,7 +65,7 @@ The work is finished when the PR phase is done (PR created and linked) and every
 
 | Workflow | Phases |
 | -------- | ------ |
-| Feature  | Understand → Analyze & Design → [Review Confirm] → (Feature Gating, if repo has it) → Implement → Test → PR |
+| Feature  | Understand → Analyze & Design → [Review Confirm] → Estimate & Split → (Feature Gating, if repo has it) → Implement → Test → PR |
 | Bugfix   | Gather Info → Root Cause Analysis → [Confirm RCA] → Fix Design → [Confirm Fix] → (Feature Gating, if repo has it) → Implement → Test → PR |
 
 ## **MANDATORY**: Subagent dispatch before any write op
@@ -132,7 +132,7 @@ the user.
 
 ## References
 
-- [feature.md](./feature.md) — Feature workflow: Understand → Analyze & Design → [Review Confirm].
+- [feature.md](./feature.md) — Feature workflow: Understand → Analyze & Design → [Review Confirm] → Estimate & Split.
 - [bugfix.md](./bugfix.md) — Bug workflow: Gather → RCA → [Confirm RCA] → Fix Design → [Confirm Fix].
 - [shared.md](./shared.md) — Feature Gating Decision → spec template → Implement dispatch → Test → PR.
 - [closure-validation.md](./closure-validation.md) — post-implement closure validation: dispatch inputs, section-file reads, auto-bounce / surface-to-user gate.

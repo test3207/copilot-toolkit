@@ -43,7 +43,7 @@ Map response:
 | -------------- | ------ |
 | `title` | `title` |
 | `body` | `description` (HTML) + `reproSteps` (Bug only) |
-| `type` | `type` → `Deliverable` ⇒ `feature`, `Bug` ⇒ `bug`, others passthrough |
+| `type` | `type` → `Deliverable` ⇒ `feature`, `Bug` (or the consumer's equivalent type name) ⇒ `bug`, any other type ⇒ `task` |
 | `parentId` | `parentId` (from the `System.LinkTypes.Hierarchy-Reverse` relation) |
 | `attachments` | `attachments` — `{ name, url }` |
 | `comments` | `comments` — `{ author, created, text }` |
