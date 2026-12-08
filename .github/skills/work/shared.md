@@ -35,8 +35,8 @@ depth through `work-implementer` with the steps below.
 first if it is missing. The spec is a working file: `work-implementer` and the
 closure validators read it, a `blocked` resolution updates it, and auto-bounce
 records its rounds in Notes. Say in it who does what the implementer does not (for
-example, the main agent runs the full test suite): the validators judge the
-implementer against the spec.
+example, the main agent runs the full test suite, or the build of a self-hosting
+entry, see below): the validators judge the implementer against the spec.
 
 Template (~25 lines):
 
@@ -48,7 +48,7 @@ Template (~25 lines):
 - Repo path: <from registry>
 - Coding standards: <ordered list of resolved paths, see below>
 - Feature-gating file: <path or N/A>
-- Build command: <from registry>
+- Build command: <from registry>; run by: implementer | main agent (self-hosting entry)
 
 ## Feature Gate (if applicable)
 - Feature name: <FeatureName>
@@ -83,6 +83,13 @@ Fill **Coding standards** with paths: resolve the registry `coding-standards` li
 [coding-standards SKILL.md](../coding-standards/SKILL.md#resolution) says. The
 implementer and the detail validator read each path as given.
 
+**Self-hosting entry.** When `{toolkit-root}` is the `build` directory directly
+under the registry `path` (both resolved from the workspace root; for example
+`path` `.copilot-toolkit` with `{toolkit-root}` `.copilot-toolkit/build`), the
+registry build replaces the runtime this session and its subagents run from. Give
+the build to the main agent in the spec (`run by: main agent`); the main agent
+runs it at the PR step. Otherwise the implementer runs it.
+
 **Publish the confirmed design (opt-in).** Only when the registry entry has
 `publish-design: true`, a tracked item exists, and the user did not decline at the
 confirm gate (feature.md §2.3, bugfix.md §3.1): right after writing the spec, post
@@ -113,7 +120,8 @@ and Surface to user before dispatching.
 Pass in the prompt: `toolkit-root` (from main agent), `spec-path`, `repo-path`, `registry-path`, `coding-standards`
 (the spec's resolved paths), `feature-gating-file` (or `N/A`), `anti-patterns-file`
 (`{toolkit-root}/skills/work/anti-patterns/design.md`). The implementer reads
-files, edits, builds, runs UTs, audits DAP-07/08, and returns a compact summary.
+files, edits, builds (unless the spec gives the build to someone else), runs UTs,
+audits DAP-07/08, and returns a compact summary.
 
 ### 3. Review the returned summary
 
@@ -159,8 +167,17 @@ user-impacting error scenarios + edge cases identified in design phase.
 
 After user acknowledges the implementation summary:
 
-- Generate commit message: `<type>: <description><provider.commitMessageSuffix(itemId)>` — types:
-  feat, fix, refactor, docs, test, chore. ADO provider yields `(WI-12345)`; GitHub provider yields `(#42)`.
+- IF the spec gives the build to the main agent, run it now, before staging, with
+  no subagent running, and only when nothing else uses that runtime (no other
+  session or chat reads `{toolkit-root}`). When you cannot tell, ask the user. When
+  something does, do not run it: tell the user the runtime still holds the old
+  build. If the build fails (non-zero exit), STOP and Surface to user with the
+  first 30 lines.
+- Generate commit message: when the registry entry states a commit convention (a
+  field or prose, for example `<tool>: <imperative>`), the subject follows it;
+  otherwise `<type>: <description>` with type feat, fix, refactor, docs, test or
+  chore. Append `<provider.commitMessageSuffix(itemId)>` either way: ADO provider
+  yields `(WI-12345)`; GitHub provider yields `(#42)`.
 - Stage + commit + push from the main agent (implementer left a clean diff).
 - Create PR (write the description to `tmp/work/<item-id>/pr-description.md` first)
   - For ADO: `node "{toolkit-root}/scripts/ado-rest.mjs" create-pr --org <ado-repo.org> --project <ado-repo.project> --repo-guid <repo-guid> --source <feature-branch> --target <branch> --title="<title>" --body-file tmp/work/<item-id>/pr-description.md` prints `{ id, url }`. Keep the `=` in `--title=`: the script rejects a separate value that starts with `-`. Use `repo-guid` from the registry (not the repo name) and `branch` as the target. ADO caps the description at 4000 characters; the script refuses a longer file rather than truncating it.

@@ -29,14 +29,15 @@ Every provider MUST implement all eight operations. Provider files render each a
 
 ### Type vocabulary
 
-The workflow body uses two abstract types:
+The workflow body uses three abstract types:
 
 | Abstract | ADO concrete | GitHub concrete |
 | -------- | ------------ | ---------------- |
 | `feature` | `Deliverable` | `Issue` with label `feature` (or consumer-configured) |
-| `bug` | `Bug` | `Issue` with label `bug` (or consumer-configured) |
+| `bug` | `Bug` (or the consumer's equivalent type name) | `Issue` with label `bug` (or consumer-configured) |
+| `task` | any other type (for example `Task`) | `Issue` with neither label |
 
-Providers MUST map abstract → concrete in `getItem` (`type` field) and accept abstract values in `createItem`.
+Providers MUST map concrete → abstract in `getItem` (`type` field), returning `task` for any type that is neither `feature` nor `bug`, and accept `feature` / `bug` in `createItem`. SKILL.md On Start routes a `task` like a `feature`.
 
 ### Parent / child semantics
 

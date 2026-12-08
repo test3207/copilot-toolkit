@@ -40,11 +40,11 @@ and follow it for every command you run.
    - Read the target file with enough range to understand context.
    - Apply the change described in the spec. Match the existing file's style (indent,
      import order, comment density). Do NOT add comments unless the spec says so.
-   - Check the file's compile / lint diagnostics after each write when your tools report them. Without them, rely on the build in step 8, which runs once every touch point is applied (a build after one file of a signature change fails until its callers are updated).
+   - Check the file's compile / lint diagnostics after each write when your tools report them. Without them, rely on the build in step 8 (when the spec gives it to you), which runs once every touch point is applied (a build after one file of a signature change fails until its callers are updated).
 5. **Boundary-literal self-audit (DAP-08)** — grep your final diff for: `catch (... ex) when (ex.ErrorCode ==`, `ex.Status ==`, `ex.Message.Contains(`, `response.Code ==`, hardcoded external header keys, ARM `error.code` constants. For EACH match, confirm the spec's "Boundary Literals" table cites a source (telemetry / sibling-handler / service-source / user-pasted). No citation -> REVERT that hunk and return as `blocked`.
 6. **Cross-framework sharing audit (DAP-07)** — IF repo is `avd-portal` AND any new file's importers span both `Client/React/` and a non-React path: REVERT and return as `blocked`. See `anti-patterns/design.md` DAP-07 for the three valid alternatives.
 7. **Unit tests** — IF spec marks UT required: add tests at the spec's test path, following sibling test files' patterns.
-8. **Build + lint** — run the build command from the registry. Capture pass/fail + the first 30 lines of any failure.
+8. **Build + lint** — run the spec's Build command (the registry build) unless the spec gives the build to someone else; then leave it to them and report `Build: NOT RUN`, which is not a deviation. Run any lint the spec lists. Capture pass/fail + the first 30 lines of any failure.
 9. **Run UTs** if added.
 10. **Return** the summary in the format below. Do NOT commit, do NOT create a PR — those stay with the main agent.
 
@@ -69,10 +69,10 @@ overall: complete | partial | blocked
 | - | ---- | --- | ----- | ----- |
 
 #### Verification
-- Build: PASS / FAIL (`<excerpt>`)
+- Build: PASS / FAIL (`<excerpt>`) / NOT RUN (spec gives it to <who>)
 - Lint:  PASS / FAIL / N/A
 - UT:    PASS / FAIL / N/A (count: X)
-- Terminal rules: read `rules/terminal-safety.md` before the first command (yes / no commands run)
+- Terminal rules: YES / NO / N/A (YES: read `rules/terminal-safety.md` before the first command; NO: ran a command before reading it; N/A: ran no command)
 
 #### Deviations from Spec
 | Spec item | What I did instead | Reason |

@@ -6,7 +6,7 @@ Gather Info → Root Cause Analysis → [Confirm RCA] → Fix Design → [Confir
 
 Two confirmation points: root cause and fix design.
 
-After fix design confirmed, read `shared.md` for Implement → Test → PR steps.
+After fix design confirmed, read `shared.md` for Feature Gating → Implement → Test → PR steps.
 
 ---
 
