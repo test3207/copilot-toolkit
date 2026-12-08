@@ -10,7 +10,7 @@ const buildInputs = ['scripts/build.mjs'];
 // names a fragment on a line of its own, `<!-- include: <name>.md -->`, and the build writes the
 // fragment's text in place of that line. Fragments do not ship and cannot include each other.
 export const fragmentFiles = ['closure-validator-gate.md', 'closure-validator-inputs.md', 'closure-validator-refuted-note.md',
-  'closure-validator-summary-counts.md', 'pr-review-agent-inputs.md', 'pr-review-auto-links.md', 'pr-review-file-links.md',
+  'closure-validator-summary-counts.md', 'coding-standards-paths.md', 'pr-review-agent-inputs.md', 'pr-review-auto-links.md', 'pr-review-file-links.md',
   'pr-review-tag-allowlist.md', 'terminal-safety-rules.md', 'toolkit-root-input.md', 'toolkit-root-resolution.md',
   'work-explorer-dispatch-inputs.md', 'work-publish-design-confirm.md',
 ].map(name => `.github/fragments/${name}`);

@@ -88,7 +88,7 @@ Create `.github/prompts/workflows/registry/<repoName>.md` with:
    | coding-standards | `{toolkit-root}/skills/coding-standards/common.md`, <more paths> |
    ```
 
-   Write `coding-standards` as paths ([coding-standards SKILL.md](../coding-standards/SKILL.md) defines the field), keeping the literal `{toolkit-root}`: `common.md` as shown; then the language file for the tech stack in the same directory, when the toolkit ships one (`typescript.md` for TypeScript or JavaScript, `csharp.md` for C#); then `repos/<repoName>/.github/copilot-instructions.md` if the submodule has that file. The user can add the repo's other standards files later.
+   Write `coding-standards` as paths ([coding-standards SKILL.md](../coding-standards/SKILL.md) defines the field), keeping the literal `{toolkit-root}`: `common.md` as shown; then the language file in the same directory for each language of the tech stack the toolkit ships one for (`typescript.md` for TypeScript or JavaScript, `csharp.md` for C#); then `repos/<repoName>/.github/copilot-instructions.md` if the submodule has that file, and `repos/<repoName>/.github/instructions/*.instructions.md` if it has that directory. The user can add the repo's other standards files later.
 
 2. **Provider block**: insert the table rows from the provider's **registryTemplate** section verbatim (with substituted values).
 

@@ -88,4 +88,4 @@ After the generic header (name, path, tech, branch, coding-standards), the provi
 | build | `TODO` |
 ```
 
-All consumer-tool fields (PR review, work) remain `TODO` — the registry entry exists, but `/pr-review` and `/work` will refuse to run against this entry until a dedicated provider is added.
+All consumer-tool fields (PR review, work) other than `coding-standards` remain `TODO` — the registry entry exists, but `/pr-review` and `/work` will refuse to run against this entry until a dedicated provider is added.

@@ -105,7 +105,7 @@ install/vendor/jsonc-parser/lib/umd/impl/scanner.js
 install/vendor/jsonc-parser/lib/umd/impl/string-intern.js
 `.trim().split('\n').sort();
 const expectedFragments = ['closure-validator-gate.md', 'closure-validator-inputs.md', 'closure-validator-refuted-note.md',
-  'closure-validator-summary-counts.md', 'pr-review-agent-inputs.md', 'pr-review-auto-links.md', 'pr-review-file-links.md',
+  'closure-validator-summary-counts.md', 'coding-standards-paths.md', 'pr-review-agent-inputs.md', 'pr-review-auto-links.md', 'pr-review-file-links.md',
   'pr-review-tag-allowlist.md', 'terminal-safety-rules.md', 'toolkit-root-input.md', 'toolkit-root-resolution.md',
   'work-explorer-dispatch-inputs.md', 'work-publish-design-confirm.md',
 ].map(name => `.github/fragments/${name}`);
@@ -345,6 +345,8 @@ test('fragments are written in place of include lines, and a bad include or unus
     'closure-validator-refuted-note.md': closureValidators,
     'closure-validator-gate.md': closureValidators,
     'closure-validator-summary-counts.md': closureValidators,
+    'coding-standards-paths.md': ['pr-quality-checker', 'work-implementer', 'work-closure-detail-validator']
+      .map(name => `build/agents/${name}.agent.md`),
     'work-explorer-dispatch-inputs.md': ['build/skills/work/feature.md', 'build/skills/work/bugfix.md'],
     'work-publish-design-confirm.md': ['build/skills/work/feature.md', 'build/skills/work/bugfix.md'],
   };
