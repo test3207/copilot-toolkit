@@ -7,12 +7,12 @@ Sourced from [workflow.md](../workflow.md). Step 8 builds the verdict and Action
 The main agent operates ONLY on the compact summaries returned by 7a-7e. Do NOT read the section files in this step, and settle no finding's precondition yourself: a `[needs-confirm]` the validator did not decide stays ([tags.md](../tags.md)).
 
 1. **Determine verdict** using [decision.md](../decision.md):
-   - Scan ALL findings in the summaries (apply the validator's tag changes and corrections)
-   - If ANY finding without `needs-confirm` is Bug at Medium+ with a standard-workflow repro, or Design at High after validation: verdict = "Request Changes", blocking_issues >= 1
+   - Scan the findings that item 2 keeps as Action Items (apply the validator's tag changes and corrections); a finding item 2 drops does not count
+   - If ANY such finding without `needs-confirm` is Bug at Medium+ with a standard-workflow repro, or Design at High after validation: verdict = "Request Changes", blocking_issues >= 1
    - Never derive verdict from overall regression risk -- derive it from the highest-severity individual finding
 2. **Build Action Items** locally from the summaries:
-   - Apply Action Items Construction gates (G1-G4) and its "not for this PR" rule (out of scope, already answered, fixed on the target since a merge) in [decision.md](../decision.md#action-items-construction-anti-padding-rule) to every candidate item; drop items that fail
-   - `Design` findings from 7d go through the same gates and take the same item format as every other finding: they are Action Items, not a separate list. A 7d finding that ends up no Action Item (refuted, dropped by a gate, not for this PR) gets one clause in the TL;DR paragraph saying why, because the posted Design Review is pre-validation and still lists it. A `Design` tag on a 7a-7c finding is dropped ([tags.md](../tags.md)).
+   - Apply Action Items Construction gates (G1-G4) and its "not for this PR" rule in [decision.md](../decision.md#action-items-construction-anti-padding-rule) to every candidate item; drop items that fail
+   - `Design` findings from 7d go through the same gates and take the same item format as every other finding: they are Action Items, not a separate list. A 7d finding that ends up no Action Item (refuted, dropped by a gate, not for this PR) gets one clause in the TL;DR paragraph saying why, because the posted Design Review is pre-validation and still lists it.
    - Sort per [tags.md](../tags.md#sort-order-between-action-items): primary = Severity high→low (High > Medium > Low > Nit); secondary = within the same severity, Bug-kind first, then Design-kind.
    - Each item: checkbox + tags in Severity → Kind → Confidence order (closed set + rendering in [tags.md](../tags.md)) + **absolute PR file URL link** + one-line description.
    - File-reference link format (MANDATORY -- never emit relative paths like `[file.ts](repos/...)`):

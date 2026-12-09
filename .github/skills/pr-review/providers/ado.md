@@ -61,7 +61,7 @@ Do NOT use `lastMergeCommit` to determine merge status — it is ADO's merge-pre
 
 ## getThreads
 
-`node "{toolkit-root}/scripts/ado-rest.mjs" get-threads --org {org} --project {project} --repo-guid {repo-guid} --pr-id {prId} --out pr-review/{repo}/{prId}/raw-threads.json --digest pr-review/{repo}/{prId}/threads-digest.md` — saves the thread array (already unwrapped from `.value`) and the Markdown digest Step 2 reads: one entry per thread with its file, line and status, and its comments without the `system` ones.
+`node "{toolkit-root}/scripts/ado-rest.mjs" get-threads --org {org} --project {project} --repo-guid {repo-guid} --pr-id {prId} --out pr-review/{repo}/{prId}/raw-threads.json --digest pr-review/{repo}/{prId}/threads-digest.md` — saves the thread array (already unwrapped from `.value`) and the Markdown digest Step 2 reads: one entry per thread with its file, line and status, and its comments without the `system` ones, each with its author's name and id (the id is what `bot-identity-ids` lists).
 
 ### Filtering
 

@@ -112,7 +112,9 @@ A `Design` finding forces **Request Changes** when ALL hold:
 - it is not demoted by Confidence `needs-confirm` or a validator `refuted`.
 
 Otherwise the finding is non-blocking (Approve / Approve with Comments per
-[decision.md](decision.md)).
+[decision.md](decision.md)). Only an Action Item counts: a finding the
+[decision.md](decision.md) gates drop, or one that is not for this PR, forces
+nothing.
 
 ## Validator verdict → tag effect (from pr-finding-validator)
 

@@ -28,13 +28,13 @@ These are independent assessments. A single Medium Bug (potential) with a standa
 **Escalation logic:**
 
 ```text
-IF any finding is classified as Bug (potential) or Bug (confirmed)
+IF any Action Item is classified as Bug (potential) or Bug (confirmed)
   AND severity >= Medium
   AND simplest repro is a standard user workflow (not an edge case)
 THEN verdict = "Request Changes"
      blocking_issues >= 1
 
-IF any finding has Kind Design
+IF any Action Item has Kind Design
   AND severity = High after validation (not refuted, not needs-confirm)
 THEN verdict = "Request Changes"
      blocking_issues >= 1
