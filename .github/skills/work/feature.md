@@ -6,7 +6,7 @@ Understand → Analyze & Design → [Review Confirm] → Estimate & Split → Im
 
 **[Review Confirm]** is the key checkpoint. Implementation starts only after confirmation.
 
-After confirmation, run §3 Estimate & Split below, then read `shared.md` for Feature Gating → Implement → Test → PR steps.
+After confirmation, run §3 Estimate & Split below, then read `shared.md` for Feature Gating → Implement; it sends you on to `steps/pr.md` for Test → PR.
 
 ---
 

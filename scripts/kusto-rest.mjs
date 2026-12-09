@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // kusto-rest.mjs -- read-only Azure Data Explorer (Kusto) REST helper for /work bugfix telemetry
-// queries (skills/work/bugfix.md, Kusto Query Templates).
+// queries (skills/work/steps/kusto.md).
 //
 // One fixed code path instead of an improvised call: the agent writes KQL to a file, the script runs
 // it with an az bearer token and prints the primary result table as JSON, capped so a large result

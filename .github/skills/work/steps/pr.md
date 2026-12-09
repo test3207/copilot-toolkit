@@ -1,6 +1,7 @@
 # Test and PR
 
-Read after the Implement steps of `shared.md`, for both Feature and Bug workflows.
+Read after the Implement steps of `shared.md` (or the inline edit of a Light change), for
+both Feature and Bug workflows.
 
 ## Test
 
