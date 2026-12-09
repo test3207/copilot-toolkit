@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { runtimeFiles, bootstrapFiles, runtimePath, hash, identity, safePath, readBytes, writeBytes,
-  validatePackage, validateActiveRuntime, activateRuntime } from '../install/runtime.mjs';
+  validatePackage, validateVendor, validateActiveRuntime, activateRuntime } from '../install/runtime.mjs';
 
 const buildInputs = ['scripts/build.mjs'];
 // Text that more than one shipped file must carry in full lives once here. A shipped Markdown file
@@ -114,11 +114,14 @@ export async function build({ sourceRoot = fileURLToPath(new URL('../', import.m
 
 // Stages and validates the build in a temporary directory, then removes it: the source checkout and
 // its active runtime stay as they are, so a session that runs from that runtime is not disturbed.
+// Activation would also validate the checkout's own vendor tree, which the staged copy cannot show.
 export async function checkBuild({ sourceRoot = fileURLToPath(new URL('../', import.meta.url)) } = {}) {
-  // The builder refuses linked ancestors, and a temporary directory can sit under one (macOS /var).
-  const temporary = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'toolkit-build-check-')));
+  const temporary = fs.mkdtempSync(path.join(os.tmpdir(), 'toolkit-build-check-'));
   try {
-    return (await stageBuild({ sourceRoot, stagingParent: temporary })).manifest;
+    // The builder refuses linked ancestors, and a temporary directory can sit under one (macOS /var).
+    const { manifest } = await stageBuild({ sourceRoot, stagingParent: fs.realpathSync.native(temporary) });
+    validateVendor(sourceRoot);
+    return manifest;
   } finally {
     fs.rmSync(temporary, { recursive: true, force: true });
   }

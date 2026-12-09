@@ -70,9 +70,9 @@ The work is finished when the PR phase is done (PR created and linked) and every
 
 ## **MANDATORY**: Subagent dispatch before any write op
 
-<!-- layer 4 (toolkit #24): the main agent dispatches subagents instead of writing before a confirm gate, and instead of editing code after it. This table owns the rule; the phase files point here. -->
+<!-- layer 4 (toolkit #24): the main agent dispatches subagents instead of writing outside tmp/work/ before a confirm gate, and instead of editing code after it. This table owns the rule; the phase files point here. -->
 
-**Self-check before EVERY file-write call** (any tool call that creates or edits a file outside the item's working dir, `tmp/work/<item-id>/`):
+**Self-check before EVERY file-write call** (any tool call that creates or edits a file outside `tmp/work/`, which holds the item's working dir and the `.gitignore` that keeps it out of git):
 
 | Phase | Depth | Required action |
 | ----- | ----- | --------------- |
@@ -82,7 +82,7 @@ The work is finished when the PR phase is done (PR created and linked) and every
 | Post-confirm (Implement) | Light | inline OK (one-line typo / single-value config) |
 | Post-confirm | Medium / Full / Standard / Deep | write spec to `tmp/work/<item-id>/spec.md` and publish it when `publish-design` is on ([shared.md](./shared.md) Implement step 1), take the working-tree snapshots ([shared.md](./shared.md) Implement step 2), dispatch `work-implementer`. Main agent does NOT edit code. |
 
-The pre-confirm explorers stop the main agent from patching the symptom layer. The post-confirm implementer stops the main agent's context from filling with file reads / multi-edit hunks / build output once design is frozen. PR creation, commit message, and tracked-item updates stay with the main agent. The working dir is exempt at every phase because nothing in it ships: besides the spec and request bodies, it may hold a scratch script you write to gather evidence (for example, one that runs the current code on sample input), as long as the script edits no file outside that dir.
+The pre-confirm explorers stop the main agent from patching the symptom layer. The post-confirm implementer stops the main agent's context from filling with file reads / multi-edit hunks / build output once design is frozen. PR creation, commit message, and tracked-item updates stay with the main agent. `tmp/work/` is exempt at every phase because nothing in it ships: besides the spec and request bodies, the working dir may hold a scratch script you write to gather evidence (for example, one that runs the current code on sample input), as long as the script edits no file outside `tmp/work/`.
 
 **Post-implement closure validation is mandatory too, but it is NOT in the table
 above**: its trigger is `work-implementer` returning `overall: complete` or

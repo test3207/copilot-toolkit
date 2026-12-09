@@ -77,8 +77,12 @@ run to continue without questions, present the summary and go on):
 The work is done once the PR exists. A finding that a review of the PR raises later
 (a reviewer the registry requested, a person, another review tool) leads to a change
 only when the user, or the caller that started this run, asks for one. Each such
-change is a **review round**:
+change is a **review round**. On a Light item, a change that stays Light (a one-line
+typo, a single-value config) is edited inline, as the SKILL.md MANDATORY table
+allows. Every other review round goes through the implementer:
 
+- A Light item has no spec yet: write it (`shared.md` Implement step 1) and take
+  `snapshot-base.json` (step 2) before the first dispatch.
 - Append to the spec's Notes an entry prefixed `review round N:` with the findings
   it fixes, amend the Touch Points, and search `<repo-path>` for every other place
   that states a fact the amendment changes, as before a fix round.
@@ -90,7 +94,15 @@ change is a **review round**:
   bounds the loop between the implementer and the validators. A closure finding
   after a review round goes through the gate as usual, and a fix round it leads to
   counts.
-- Then run the Main-agent test run and, when the spec gives the build to the main
-  agent, the build bullet of PR above; commit with the commit rule above, push to
-  the PR branch (no new PR), and answer each finding on the PR: what changed, or
-  why nothing did.
+
+Then run the Main-agent test run if the spec names one and, when the spec gives the
+build to the main agent, the build bullet of PR above; commit with the commit rule
+above and push to the PR branch (no new PR). If the push is rejected because the
+branch gained commits, Surface to user: pulling them in would make the next closure
+diff count them as the implementer's. Answer the round in one PR comment written to
+`tmp/work/<item-id>/review-round-<N>.md`: per finding, what changed or why nothing
+did, plus anything the round accepted rather than fixed (Required info 4 above),
+since the PR description is not rewritten.
+
+- For ADO: `node "{toolkit-root}/scripts/ado-rest.mjs" post-comment --org <ado-repo.org> --project <ado-repo.project> --repo-guid <repo-guid> --pr-id <pr-id> --body-file tmp/work/<item-id>/review-round-<N>.md`.
+- For GitHub: `gh pr comment <pr-number> --repo <github-owner>/<github-repo> --body-file tmp/work/<item-id>/review-round-<N>.md`.

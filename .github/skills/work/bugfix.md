@@ -41,8 +41,8 @@ fixes).
 ### 2.2 MANDATORY tracer dispatch (Standard + Deep)
 
 Before `[Confirm RCA]`, dispatch `work-rca-tracer` (and `work-impact-tracer` for
-Deep) rather than writing anything outside `tmp/work/<item-id>/`; the SKILL.md
-MANDATORY table owns this rule.
+Deep) rather than writing anything outside `tmp/work/`; the SKILL.md MANDATORY
+table owns this rule.
 
 Why: the main agent under context pressure tends to stop at the first plausible
 patch site. The tracer walks the call chain to the actual origin and ranks hypotheses
