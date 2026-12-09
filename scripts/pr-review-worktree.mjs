@@ -293,7 +293,7 @@ function resolveEntries(entries, worktree, toolkitRoot) {
   const seen = new Set();
   for (const entry of entries) {
     let e = normEntry(entry);
-    if (isAbsolute(e)) e = underWorkspace(e) ?? e;
+    if (!e.startsWith('{toolkit-root}/')) e = underWorkspace(e) ?? e;
     const hits = [];
     if (e.startsWith('{toolkit-root}/')) {
       const base = resolve(process.cwd(), toolkitRoot);

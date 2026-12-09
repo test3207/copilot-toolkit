@@ -1230,6 +1230,8 @@ test('pr-review-worktree resolve-paths reads reviewed-repo entries from the work
   assert.deepEqual(resolvePaths(workspace, 'repo', ['rep*/local.md']).resolved.map(({ path: p, from }) => [p, from]), [['repo/local.md', 'workspace']]);
   assert.deepEqual(resolvePaths(workspace, 'repo', [`${workspace}/repo/docs/../CONTRIBUTING.md`]).resolved.map(({ path: p, from }) => [p, from]),
     [[`${wt}/CONTRIBUTING.md`, 'worktree']]);
+  assert.deepEqual(resolvePaths(workspace, 'repo', [`../${path.basename(workspace)}/repo/CONTRIBUTING.md`]).resolved.map(({ path: p, from }) => [p, from]),
+    [[`${wt}/CONTRIBUTING.md`, 'worktree']]);
 
   // Without git evidence that the repo does not track a file, it is missing, not read from the workspace.
   write('plain/x.md');
