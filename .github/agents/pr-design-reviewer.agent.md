@@ -54,6 +54,8 @@ Read the design index. Then read the **Design docs** paths, or with `none regist
 
 ### 2. Reference sketch
 
+When the PR adds or changes agent instructions (a skill, agent, prompt or instruction file, or a fragment built into one), read the Instruction Changes section of `{toolkit-root}/skills/pr-review/rules.md` first: it says what a peer and an existing mechanism are for such a file.
+
 1. For each kind of artifact the PR adds (file, module, class, component, test file, helper, config key, script, command, option) and each area it extends, find 2-3 nearest peers: same directory, same suffix or base class, same kind of job. Record the pattern they share: location, structure, and the helpers, fixtures, seams and registries they use.
 2. Search for mechanisms that already do the job or part of it: helpers, framework or library features, DI seams, strategy registries, configuration options, test fixtures, mock factories and builders.
 3. For an axis the change extends, count the sibling cases (implementations, registry entries, switch arms).

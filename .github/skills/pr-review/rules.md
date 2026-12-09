@@ -1,6 +1,6 @@
 # PR Review Rules
 
-Quick reference for PR review criteria, code smells, and consumer-gated rules.
+Quick reference for PR review criteria, code smells, how to read agent instruction changes, and consumer-gated rules.
 
 ## PR Metadata Checklist
 
@@ -49,8 +49,13 @@ Quick reference for PR review criteria, code smells, and consumer-gated rules.
 
 | Smell | Description | Detection |
 | ----- | ----------- | --------- |
-| Unused Imports | Dead imports not cleaned up | Diagnostics or the linter (ESLint) |
-| Unused Variables | Variables declared but not used | Diagnostics or the linter (ESLint) |
+| Unused Imports | Dead imports not cleaned up | Compiler or linter diagnostics for the language (ESLint, `tsc`, Roslyn, pyflakes), else a text search for the name |
+| Unused Variables | Variables declared but not used | Same as Unused Imports |
+| Commented-out Code | Code left in a comment instead of deleted | Read the `+` lines for statements inside comments |
+| Leftover Debug Output | A print or log call added to debug, not as part of the feature (`console.log`, `print`, `Debug.WriteLine`) | Text search the `+` lines; a repo with a logging rule of its own applies that rule instead |
+| Stale Comment | A comment, docstring or doc line that the change made untrue | Read the comments next to each changed hunk |
+| Inconsistent Naming | A new name that differs from the name its neighbors use for the same thing | Compare with the names in the same file and its peers |
+| Restated Rule | Instruction files: the same rule, list or threshold written in a second file instead of a pointer to the first | Text search for a distinctive phrase of the new text; a copy the PR left with the old value is a Bug, not this smell |
 
 ---
 
@@ -113,6 +118,23 @@ Quick rule: For each early-return guard, list EVERY side effect it skips. Then c
 
 ---
 
+## Instruction Changes
+
+Some PRs change agent instructions instead of code, or next to it: skills (`SKILL.md` and the step, rule and reference files it loads), agent files (`*.agent.md`), prompt files (`*.prompt.md`), instruction files (`*.instructions.md`, `*copilot-instructions*.md`, `AGENTS.md`), and the fragments a build writes into them. The main agent tests the same set by file path when it picks the anti-pattern groups. These files are the product, not docs: an agent executes them. Review them with the same tasks, reading the code terms this way:
+
+| Term in your task | For an instruction file |
+| ----------------- | ----------------------- |
+| Changed function and its contract | A step, section or rule whose text changed. Its contract is what it tells the agent to read, write, post or run, and the output it promises to the next step. |
+| Execution path | One run of the agent through the text: its entry (a slash command, a dispatch prompt), each step in order, and each branch (`IF`, a mode or flag, a provider, a skip condition) to its stop or output. At each step, ask which files the agent has loaded and which values it holds. A path is broken when a step needs a value or file that nothing before it supplied, two loaded files give opposite orders for the same moment, a branch has no instruction for one of its cases, or a step cannot be reached. |
+| Input domain and corner cases | The values a step can get: each legal form of a registry or config value, an absent value or `TODO`, each mode flag and provider, unattended and interactive runs, Windows and POSIX paths, a first run and a rerun over an earlier run's output. |
+| Caller | Every place that loads, names or fills the changed text: a link or "read X" line, the dispatch prompt that supplies its inputs, a build include line, a step that parses its output (a summary line, a heading, a field), and the script it runs (flags, exit codes, output fields). Find them with a text search for the file name, heading, placeholder, field or flag. A rename or removal breaks every caller the PR did not update. The callees are the files and scripts the changed text loads or runs. |
+| Impact depth | A change to what a step does: Core Logic. A change to a value, file, heading or output format that another step, agent or script reads: API Contract. Wording only: Config. |
+| Test | An automated check that reads the text or its built output (a build or lint test, a test of the script a step runs), or the run the PR description names (a dry run, a dogfood review). Prose has no unit test: instead of a missing-test finding, name the run that would exercise the changed path. A changed script contract (flag, output field, exit code) with no test is a `Test` finding. |
+| Peer and similar code | A file of the same kind doing the same job (the sibling step, agent, provider or skill), and the shared mechanism that already carries the text or the glue (a fragment, a shared reference file, a helper script). Duplicated text is the Restated Rule smell. |
+| Standard workflow | The default run of the tool: its documented command with no optional flags, on the provider the repo uses. A defect on that run has a standard-workflow repro, so it is Medium or higher. |
+
+---
+
 ## Consumer-Specific Rules (gated)
 
 Apply the rules in this section ONLY when the reviewed repo declares them. For an arbitrary repo, generic style/host rules come from the consumer's `coding-standards` files (registry list, or `.github/pr-review.json` in derive mode) — NOT from here. Language-specific anti-patterns come from the matching [`anti-patterns/lang/<language>.md`](anti-patterns/index.md#language-packs) pack.
@@ -138,11 +160,9 @@ Moved to the TypeScript/React language pack — see [anti-patterns/lang/typescri
 - [ ] PR size appropriate (< 200 lines or group review scheduled)
 - [ ] No high-severity code smells
 - [ ] All corner cases addressed or acknowledged
-- [ ] No hardcoded strings (use resource files)
 - [ ] Error handling present for async operations
-- [ ] Accessibility considered (aria-labels)
-- [ ] No console.log statements
-- [ ] Tests added/updated if applicable
+- [ ] Tests added/updated if applicable (for instruction files, the run that exercises the change is named)
+- [ ] The repo's own rules: its coding-standards files, and the Consumer-Specific Rules above only for a repo they name
 ```
 
 ---

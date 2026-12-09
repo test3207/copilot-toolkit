@@ -69,7 +69,7 @@ The core groups above are language-agnostic and apply to any repo. Language-spec
 
 ## Conditional Loading (Step 6)
 
-The main agent decides which group files each subagent reads, from the diff's triggers and detected language. The trigger list lives only in [steps/analyze.md](../steps/analyze.md) Step 6.
+The main agent decides which group files the analysis subagents read (one list for all of them), from the diff's triggers and detected language. The trigger list lives only in [steps/analyze.md](../steps/analyze.md) Step 6.
 
 ## Adding New Patterns
 

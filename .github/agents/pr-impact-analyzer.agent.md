@@ -58,6 +58,8 @@ Adapt depth based on change type:
 
 ## Tasks
 
+**Instruction changes**: when a changed file is agent instructions rather than code (a skill, agent, prompt or instruction file, or a fragment built into one), first read the Instruction Changes section of `{toolkit-root}/skills/pr-review/rules.md`. It says what a changed function, its callers and callees, and an input domain are for such a file, and its Impact depth row sets that file's depth in place of the Change Type row above.
+
 ### 1. Call Chain Analysis
 
 For each modified function/method:
@@ -68,7 +70,7 @@ For each modified function/method:
 4. **Build call chain** -- upstream and downstream
 5. **Build the per-caller table** in the section file (one row per caller: file:line | input domain | safe after change? | reason)
 
-**Co-writer audit (BAP-01 detection step 3)**: When the diff adds a new field to a serialized resource model (model factory entry, property bag, schema column, REST DTO), also search for ALL OTHER call sites that PATCH/PUT/POST the same resource type (e.g., `patchResource`, `putResource`, `createOrUpdate`). Build a co-writer table per BAP-01: each row records whether the co-writer models the new field, uses a generic round-trip, and whether any field name overlaps (outer DTO + inner serialized entries). Add a **Repro action** column: the SHORTEST user action that reaches the backend response / persisted state (NOT a UI-render-only smoke test).
+**Co-writer audit (BAP-01 detection step 3)**: When the diff adds a new field to a serialized resource model (model factory entry, property bag, schema column, REST DTO), run detection step 3 of BAP-01 in `{toolkit-root}/skills/pr-review/anti-patterns/semantic.md`: search for ALL OTHER call sites that PATCH/PUT/POST the same resource type and build the co-writer table that step defines, with its columns, its outer and inner field-name conflict check, and its mandatory **Repro action** column.
 
 **Cross-boundary identifier audit (BAP-13 detection)**: Run it when an identifier/name/key/path/URL/access-scope that crosses a process/system boundary (including a datastore / query / cache key) is either built or encoded differently by the diff, or gains a new producer or consumer in the diff while its construction stays unchanged. Write side: search for every OTHER site that builds the same logical identifier (same helper, same prefix constant, same field name) -- including sites OUTSIDE the diff -- and tabulate `construction site | file:line | produces (for the same input) | matches the changed site?`. Special case -- grant vs use: if an access grant (role assignment / ACL / policy) is scoped to identifier A while the consumer operates on identifier B for the same logical resource, flag as Bug (potential), High. Read side: trace the new reader's key back to where it is built and to where the stored value is written, and tabulate the representation at each end, enumerating the transforms `dataflow.md` lists for BAP-13.
 
@@ -97,7 +99,7 @@ Evaluate risk of breaking existing functionality:
 
 ### 3. Anti-pattern Scan (in your context)
 
-For each anti-pattern group file the main agent told you to load (typically `semantic.md` and `dataflow.md`), check triggers and apply detection steps. Pay special attention to BAP-01 (Semantic Contract Violation), BAP-02 (Parameter Semantic Overload), BAP-05 (Guard State Reachability), BAP-08 (Default Parameter Widening), BAP-13 (Cross-Boundary Identifier Consistency). Apply global detection rules from `{toolkit-root}/skills/pr-review/anti-patterns/index.md`.
+For each anti-pattern group file the main agent told you to load, check triggers and apply detection steps. Of the patterns in those files, pay special attention to the ones a caller trace decides: BAP-01 (Semantic Contract Violation), BAP-02 (Parameter Semantic Overload) and BAP-08 (Default Parameter Widening) in `semantic.md`, BAP-13 (Cross-Boundary Identifier Consistency) in `dataflow.md`, and, when `control-flow.md` is in your list, BAP-05 (Guard State Reachability, whose matrix is built per caller). Apply global detection rules from `{toolkit-root}/skills/pr-review/anti-patterns/index.md`.
 
 ## Section File Format
 
@@ -117,8 +119,7 @@ Callers ({N} found):
 Per-caller safety table:
 | Caller | Input domain | Safe after change? | Reason |
 
-Co-writer table (if BAP-01 triggered):
-| Co-writer | Models new field? | Generic round-trip? | Name overlap (outer/inner)? | Repro action |
+Co-writer table (if BAP-01 triggered): the table of BAP-01 detection step 3 in semantic.md, with its columns.
 
 Call chain:
   CallerA
