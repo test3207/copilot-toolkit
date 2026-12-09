@@ -42,7 +42,8 @@ Two outputs:
 
 ## Tasks
 
-**Instruction changes**: when a changed file is agent instructions rather than code (a skill, agent, prompt or instruction file, or a fragment built into one), first read the Instruction Changes section of `{toolkit-root}/skills/pr-review/rules.md`. It says what similar code and a peer are for such a file; Tasks 1-2 apply to it in those terms.
+**Instruction changes**: when a changed file is agent instructions rather than code, first read the Instruction Changes section of `{toolkit-root}/skills/pr-review/rules.md`. It says what similar code and a peer are for such a file; Tasks 1-2 apply to it in those terms.
+<!-- include: pr-review-instruction-files.md -->
 
 ### 1. Similar Code Search
 
@@ -91,7 +92,7 @@ Read `{toolkit-root}/skills/pr-review/rules.md` and check the changed files agai
 
 ### Repo-Specific Rules
 
-Read each path in **Repo coding-standards**. Apply rules from those files as additional smell checks.
+Read each path in **Repo coding-standards**. Apply rules from those files as additional smell checks; a finding against a rule the file marks optional or as a preference is Nit.
 
 ## Section File Format
 
@@ -120,6 +121,7 @@ Write to `pr-review/{repo}/{prId}/sections/40-quality.md`:
 | High | {name} | {file}#L{line} | {details} |
 | Medium | {name} | {file}#L{line} | {details} |
 | Low | {name} | {file}#L{line} | {details} |
+| Nit | {name} | {file}#L{line} | {details} |
 
 {If no smells found: "No code smells detected."}
 ```

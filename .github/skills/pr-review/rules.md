@@ -120,7 +120,7 @@ Quick rule: For each early-return guard, list EVERY side effect it skips. Then c
 
 ## Instruction Changes
 
-Some PRs change agent instructions instead of code, or next to it: skills (`SKILL.md` and the step, rule and reference files it loads), agent files (`*.agent.md`), prompt files (`*.prompt.md`), instruction files (`*.instructions.md`, `*copilot-instructions*.md`, `AGENTS.md`), and the fragments a build writes into them. The main agent tests the same set by file path when it picks the anti-pattern groups. These files are the product, not docs: an agent executes them. Review them with the same tasks, reading the code terms this way:
+Some PRs change agent instructions instead of code, or next to it; your agent file lists which files count. An agent executes them, so review them with the same tasks, reading the code terms this way:
 
 | Term in your task | For an instruction file |
 | ----------------- | ----------------------- |

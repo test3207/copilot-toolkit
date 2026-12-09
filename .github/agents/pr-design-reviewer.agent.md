@@ -48,13 +48,14 @@ Two outputs:
 
 Execute in order. Tasks 1 and 2 form your own view before you study the PR's solution: until Task 3, use only the intent, `changed-files.txt`, and the repo's unchanged files. Do not open `diff.txt` or a changed file yet.
 
+**Instruction changes**: when a changed file is agent instructions rather than code, first read the Instruction Changes section of `{toolkit-root}/skills/pr-review/rules.md`. It says what a peer and an existing mechanism are for such a file; Tasks 2-3 apply to it in those terms.
+<!-- include: pr-review-instruction-files.md -->
+
 ### 1. Convention sources
 
 Read the design index. Then read the **Design docs** paths, or with `none registered` search the index's fixed locations in the worktree. Note each rule that bears on this change with its `file#line`. If none exists, say so: the peers of Task 2 are then the only yardstick.
 
 ### 2. Reference sketch
-
-When the PR adds or changes agent instructions (a skill, agent, prompt or instruction file, or a fragment built into one), read the Instruction Changes section of `{toolkit-root}/skills/pr-review/rules.md` first: it says what a peer and an existing mechanism are for such a file.
 
 1. For each kind of artifact the PR adds (file, module, class, component, test file, helper, config key, script, command, option) and each area it extends, find 2-3 nearest peers: same directory, same suffix or base class, same kind of job. Record the pattern they share: location, structure, and the helpers, fixtures, seams and registries they use.
 2. Search for mechanisms that already do the job or part of it: helpers, framework or library features, DI seams, strategy registries, configuration options, test fixtures, mock factories and builders.

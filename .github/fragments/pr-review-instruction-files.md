@@ -1,0 +1,1 @@
+Agent instructions are the files an agent executes, so they count as product, not docs, even in Markdown: a file named `SKILL.md`, `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `*copilot-instructions*.md`, `*.agent.md`, `*.chatmode.md`, `*.prompt.md` or `*.instructions.md`, and any file under a `skills/`, `agents/`, `prompts/`, `instructions/` or `fragments/` directory.

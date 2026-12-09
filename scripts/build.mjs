@@ -12,7 +12,7 @@ const buildInputs = ['scripts/build.mjs'];
 // reader of the unbuilt source, and goes with the line. Fragments do not ship and cannot include each other.
 export const fragmentFiles = ['closure-validator-gate.md', 'closure-validator-inputs.md', 'closure-validator-refuted-note.md',
   'closure-validator-summary-counts.md', 'coding-standards-paths.md', 'pr-review-agent-inputs.md', 'pr-review-auto-links.md', 'pr-review-file-links.md',
-  'pr-review-tag-allowlist.md', 'terminal-safety-rules.md', 'toolkit-root-input.md', 'toolkit-root-resolution.md',
+  'pr-review-instruction-files.md', 'pr-review-tag-allowlist.md', 'terminal-safety-rules.md', 'toolkit-root-input.md', 'toolkit-root-resolution.md',
   'work-explorer-dispatch-inputs.md', 'work-publish-design-confirm.md',
 ].map(name => `.github/fragments/${name}`);
 

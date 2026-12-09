@@ -58,7 +58,8 @@ Adapt depth based on change type:
 
 ## Tasks
 
-**Instruction changes**: when a changed file is agent instructions rather than code (a skill, agent, prompt or instruction file, or a fragment built into one), first read the Instruction Changes section of `{toolkit-root}/skills/pr-review/rules.md`. It says what a changed function, its callers and callees, and an input domain are for such a file, and its Impact depth row sets that file's depth in place of the Change Type row above.
+**Instruction changes**: when a changed file is agent instructions rather than code, first read the Instruction Changes section of `{toolkit-root}/skills/pr-review/rules.md`. It says what a changed function, its callers and callees, and an input domain are for such a file, and its Impact depth row sets that file's depth in place of the Change Type row above.
+<!-- include: pr-review-instruction-files.md -->
 
 ### 1. Call Chain Analysis
 
@@ -72,7 +73,7 @@ For each modified function/method:
 
 **Co-writer audit (BAP-01 detection step 3)**: When the diff adds a new field to a serialized resource model (model factory entry, property bag, schema column, REST DTO), run detection step 3 of BAP-01 in `{toolkit-root}/skills/pr-review/anti-patterns/semantic.md`: search for ALL OTHER call sites that PATCH/PUT/POST the same resource type and build the co-writer table that step defines, with its columns, its outer and inner field-name conflict check, and its mandatory **Repro action** column.
 
-**Cross-boundary identifier audit (BAP-13 detection)**: Run it when an identifier/name/key/path/URL/access-scope that crosses a process/system boundary (including a datastore / query / cache key) is either built or encoded differently by the diff, or gains a new producer or consumer in the diff while its construction stays unchanged. Write side: search for every OTHER site that builds the same logical identifier (same helper, same prefix constant, same field name) -- including sites OUTSIDE the diff -- and tabulate `construction site | file:line | produces (for the same input) | matches the changed site?`. Special case -- grant vs use: if an access grant (role assignment / ACL / policy) is scoped to identifier A while the consumer operates on identifier B for the same logical resource, flag as Bug (potential), High. Read side: trace the new reader's key back to where it is built and to where the stored value is written, and tabulate the representation at each end, enumerating the transforms `dataflow.md` lists for BAP-13.
+**Cross-boundary identifier audit (BAP-13 detection)**: Whenever BAP-13's "Applies when" in `{toolkit-root}/skills/pr-review/anti-patterns/dataflow.md` holds for the diff (read that file for it, also when it is not in your list), run both of its detection sides with their tables, including sites OUTSIDE the diff and its grant-vs-use special case.
 
 Verify chain integrity:
 

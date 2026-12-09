@@ -47,7 +47,8 @@ This split exists because the main agent's context cannot afford to receive your
 
 Execute these in order:
 
-**Instruction changes**: when a changed file is agent instructions rather than code (a skill, agent, prompt or instruction file, or a fragment built into one), first read the Instruction Changes section of `{toolkit-root}/skills/pr-review/rules.md`. It says what an execution path, an input domain, a test and a standard workflow are for such a file; Tasks 1-4 apply to it in those terms.
+**Instruction changes**: when a changed file is agent instructions rather than code, first read the Instruction Changes section of `{toolkit-root}/skills/pr-review/rules.md`. It says what an execution path, an input domain, a test and a standard workflow are for such a file; Tasks 1-4 apply to it in those terms.
+<!-- include: pr-review-instruction-files.md -->
 
 ### 1. Logic Verification
 
