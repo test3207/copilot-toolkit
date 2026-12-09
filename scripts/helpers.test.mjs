@@ -1423,4 +1423,8 @@ test('scanMarkdown gives each fenced line its opening fence and each prose block
     fenceStart: [-1, -1, -1, 3, 3, 5, 5],
     blocks: [{ first: 0, last: 1 }, { first: 2, last: 2 }],
   });
+  // A quote takes in a lazy line and ends at a lone >; <pre> holds its blank line and ends at </pre>.
+  const quotesAndHtml = scanMarkdown(['> a `x', 'lazy` b', '', '> c `y', '>', '> d` e', '<pre>', '', '`z', '</pre>', 'f`']);
+  assert.deepEqual(quotesAndHtml.blocks, [{ first: 0, last: 1 }, { first: 3, last: 3 }, { first: 5, last: 5 }, { first: 6, last: 9 }, { first: 10, last: 10 }]);
+  assert.deepEqual(quotesAndHtml.prose.slice(0, 6), ['> a   ', '      b', '', '> c `y', '>', '> d` e']);
 });
