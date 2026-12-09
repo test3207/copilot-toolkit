@@ -48,6 +48,9 @@ Two outputs:
 
 Execute in order. Tasks 1 and 2 form your own view before you study the PR's solution: until Task 3, use only the intent, `changed-files.txt`, and the repo's unchanged files. Do not open `diff.txt`, a changed file, or `pr-review/{repo}/{prId}/sections/10-intent.md` (it lists the PR's solution) yet.
 
+**Instruction changes**: when a changed file is agent instructions rather than code, first read the Instruction Changes section of `{toolkit-root}/skills/pr-review/rules.md`. It says what a peer and an existing mechanism are for such a file; Tasks 2-3 apply to it in those terms.
+<!-- include: pr-review-instruction-files.md -->
+
 ### 1. Convention sources
 
 Read the design index. Then read the **Design docs** paths, or with `none registered` search the index's fixed locations in the worktree. A convention document whose repo-relative path `changed-files.txt` lists is part of the PR's solution: leave it for Task 3. Note each rule that bears on this change with its `file#line`. If none exists, say so: the peers of Task 2 are then the only yardstick.

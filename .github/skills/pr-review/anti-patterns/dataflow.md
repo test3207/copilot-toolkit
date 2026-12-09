@@ -14,7 +14,7 @@ Read [Global Detection Rules](index.md#global-detection-rules) before applying t
 - **changes how it is constructed or encoded** (string concat with a prefix/suffix, an id/key/path/scope builder, a serialized-config value) -- the write side; or
 - **adds a producer or consumer of an existing such value** while its construction site stays untouched: a new lookup, query, comparison or parse keyed by an existing identifier or by a request-derived path -- the read side.
 
-Boundaries: passed to an external API, written into a config/property bag, used as an access **scope**, serialized for another reader, or used as a **datastore / query / cache / index key**.
+Boundaries: passed to an external API, written into a config/property bag, used as an access **scope**, serialized for another reader, or used as a **datastore / query / cache / index key**. In agent instructions, also a value one step, agent or script hands to the next: a path in a dispatch prompt, a placeholder, a field or heading a later step parses, a script flag. A path is a write-side mismatch when the two sides resolve it against different roots (one writes it relative to the workspace, the other prefixes another root directory); resolving a relative path against the root it was written for is correct, not a finding.
 
 **What looks safe**: The new code is locally correct; types unchanged; the builder it relies on is unchanged and already in production.
 **What breaks**: Two sites hold the **same logical identifier** in different forms, so they no longer match:

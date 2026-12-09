@@ -13,7 +13,7 @@ These rules apply to ALL behavioral anti-pattern checks:
 3. **Always flag, never assume intent**: Even if a behavioral change appears intentional, always classify as Bug (potential) and present the most dangerous concrete example. The reviewer cannot know if the author considered all consumers. Let the author confirm correctness.
 4. **Concrete example rule**: Construct the simplest possible repro -- not the most complex edge case. If a normal user flow triggers it, that IS the example.
 5. **Dead code implies lost functionality**: When dead code is found (code that can never execute), always ask: "What function was this code supposed to serve? Is anything else providing it?" If nothing provides it, escalate to Bug (potential).
-6. **Dataflow value consistency**: When a PR changes *how a value is constructed or encoded*, or adds a new producer or consumer of an existing one, and that value **leaves the current function boundary** (written to config, serialized, passed to an external API, used as an access scope or a datastore / query / cache key), identify every site that **produces or consumes** the same logical value and confirm the construction/parse conventions on both ends still match. This upgrades the upstream/downstream partner check from *connectivity* (does the relationship exist) to *value consistency* (do both ends agree on the value). Covers identifier mismatch (see BAP-13), serialization asymmetry, and unit drift. Out of scope (until a real case drives them): state-machine / ordering invariants with no single value-construction site.
+6. **Dataflow value consistency**: When a PR changes *how a value is constructed or encoded*, or adds a new producer or consumer of an existing one, and that value **leaves the current function boundary** (written to config, serialized, passed to an external API, used as an access scope or a datastore / query / cache key, or, in agent instructions, handed from one step, agent or script to the next), identify every site that **produces or consumes** the same logical value and confirm the construction/parse conventions on both ends still match. This upgrades the upstream/downstream partner check from *connectivity* (does the relationship exist) to *value consistency* (do both ends agree on the value). Covers identifier mismatch (see BAP-13), serialization asymmetry, and unit drift. Out of scope (until a real case drives them): state-machine / ordering invariants with no single value-construction site.
 
 ## Quick Index
 
@@ -69,7 +69,7 @@ The core groups above are language-agnostic and apply to any repo. Language-spec
 
 ## Conditional Loading (Step 6)
 
-The main agent decides which group files each subagent reads, from the diff's triggers and detected language. The trigger list lives only in [steps/analyze.md](../steps/analyze.md) Step 6.
+The main agent decides which group files the analysis subagents read (one list for all of them), from the diff's triggers and detected language. The trigger list lives only in [steps/analyze.md](../steps/analyze.md) Step 6.
 
 ## Adding New Patterns
 

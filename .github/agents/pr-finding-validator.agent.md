@@ -53,6 +53,9 @@ Two outputs:
 
 For each Medium+ action item: Kind `Design` runs Task 1D and then Task 3; every other finding runs Tasks 1, 2 and 3.
 
+**Instruction changes**: when a finding sits in agent instructions rather than code, first read the Instruction Changes section of `{toolkit-root}/skills/pr-review/rules.md`. It says what an execution path, a caller and a standard workflow are for such a file; the user action of Tasks 1-2 is then a run of the tool that reaches the changed text.
+<!-- include: pr-review-instruction-files.md -->
+
 ### 1D. Design Finding Check
 
 Use the design section file (`15-design.md`) for the finding's anchor, cost and alternative. Then check, reading the worktree yourself:

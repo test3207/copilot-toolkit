@@ -23,7 +23,7 @@ You will receive:
 
 <!-- include: pr-review-file-links.md -->
 
-In this agent the rule covers smell-table Location cells, similar-code findings, and the response top-findings list.
+In this agent the rule covers smell-table Location cells, similar-code findings, and the response findings list.
 
 ## Auto-link Forbidden Patterns
 
@@ -38,9 +38,12 @@ Two outputs:
    - Top-level headings: `## Similar Code Analysis`, `## Code Smells`.
    - **Only file you write is `pr-review/{repo}/{prId}/sections/40-quality.md`.**
 
-2. **Response message**: COMPACT summary -- smell counts + completeness verdict + DRY verdict. No row-by-row smell table in the response.
+2. **Response message**: COMPACT summary -- smell counts + completeness verdict + DRY verdict + one line per finding. No row-by-row smell table in the response.
 
 ## Tasks
+
+**Instruction changes**: when a changed file is agent instructions rather than code, first read the Instruction Changes section of `{toolkit-root}/skills/pr-review/rules.md`. It says what similar code and a peer are for such a file; Tasks 1-2 apply to it in those terms.
+<!-- include: pr-review-instruction-files.md -->
 
 ### 1. Similar Code Search
 
@@ -89,7 +92,7 @@ Read `{toolkit-root}/skills/pr-review/rules.md` and check the changed files agai
 
 ### Repo-Specific Rules
 
-Read each path in **Repo coding-standards**. Apply rules from those files as additional smell checks.
+Read each path in **Repo coding-standards**. Apply rules from those files as additional smell checks; a finding against a rule the file marks optional or as a preference is Nit.
 
 ## Section File Format
 
@@ -118,6 +121,7 @@ Write to `pr-review/{repo}/{prId}/sections/40-quality.md`:
 | High | {name} | {file}#L{line} | {details} |
 | Medium | {name} | {file}#L{line} | {details} |
 | Low | {name} | {file}#L{line} | {details} |
+| Nit | {name} | {file}#L{line} | {details} |
 
 {If no smells found: "No code smells detected."}
 ```
@@ -133,12 +137,15 @@ Return ONLY this:
 
 Section file: pr-review/{repo}/{prId}/sections/40-quality.md
 
-Smell counts: High=0 Medium=2 Low=1 (internal axis-1 smell-tier metric — not Action-Item tags; see tags.md)
+Smell counts: High=0 Medium=2 Low=1 Nit=0 (internal severity counts of the findings below — not Action-Item tags; see tags.md)
 Completeness: ok / incomplete -- {one-line if incomplete}
 DRY: ok / consolidate -- {one-line if consolidate}
-Top findings (Medium+; every link follows the File Reference URL Rule above):
+Findings (every severity, Low and Nit included; every link follows the File Reference URL Rule above):
 - [Medium] [path/to/file.ts#L88](<fileLinkTemplate with {path}/{startLine}/{endLine} substituted>) -- {one-line}
 - [Medium] [Style] [other.tsx#L15](<fileLinkTemplate with {path}/{startLine}/{endLine} substituted>) -- {one-line}
+- [Low] [Style] [util.ts#L7](<fileLinkTemplate with {path}/{startLine}/{endLine} substituted>) -- {one-line}
 ```
 
-**Hard rule**: no smell-table rows in the response. The main agent reads the section file when it needs detail.
+List every finding, completeness and DRY findings included, each with its link: the main agent builds the Action Items from this list alone and may not read the section file for a link.
+
+**Hard rule**: no smell table in the response, only the one-line findings above. The section file holds the detail.

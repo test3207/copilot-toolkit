@@ -7,10 +7,11 @@ Sourced from [workflow.md](../workflow.md). Step 6 is main-agent inline; Step 7 
 1. Read PR description, extract purpose + linked work items
 2. Identify the problem being solved and expected behavior
 3. Determine **Change Type**: Config / UI / Signature / Logic / API
-4. **Anti-pattern trigger scan + language detection** (lightweight, no source-file reads): from the file list + diff stats only, decide which group files each subagent should load.
+4. **Anti-pattern trigger scan + language detection** (lightweight, no source-file reads): from the file list + diff stats only, decide which group files to load. 7a, 7b and 7c all get the same list, and each agent watches the patterns its own task names.
    - Core groups (concern-based, language-agnostic):
      - `IF diff changes shared function behavior/signature/defaults OR adds field to a serialized resource model -> semantic.md`
-     - `IF diff changes anything other than docs and tests -> dataflow.md` -- BAP-13 covers both building an identifier (in code or in configuration, such as a resource name or an access scope) and newly reading one (a lookup, query or comparison keyed by an existing value), and the read side cannot be told from file names and stats; the pattern's own trigger decides whether it applies
+     - `IF diff changes anything other than docs and tests -> dataflow.md` -- BAP-13 covers both building an identifier (in code or in configuration, such as a resource name or an access scope) and newly reading one (a lookup, query or comparison keyed by an existing value), and the read side cannot be told from file names and stats; the pattern's own trigger decides whether it applies. Every Markdown or `.rst` file is docs except agent instructions (a `.txt` file can be build input, such as `requirements.txt`, so it is not docs), which pass paths, placeholders, field names and flags from one step, agent or script to the next.
+<!-- include: pr-review-instruction-files.md -->
      - `IF diff restructures control flow / adds guards / multiple params on shared component call -> control-flow.md`
      - `IF diff adds async ops / new enum values -> async-types.md`
    - Language packs (by changed-file extension; see `anti-patterns/index.md` -> Language Packs):

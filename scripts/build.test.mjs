@@ -109,7 +109,7 @@ install/vendor/jsonc-parser/lib/umd/impl/string-intern.js
 `.trim().split('\n').sort();
 const expectedFragments = ['closure-validator-gate.md', 'closure-validator-inputs.md', 'closure-validator-refuted-note.md',
   'closure-validator-summary-counts.md', 'coding-standards-paths.md', 'pr-review-agent-inputs.md', 'pr-review-auto-links.md', 'pr-review-file-links.md',
-  'pr-review-tag-allowlist.md', 'terminal-safety-rules.md', 'toolkit-root-input.md', 'toolkit-root-resolution.md',
+  'pr-review-instruction-files.md', 'pr-review-tag-allowlist.md', 'terminal-safety-rules.md', 'toolkit-root-input.md', 'toolkit-root-resolution.md',
   'work-explorer-dispatch-inputs.md', 'work-publish-design-confirm.md',
 ].map(name => `.github/fragments/${name}`);
 const runtimeOutput = relative => `build/${relative.replace(/^\.github\//, '')}`;
@@ -349,6 +349,7 @@ test('fragments are written in place of include lines, and a bad include or unus
     'pr-review-agent-inputs.md': prReviewAgents,
     'pr-review-file-links.md': prReviewAgents,
     'pr-review-auto-links.md': prReviewAgents,
+    'pr-review-instruction-files.md': [...prReviewAgents, 'build/skills/pr-review/steps/analyze.md'],
     'pr-review-tag-allowlist.md': [...prReviewAgents, 'build/skills/pr-review/tags.md'],
     'closure-validator-inputs.md': closureValidators,
     'closure-validator-refuted-note.md': closureValidators,
