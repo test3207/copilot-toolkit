@@ -30,7 +30,7 @@ Ask the user for:
 
 | Item | Value |
 | ---- | ----- |
-| Skill version | `v1.4` (skill conversion of onboard-repo tool v2.0; own `/onboard-repo` entry in v1.1; no MCP in v1.2; `coding-standards` written from the tech stack in v1.3; `design-docs` written from the repo's design documents in v1.4) |
+| Skill version | `v1.5` (skill conversion of onboard-repo tool v2.0; own `/onboard-repo` entry in v1.1; no MCP in v1.2; `coding-standards` written from the tech stack in v1.3; `design-docs` written from the repo's design documents in v1.4; one `toolkit-root` test and a not-built STOP in the source copy in v1.5) |
 | Providers | [providers/ado.md](./providers/ado.md), [providers/github.md](./providers/github.md), [providers/generic-git.md](./providers/generic-git.md). Add a new file under `providers/` for new hosts; no workflow edits required. |
 | Subagents | None — all steps sequential / deterministic. |
 | Hand-off | Step 7 dispatches [`distill-submodule-rules`](../distill-submodule-rules/SKILL.md) to surface the submodule's own Copilot rules in the host workspace. |
@@ -41,7 +41,7 @@ Ask the user for:
 
 This skill is its own entry point.
 
-<!-- include: toolkit-root-resolution.md -->
+<!-- include: toolkit-root-resolution.md --> Unbuilt source: this line means you loaded the toolkit's source copy of this skill, which does not run (the build replaces the line). STOP and tell the user to run `node .copilot-toolkit/install/init.mjs --build` (self-hosted toolkit checkout: `node install/init.mjs --build` from its root).
 
 Read [providers/_index.md](./providers/_index.md). Walk the dispatch list in order; first provider whose `URL detection` regex matches the user-supplied URL wins.
 
