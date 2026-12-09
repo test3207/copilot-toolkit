@@ -17,7 +17,7 @@ You will receive:
 - **Intent**: the problem the PR solves and the expected behavior. The main agent leaves the PR's own solution out of it: you read the solution at Task 3.
 - **Change Type**: Config / UI / Signature / Logic / API
 - **Changed files**: the list is `pr-review/{repo}/{prId}/changed-files.txt` (one path per line); the patch is `pr-review/{repo}/{prId}/diff.txt`
-- **Design docs**: the repo's convention documents, as paths the main agent resolved from the `design-docs` field: a document of the reviewed repo is given as its copy in the worktree (the PR head), any other as a path relative to the workspace root. Read each as given, even outside your search bounds: it is a convention document, not source under review. In the section file, cite a repo document by its repo-relative path in a file link and any other by its workspace-relative path, never by the worktree path: the section is posted. `none registered` means: search the fixed locations in the design index below.
+- **Design docs**: the repo's convention documents, as paths the main agent resolved from the `design-docs` field: a document of the reviewed repo is given as its copy in the worktree (the PR head), any other as a path relative to the workspace root. Read each as given, even outside your search bounds: it is a convention document, not source under review. In the section file, cite a repo document through a file link on its repo-relative path, and name any other as the field lists it (relative to the workspace root, `{toolkit-root}` kept), never by an absolute local path: the section is posted. `none registered` means: search the fixed locations in the design index below.
 
 ## References (read on demand)
 

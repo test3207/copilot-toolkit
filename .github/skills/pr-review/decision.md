@@ -12,7 +12,7 @@ Loaded by the **main agent in workflow Step 8** when assembling TL;DR, Action It
 | Any Bug (potential) at Medium+ on a standard user workflow | Request Changes |
 | Multiple Medium issues | Request Changes (non-blocking) |
 | Any High severity issue | Request Changes |
-| Any validated `Design` finding at High | Request Changes |
+| Any validated `Design` finding at High, without `needs-confirm` | Request Changes |
 | `Design` findings at Medium, any number (they do not count toward "Multiple Medium issues") | Approve with Comments |
 | Missing corner case handling | Request Changes |
 
