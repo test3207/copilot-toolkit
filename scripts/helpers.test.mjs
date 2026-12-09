@@ -1628,7 +1628,7 @@ test('get-threads --digest keeps who said what, cuts an earlier AI Code Review t
   assert.equal(assembled.status, 0, assembled.stderr);
   const aiReview = fs.readFileSync(path.join(workspace, 'pr-review', 'r', '1', 'pr-comment.md'), 'utf8').replace(/\n/g, '\r\n');
   const reply = ['The footer defect is already fixed. Use `parse<A>(value)`, not `parse<B>(value)`; `[x](y.md)` stays.', '',
-    '```md', '## AI Code Review', '', '', '<details>', '```', '', '    return "<strong>[v](v.md)</strong>";'].join('\n');
+    '```md', '## AI Code Review', '', '', '<details>', '```', '', '    return "<strong>[v](v.md)</strong>";', '', '> ```html', '> <b>[q](q.md)</b>', '> ```'].join('\n');
   const user = (login, type = 'User') => ({ login, type });
   const digest = digestGithubThreads({
     issueComments: [
@@ -1640,6 +1640,9 @@ test('get-threads --digest keeps who said what, cuts an earlier AI Code Review t
       { id: 2, in_reply_to_id: 1, user: user('author'), created_at: '2026-01-01T11:00:00Z', path: 'a.mjs', line: 3, body: reply },
       { id: 1, user: user('Copilot', 'Bot'), created_at: '2026-01-01T10:00:00Z', path: 'a.mjs', line: 3, body: 'See [the doc](https://x.test/d_(1)).' },
       { id: 3, user: user('author'), created_at: '2026-01-01T12:00:00Z', path: 'b.md', subject_type: 'file', body: aiReview },
+      // Two replies on an outdated line whose first comment was deleted.
+      { id: 6, in_reply_to_id: 4, user: user('peer'), created_at: '2026-01-01T12:40:00Z', path: 'c.mjs', original_line: 9, body: 'Second reply.' },
+      { id: 5, in_reply_to_id: 4, user: user('author'), created_at: '2026-01-01T12:30:00Z', path: 'c.mjs', original_line: 9, body: 'First reply.' },
     ],
     reviews: [
       { user: user('author'), state: 'COMMENTED', body: '', submitted_at: '2026-01-01T10:30:00Z' },
@@ -1649,10 +1652,11 @@ test('get-threads --digest keeps who said what, cuts an earlier AI Code Review t
   const has = (block) => assert.ok(digest.includes(block), `missing:\n${block}\n--- in:\n${digest}`);
   has('## Reviews\n\n- peer, APPROVED, 2026-01-01 13:00\n\n## File comment threads');
   has(['- a.mjs:3', '  - Copilot (bot), 2026-01-01 10:00:', '    See the doc.', '  - author, 2026-01-01 11:00:', `    ${reply.split('\n')[0]}`, '',
-    '    ```md', '    ## AI Code Review', '', '', '    <details>', '    ```', '', '        return "<strong>[v](v.md)</strong>";'].join('\n'));
+    '    ```md', '    ## AI Code Review', '', '', '    <details>', '    ```', '', '        return "<strong>[v](v.md)</strong>";', '', '    > ```html', '    > <b>[q](q.md)</b>', '    > ```'].join('\n'));
   has(['- b.md (file comment)', '  - author, 2026-01-01 12:00:', '    Earlier AI Code Review (GitHub Copilot (m) | pr-review v9), verdict: Approve with Comments.',
     '    TL;DR: Fine overall; the `parse<A>(x)` finding is out of scope, as the description says.', '    Action Items:', '',
-    '    1 items for author response:', '', '    - [ ] **[Medium]** **[Bug]** a.mjs#L3 -- the kept item.', '', '## Conversation'].join('\n'));
+    '    1 items for author response:', '', '    - [ ] **[Medium]** **[Bug]** a.mjs#L3 -- the kept item.',
+    '- c.mjs:9 (outdated)', '  - author, 2026-01-01 12:30:', '    First reply.', '  - peer, 2026-01-01 12:40:', '    Second reply.', '', '## Conversation'].join('\n'));
   has(`- other, 2026-01-01 08:00:\n  ## AI Code Review\n\n  ${'y'.repeat(DIGEST_BODY_LIMIT - 19)} [cut: 19 more characters in raw-threads.json]`);
   assert.doesNotMatch(digest, /https:|drops|<summary|\r/);
   assert.match(digest, /- ci\[bot\] \(bot\), 2026-01-01 09:00:\n {2}x{2000} \[cut: 5 more characters in raw-threads\.json\]\n$/);
@@ -1664,8 +1668,13 @@ test('get-threads --digest keeps who said what, cuts an earlier AI Code Review t
     ] },
     { id: 2, status: 'active', comments: [{ author: { displayName: 'Project Collection Build Service' }, commentType: 'system', content: 'Policy passed.' }] },
     { id: 3, isDeleted: true, comments: [{ author: { displayName: 'Gone' }, commentType: 'text', content: 'deleted' }] },
+    // An older server: numeric comment types (3 = system), and a comment on a deleted line.
+    { id: 4, status: 'fixed', threadContext: { filePath: '/src/b.cs', leftFileStart: { line: 2 } }, comments: [
+      { author: { displayName: 'Build' }, commentType: 3, content: 'Old system note.' },
+      { author: { displayName: 'Reviewer', id: 'g1' }, publishedDate: '2026-01-02T10:00:00Z', commentType: 1, content: 'Removed line.' },
+    ] },
   ]);
-  assert.match(ado, /## Threads\n\n- \/src\/a\.cs:7, status active\n {2}- Reviewer \(id g1\), 2026-01-02 08:00:\n {4}Null here\.\n {2}- Author, 2026-01-02 09:00:\n {4}Fixed\.\n$/);
+  assert.match(ado, /## Threads\n\n- \/src\/a\.cs:7, status active\n {2}- Reviewer \(id g1\), 2026-01-02 08:00:\n {4}Null here\.\n {2}- Author, 2026-01-02 09:00:\n {4}Fixed\.\n- \/src\/b\.cs:2, status fixed\n {2}- Reviewer \(id g1\), 2026-01-02 10:00:\n {4}Removed line\.\n$/);
 
   for (const [name, args] of [
     ['github-rest.mjs', ['get-pr', '--owner', 'o', '--repo', 'r', '--pr-id', '1', '--digest', 'd.md']],

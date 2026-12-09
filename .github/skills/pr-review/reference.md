@@ -23,7 +23,7 @@ Write to `pr-review/{repo}/{prId}/sections/05-tldr.md`:
 
 **Verdict: Approve / Approve with Comments / Request Changes**
 
-{One paragraph: what does this PR do, is it correct, main concerns}
+{One paragraph: what does this PR do, is it correct, main concerns; one clause for each finding that is not an Action Item and why (Step 8)}
 
 | Metric | Value |
 | ------ | ----- |

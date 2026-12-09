@@ -59,16 +59,17 @@ const VERDICT = /\*\*Verdict:\s*([^*]+?)\s*\*\*/;
 
 // Each run of code (a fenced block, a code span) becomes a placeholder while the markup around it is
 // read and stripped, so an example in code is neither taken for structure nor rewritten. A fenced line
-// is held whole, blank ones too. scanMarkdown does not read indented code blocks, so any line indented
-// four columns is held whole: in a list item that keeps some markup, which costs a few characters,
-// where stripping code would change what it says.
+// is held whole, blank ones too. scanMarkdown does not read indented code blocks or a fence inside a
+// block quote, so any line indented four columns and any quote line is held whole: that keeps some
+// markup in a list item or a quote, which costs a few characters, where stripping code would change
+// what it says.
 function maskCode(text) {
   const lines = text.split('\n');
   const { prose, fenceStart } = scanMarkdown(lines);
   const code = [];
   const hold = (run) => `\u0000${code.push(run) - 1}\u0000`;
   const masked = lines.map((line, i) => {
-    if (fenceStart[i] >= 0 || (/^(?: {4}|\t| {1,3}\t)/.test(line) && line.trim())) return hold(line);
+    if (fenceStart[i] >= 0 || /^ {0,3}>/.test(line) || (/^(?: {4}|\t| {1,3}\t)/.test(line) && line.trim())) return hold(line);
     let out = '';
     let run = '';
     for (let c = 0; c < line.length; c++) {
@@ -115,7 +116,9 @@ export function compactCommentBody(body, rawFile = 'raw-threads.json') {
     .replace(/\n{3,}/g, '\n\n'))
     .trim();
   if (aiReview || text.length <= DIGEST_BODY_LIMIT) return text;
-  return `${text.slice(0, DIGEST_BODY_LIMIT)} [cut: ${text.length - DIGEST_BODY_LIMIT} more characters in ${rawFile}]`;
+  // Never between the two halves of a surrogate pair.
+  const cut = /[\uD800-\uDBFF]/.test(text[DIGEST_BODY_LIMIT - 1]) ? DIGEST_BODY_LIMIT - 1 : DIGEST_BODY_LIMIT;
+  return `${text.slice(0, cut)} [cut: ${text.length - cut} more characters in ${rawFile}]`;
 }
 
 const when = (iso) => (typeof iso === 'string' ? iso.slice(0, 16).replace('T', ' ') : '');
@@ -139,10 +142,10 @@ export function digestGithubThreads({ issueComments = [], reviewComments = [], r
   const kept = reviews.filter((r) => String(r.body ?? '').trim() || ['APPROVED', 'CHANGES_REQUESTED'].includes(r.state)).sort(byTime('submitted_at'));
   out.push('## Reviews', '', ...(kept.length ? kept.flatMap((r) => digestItem('', `${who(r)}, ${r.state ?? 'no state'}, ${when(r.submitted_at)}`, r.body, rawFile)) : ['(none)']));
   const sorted = [...reviewComments].sort(byTime('created_at'));
-  const ids = new Set(sorted.map((c) => c.id));
   const threads = new Map();
   for (const c of sorted) {
-    const root = c.in_reply_to_id && ids.has(c.in_reply_to_id) ? c.in_reply_to_id : c.id;
+    // Replies name their thread's first comment, also after that comment was deleted.
+    const root = c.in_reply_to_id ?? c.id;
     if (!threads.has(root)) threads.set(root, []);
     threads.get(root).push(c);
   }
