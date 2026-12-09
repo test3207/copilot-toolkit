@@ -67,6 +67,7 @@ Template (~25 lines):
 
 ## Test Requirements
 - UT: required at `<test path>` | not required (`<framework reason>`)
+- Main-agent test run: <command, for example the full suite> | none
 - Manual cases (for user):
   | Case | Steps | Expected |
 
@@ -164,6 +165,11 @@ The implementer's returned `Suggested Manual Test Cases` is what the user runs
 locally. The main agent relays it. **Required coverage**: happy paths +
 user-impacting error scenarios + edge cases identified in design phase.
 
+The spec's **Main-agent test run** proves the tree you commit, so run it after the
+last implementer round, once closure validation leaves no fix round to start. A
+fix round after a run makes that run stale, however small its change: run it again
+before the PR step. If it fails, STOP and Surface to user with the first 30 lines.
+
 ---
 
 ## PR
@@ -176,16 +182,22 @@ After user acknowledges the implementation summary:
   something does, do not run it: tell the user the runtime still holds the old
   build. If the build fails (non-zero exit), STOP and Surface to user with the
   first 30 lines.
+- IF the spec names a **Main-agent test run** and its last passing run is not on
+  the tree you are about to stage, run it now (Test above).
 - Generate commit message: when the registry entry states a commit convention (a
   field or prose, for example `<tool>: <imperative>`), the subject follows it;
   otherwise `<type>: <description>` with type feat, fix, refactor, docs, test or
   chore. Append `<provider.commitMessageSuffix(itemId)>` either way: ADO provider
   yields `(WI-12345)`; GitHub provider yields `(#42)`.
+- PR title (`<title>` below): when the registry entry states a PR title convention
+  (a field or prose), follow it; otherwise use the commit subject, suffix included.
+  The provider's `commitMessageSuffix` says how its host's merge uses the title.
 - Stage + commit + push from the main agent (implementer left a clean diff).
 - Create PR (write the description to `tmp/work/<item-id>/pr-description.md` first)
   - For ADO: `node "{toolkit-root}/scripts/ado-rest.mjs" create-pr --org <ado-repo.org> --project <ado-repo.project> --repo-guid <repo-guid> --source <feature-branch> --target <branch> --title="<title>" --body-file tmp/work/<item-id>/pr-description.md` prints `{ id, url }`. Keep the `=` in `--title=`: the script rejects a separate value that starts with `-`. Use `repo-guid` from the registry (not the repo name) and `branch` as the target. ADO caps the description at 4000 characters; the script refuses a longer file rather than truncating it.
   - For GitHub: `gh pr create --repo <github-owner>/<github-repo> --base <branch> --head <feature-branch> --title "<title>" --body-file tmp/work/<item-id>/pr-description.md`; PR body includes `provider.prDescriptionLink(itemId)` (e.g. `Closes #42` for auto-close).
 - **Tracked-item linking**: call provider `linkPR(itemId, prUrl)`. The ADO provider adds an artifact link when the repo and the item share an org, and otherwise falls back to manual cross-paste. GitHub provider relies on the `Closes #<id>` line already in the PR body — no extra call.
+- **Review request**: when the registry entry names reviewers (a `reviewers` field, or prose such as "request a Copilot review"), call provider `requestReview(prId, reviewers)` once the PR exists. If the call fails, tell the user which reviewers are still missing and continue: the PR stands.
 - **PR Description**:
   - IF registry has `pr-template`: read template, copy verbatim, fill placeholders
   - IF no `pr-template`: write a clear description with summary, changes, test info

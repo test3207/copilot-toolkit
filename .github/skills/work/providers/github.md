@@ -87,7 +87,7 @@ GitHub auto-links by writing `Closes #<itemId>` (or `Refs #<itemId>` for non-clo
 
 ### `commitMessageSuffix(itemId)`
 
-Return `(#<itemId>)`. GitHub auto-links `#<n>` references in commit views.
+Return `(#<itemId>)`. GitHub auto-links `#<n>` references in commit views. Keep it in the PR title too: a squash merge can take the PR title as the commit subject (GitHub appends ` (#<pr>)`), and the suffix then stays on the default branch.
 
 ### `prDescriptionLink(itemId)`
 
@@ -98,6 +98,14 @@ Closes #<itemId>
 ```
 
 (Use `Refs #<itemId>` instead if the PR resolves only part of the issue.)
+
+### `requestReview(prId, reviewers)`
+
+```bash
+gh pr edit <prId> --repo <github-owner>/<github-repo> --add-reviewer <reviewer>[,<reviewer>...]
+```
+
+A reviewer is a login, an `<org>/<team>` slug, or `@copilot` for a GitHub Copilot code review. A Copilot request does not show in the REST `requested_reviewers` list; the PR timeline shows it.
 
 ## Labels-as-area-path
 

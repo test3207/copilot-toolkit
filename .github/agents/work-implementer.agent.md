@@ -30,7 +30,8 @@ and follow it for every command you run.
 
 1. **Read** `spec-path`. Treat it as the single source of truth — if the spec is
    ambiguous or contradicts the codebase, STOP and return `blocked` with the question.
-2. **Read** every file in `coding-standards`. **Read** `feature-gating-file` only if
+2. **Read** every file in `coding-standards`, and list each in the summary's
+   `Coding standards read:` line. **Read** `feature-gating-file` only if
    the spec's Feature Gate section is non-empty.
 3. **Work from the spec's Touch Points table**, one row at a time. Every row ends
    up applied as specified, applied differently (listed under Deviations from
@@ -74,6 +75,7 @@ overall: complete | partial | blocked
 - Lint:  PASS / FAIL / N/A
 - UT:    PASS / FAIL / N/A (count: X)
 - Terminal rules: YES / NO / N/A (YES: read `rules/terminal-safety.md` before the first command; NO: ran a command before reading it; N/A: ran no command)
+- Coding standards read: <each `coding-standards` path you read, as given> / NONE GIVEN (a listed path you could not read goes under Deviations from Spec, with the reason)
 
 #### Deviations from Spec
 | Spec item | What I did instead | Reason |

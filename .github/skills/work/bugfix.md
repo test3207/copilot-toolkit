@@ -34,7 +34,8 @@ Steps:
 | Standard | Symptom + repro but root cause not obvious from one read | `work-rca-tracer` |
 | Deep | Cross-layer / data-corruption / race condition / regression of unknown origin | `work-rca-tracer` **+** `work-impact-tracer` in parallel |
 
-When unsure, escalate one level.
+When unsure, escalate one level. A depth the request fixes replaces this table's
+(SKILL.md, Classification is sticky).
 
 ### 2.2 MANDATORY tracer dispatch (Standard + Deep)
 
