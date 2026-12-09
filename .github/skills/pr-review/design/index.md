@@ -29,7 +29,7 @@ Every design finding carries Kind `Design`.
 
 | Severity | When |
 | -------- | ---- |
-| High | Contradicts a documented convention or architecture rule; adds a second mechanism for a job an existing one already does (two sources of truth that will drift); fixes at a layer that leaves the defect open for other callers; introduces a dependency cycle or an inverted layer dependency. A validated High forces Request Changes. |
+| High | Contradicts a documented convention or architecture rule; adds a second mechanism for a job an existing one already does (two sources of truth that will drift), including a parallel test infrastructure and a case added beside an existing registry instead of in it; fixes at a layer that leaves the defect open for other callers; introduces a dependency cycle or an inverted layer dependency. A validated High without `needs-confirm` forces Request Changes. |
 | Medium | Diverges from a dominant peer convention with a recurring cost (hand-built mocks where the repo has fixtures; an evidenced axis that now needs edits in several places); an abstraction with one user that has a concrete cost. |
 | Low | A divergence with a small, one-off cost. |
 | Nit | Do not emit. A preference with no cost goes to "Considered, Not Raised". |
@@ -38,7 +38,7 @@ Every design finding carries Kind `Design`.
 
 ## Convention sources
 
-1. The **Design docs** paths in the dispatch prompt (the registry `design-docs` field), read as given.
+1. The **Design docs** paths in the dispatch prompt (the `design-docs` field of the registry entry or `.github/pr-review.json`), read as given: the repo's own documents arrive as their PR-head copies in the worktree.
 2. With `none registered`: search the worktree for these fixed locations, case-insensitive, and use the ones that exist:
    - `ARCHITECTURE.md`, `docs/ARCHITECTURE.md`, `docs/architecture/**/*.md`, `docs/design/**/*.md`
    - `docs/adr/**/*.md`, `docs/decisions/**/*.md`, `adr/**/*.md`

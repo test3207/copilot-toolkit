@@ -12,7 +12,7 @@ Loaded by the **main agent in workflow Step 8** when assembling TL;DR, Action It
 | Any Bug (potential) at Medium+ on a standard user workflow | Request Changes |
 | Multiple Medium issues | Request Changes (non-blocking) |
 | Any High severity issue | Request Changes |
-| Any validated `Design` finding at High | Request Changes |
+| Any validated `Design` finding at High, without `needs-confirm` | Request Changes |
 | `Design` findings at Medium, any number (they do not count toward "Multiple Medium issues") | Approve with Comments |
 | Missing corner case handling | Request Changes |
 
@@ -40,7 +40,7 @@ THEN verdict = "Request Changes"
      blocking_issues >= 1
 ```
 
-A `Design` finding has no user-workflow repro; its High tier already requires a documented rule broken, a second mechanism for one job, a defect left open for other callers, or a dependency cycle, each anchored in the repo and checked by the validator. A `Design` finding at Medium never forces Request Changes on its own.
+A `Design` finding has no user-workflow repro; instead, its High tier (the Severity table in [design/index.md](design/index.md#severity)) requires a cost anchored in the repo, and the validator checks it. A `Design` finding at Medium never forces Request Changes on its own.
 
 > The author-facing tag this verdict keys off (Kind `Bug` or `Design` + Severity) and its rendering are defined in [tags.md](tags.md). This file owns the verdict thresholds; tags.md owns the tag set.
 
