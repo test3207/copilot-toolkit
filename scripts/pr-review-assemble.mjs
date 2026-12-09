@@ -184,7 +184,7 @@ if (command === 'comment') {
 if (command === 'lint') {
   const file = join(base, 'pr-comment.md');
   if (!existsSync(file)) fail(1, `pr-comment.md not found: ${file} (build it first)`);
-  const lines = readFileSync(file, 'utf8').split('\n');
+  const lines = readFileSync(file, 'utf8').split(/\r\n|\r|\n/);
 
   // Both checks read only the text a host renders as Markdown: fenced code blocks and inline code
   // spans show as literal code, so a link or an auto-link pattern inside them is not one.

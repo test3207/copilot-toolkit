@@ -27,9 +27,10 @@
 //   the item to its end marker.
 //
 // scanMarkdown(lines), for the lines of one document (a trailing \r on a line is fine), returns
-//   prose       the lines with code blanked: '' for each line of a fenced block, fences included; in a
-//               code span, a space for each character but a line break. Offsets and line numbers
-//               still match the source.
+//   prose       '' for each fenced block line, fences included. Elsewhere, HTML comments and code
+//               spans are replaced with spaces, preserving offsets and line breaks.
+//   withCode    the lines with HTML comments masked as in prose, but with code spans and fenced
+//               blocks unchanged, including any literal comment markers inside them.
 //   fenceStart  for each line, the index of the opening fence of the fenced block that holds it, or -1.
 //   blocks      the { first, last } line ranges of the prose blocks, in order. Fenced blocks, and
 //               blank lines outside an HTML block that ends at a marker, belong to none.
@@ -74,27 +75,45 @@ function closingRun(text, from, length, unclosed) {
   return -1;
 }
 
-// Blank each code span in text, keeping line breaks.
-function blankCodeSpans(text) {
+function scanInline(text, state) {
   let out = '';
+  let withCode = '';
   let i = 0;
   const unclosed = new Set();
   while (i < text.length) {
-    if (text[i] === '\\') { out += text.slice(i, i + 2); i += 2; continue; }
-    if (text[i] !== '`') { out += text[i++]; continue; }
+    if (state.comment || text.startsWith('<!--', i)) {
+      const close = text.indexOf('-->', state.comment ? i : i + 4);
+      state.comment = close === -1;
+      const end = state.comment ? text.length : close + 3;
+      const blanks = text.slice(i, end).replace(/[^\r\n]/g, ' ');
+      out += blanks;
+      withCode += blanks;
+      i = end;
+      continue;
+    }
+    if (text[i] !== '`') {
+      const literal = text.slice(i, i + (text[i] === '\\' ? 2 : 1));
+      out += literal;
+      withCode += literal;
+      i += literal.length;
+      continue;
+    }
     let end = i;
     while (text[end] === '`') end++;
     const length = end - i;
     const close = closingRun(text, end, length, unclosed);
-    if (close === -1) { out += text.slice(i, end); i = end; continue; }
+    if (close === -1) { out += text.slice(i, end); withCode += text.slice(i, end); i = end; continue; }
+    withCode += text.slice(i, close + length);
     out += text.slice(i, close + length).replace(/[^\r\n]/g, ' ');
     i = close + length;
   }
-  return out;
+  return { prose: out, withCode };
 }
 
 export function scanMarkdown(lines) {
   const prose = [...lines];
+  const withCode = [...lines];
+  const state = { comment: false };
   const fenceStart = lines.map(() => -1);
   const blocks = [];
   const fences = [];
@@ -103,7 +122,19 @@ export function scanMarkdown(lines) {
   // The end marker of the raw HTML block (types 1 to 5) being read, or null.
   let rawEnd = null;
   const endBlock = () => {
-    if (block) blocks.push(block);
+    if (block) {
+      blocks.push(block);
+      const { first, last } = block;
+      const text = withCode.slice(first, last + 1).join('\n');
+      const table = first === last && tableRow.test(text);
+      const parts = (table ? text.split(/(?<!\\)\|/) : [text]).map((part, i) => {
+        const separator = i === 0 ? '' : state.comment ? ' ' : '|';
+        const scanned = scanInline(part, state);
+        return { prose: separator + scanned.prose, withCode: separator + scanned.withCode };
+      });
+      parts.map((p) => p.prose).join('').split('\n').forEach((value, k) => { prose[first + k] = value; });
+      parts.map((p) => p.withCode).join('').split('\n').forEach((value, k) => { withCode[first + k] = value; });
+    }
     block = null;
     rawEnd = null;
   };
@@ -125,9 +156,24 @@ export function scanMarkdown(lines) {
       }
       return;
     }
+    const oneLine = tableRow.test(line) || oneLineBlock.test(line);
+    const htmlEnd = rawHtmlEnd(line);
     const opener = fenceOpener.exec(line);
+    const continues = block && !opener && !blankLine.test(line) && !oneLine && !htmlEnd
+      && (blockQuote.test(line) ? blockQuote.test(lines[block.first]) : !listItem.test(line) && !htmlBlock.test(line));
+    if (continues) { block.last = index; return; }
+    endBlock();
+    if (state.comment) {
+      const close = line.indexOf('-->');
+      const end = close === -1 ? line.length : close + 3;
+      withCode[index] = prose[index] = line.slice(0, end).replace(/[^\r\n]/g, ' ') + line.slice(end);
+      if (close !== -1) {
+        state.comment = false;
+        if (line.slice(end).trim()) block = { first: index, last: index };
+      }
+      return;
+    }
     if (opener) {
-      endBlock();
       const record = { start: index, last: index, info: line.slice(opener[0].length).trim(), closed: false };
       fences.push(record);
       fence = { run: opener[2], start: index, itemColumn: column(opener[1] ?? ''), record };
@@ -135,22 +181,11 @@ export function scanMarkdown(lines) {
       prose[index] = '';
       return;
     }
-    if (blankLine.test(line)) { endBlock(); return; }
-    const oneLine = tableRow.test(line) || oneLineBlock.test(line);
-    const htmlEnd = rawHtmlEnd(line);
-    const continues = block && !oneLine && !htmlEnd
-      && (blockQuote.test(line) ? blockQuote.test(lines[block.first]) : !listItem.test(line) && !htmlBlock.test(line));
-    if (continues) block.last = index;
-    else { endBlock(); block = { first: index, last: index }; rawEnd = htmlEnd; }
+    if (blankLine.test(line)) return;
+    block = { first: index, last: index };
+    rawEnd = htmlEnd;
     if (oneLine || rawEnd?.test(line)) endBlock();
   });
   endBlock();
-  for (const { first, last } of blocks) {
-    if (first === last && tableRow.test(lines[first])) {
-      prose[first] = lines[first].split(/(?<!\\)\|/).map(blankCodeSpans).join('|');
-    } else {
-      blankCodeSpans(lines.slice(first, last + 1).join('\n')).split('\n').forEach((text, k) => { prose[first + k] = text; });
-    }
-  }
-  return { prose, fenceStart, blocks, fences };
+  return { prose, withCode, fenceStart, blocks, fences };
 }

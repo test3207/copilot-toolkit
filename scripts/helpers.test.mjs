@@ -1396,25 +1396,52 @@ test('lint-links and pr-review-assemble lint find the same links outside code, f
   const expected = [[1, 'a'], [3, 'b'], [4, 'c'], [9, 'd'], [12, 'e'], [16, 'f'], [20, 'g'], [24, 'h'], [27, 'i'], [34, 'k'],
     [42, 'm'], [47, 'n'], [52, 'o'], [54, 'p']];
 
+  const start = lines.length + 1;
+  lines.push(
+    '',
+    'Prose <!-- [hidden](hidden.md) #21 scripts/in-comment.mjs',
+    '~~~',
+    '--> [s](missing-s.md) #22 <!-- #23 -->',
+    '[t](missing-t.md)',
+    'A wrapped `<!-- code',
+    '+',
+    '[example](example.md) #24 scripts/in-span.mjs`',
+    '```md',
+    '<!-- [literal](literal.md) #25 scripts/in-fence.mjs',
+    '```',
+    '<!-- lint-links: allow a planned toolkit path -->',
+    '`scripts/planned.mjs`',
+    '<div>[u](missing-u.md)</div>',
+  );
+  expected.push([start + 3, 's'], [start + 4, 't'], [start + 13, 'u']);
+  const findings = expected.map(([line, name]) => [line, `missing-${name}.md`]);
+  findings.push([start + 7, 'scripts/in-span.mjs'], [start + 9, 'scripts/in-fence.mjs']);
+  findings.sort(([a], [b]) => a - b);
   const doc = path.join(workspace, 'doc.md');
-  fs.writeFileSync(doc, lines.join('\n'));
-  const links = run('lint-links.mjs', [doc]);
-  assert.equal(links.status, 1, links.stderr);
-  assert.deepEqual(links.stdout.trim().split(/\r?\n/), expected.map(([line, name]) => `${doc}:${line}: missing-${name}.md`));
-
   const out = path.join(workspace, 'pr-review', 'r', '1');
   fs.mkdirSync(out, { recursive: true });
-  for (const eol of ['\n', '\r\n']) {
+  const issue = { pattern: '#\\d+', autoLinksTo: 'issue', safeReplacement: '[N]' };
+  fs.writeFileSync(path.join(workspace, 'patterns.json'), JSON.stringify([issue]));
+  for (const eol of ['\n', '\r\n', '\r']) {
+    fs.writeFileSync(doc, lines.join(eol));
+    const links = run('lint-links.mjs', [doc]);
+    assert.equal(links.status, 1, links.stderr);
+    assert.deepEqual(links.stdout.trim().split(/\r?\n/), findings.map(([line, target]) => `${doc}:${line}: ${target}`));
+
     fs.writeFileSync(path.join(out, 'pr-comment.md'), lines.join(eol));
-    const lint = run('pr-review-assemble.mjs', ['lint', '--repo', 'r', '--pr-id', '1'], workspace);
+    const lint = run('pr-review-assemble.mjs', ['lint', '--repo', 'r', '--pr-id', '1', '--patterns', 'patterns.json'], workspace);
     assert.equal(lint.status, 3, lint.stderr);
-    assert.deepEqual(JSON.parse(lint.stdout).relativeLinks.map(({ line }) => line), expected.map(([line]) => line));
+    assert.deepEqual(JSON.parse(lint.stdout), {
+      clean: false,
+      relativeLinks: expected.map(([line]) => ({ line, text: lines[line - 1].trim() })),
+      autoLinks: [{ pattern: issue.pattern, autoLinksTo: 'issue', safe: '[N]', lines: [start + 3] }],
+    });
   }
 });
 
 test('scanMarkdown gives each fenced line its opening fence, each fence its lines and info string, and each prose block its line range', async () => {
   const { scanMarkdown } = await import('./markdown-code.mjs');
-  assert.deepEqual(scanMarkdown([
+  const lines = [
     'A span `a',
     'b` wraps, \\`c` is literal.',
     '<!-- a comment `x -->',
@@ -1422,8 +1449,10 @@ test('scanMarkdown gives each fenced line its opening fence, each fence its line
     '  code',
     '```',
     'still code: the unindented fence ended the item and opened a fence of its own',
-  ]), {
-    prose: ['A span   ', '   wraps, \\`c` is literal.', '<!-- a comment `x -->', '', '', '', ''],
+  ];
+  assert.deepEqual(scanMarkdown(lines), {
+    prose: ['A span   ', '   wraps, \\`c` is literal.', ' '.repeat(lines[2].length), '', '', '', ''],
+    withCode: lines.map((line, i) => i === 2 ? ' '.repeat(line.length) : line),
     fenceStart: [-1, -1, -1, 3, 3, 5, 5],
     blocks: [{ first: 0, last: 1 }, { first: 2, last: 2 }],
     fences: [{ start: 3, last: 4, info: 'js', closed: false }, { start: 5, last: 6, info: '', closed: false }],
