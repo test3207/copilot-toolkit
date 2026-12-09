@@ -101,15 +101,18 @@ function blankCodeSpans(text) {
 }
 
 // A code span can wrap onto the next line of its paragraph, so blank spans per paragraph: a blank line,
-// or a line that starts a list item, heading, table row, quote or HTML tag, starts a new one.
+// or a line that starts a list item, heading, table row, quote or HTML tag, starts a new one. A heading
+// is one line, so the line after it starts a new one too.
 function blankCodeSpansByParagraph(lines) {
   const out = [];
   let paragraph = [];
   const flush = () => { if (paragraph.length) out.push(...blankCodeSpans(paragraph.join('\n')).split('\n')); paragraph = []; };
   for (const ln of lines) {
     if (!ln.trim()) { flush(); out.push(ln); continue; }
-    if (/^\s*(?:[-*+]\s|\d+[.)]\s|#{1,6}\s|[|><])/.test(ln)) flush();
+    const heading = /^\s*#{1,6}(?:\s|$)/.test(ln);
+    if (heading || /^\s*(?:[-*+]\s|\d+[.)]\s|[|><])/.test(ln)) flush();
     paragraph.push(ln);
+    if (heading) flush();
   }
   flush();
   return out;

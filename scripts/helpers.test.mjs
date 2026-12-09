@@ -1289,10 +1289,12 @@ test('pr-review-assemble lint flags relative links only outside inline code and 
     'Escaped backticks are literal: \\`[m](m.md)\\`.',
     '- A list item with a lone ` backtick',
     '- [p](p.md): a span does not run into the next item `',
+    '## A heading with a lone ` backtick',
+    '[q](q.md) after the heading, with another `',
     '```',
     '[l](l.md) in a fence that never closes',
   ]);
   assert.equal(status, 3);
-  assert.deepEqual(report.relativeLinks.map(({ line }) => line), [17, 19, 21, 22, 24]);
+  assert.deepEqual(report.relativeLinks.map(({ line }) => line), [17, 19, 21, 22, 24, 26]);
   assert.equal(report.relativeLinks[3].text, 'Escaped backticks are literal: \\`[m](m.md)\\`.');
 });
