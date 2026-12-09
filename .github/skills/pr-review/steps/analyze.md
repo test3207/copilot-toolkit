@@ -18,7 +18,7 @@ Sourced from [workflow.md](../workflow.md). Step 6 is main-agent inline; Step 7 
      - `.cs -> lang/csharp.md`, `.py -> lang/python.md` once those packs exist (no-op until shipped)
    - **Resolution precedence**: an explicit `anti-pattern-allowlist` from the registry entry / `.github/pr-review.json` wins (registry mode, unchanged); otherwise auto-detect from the diff (derive mode). A mixed-language diff loads every matching pack. An allowlist that names `semantic.md` also loads `dataflow.md`: BAP-13 lived in `semantic.md` before it moved.
    - **Coding-standards list**: resolve the `coding-standards` list (registry entry, or `.github/pr-review.json` in derive mode) into paths as [coding-standards SKILL.md](../../coding-standards/SKILL.md#resolution) says; with no list (or `TODO`), use that file's default list, by the extensions in the diff. Only `pr-quality-checker` reads this list.
-5. **Design docs**: the optional `design-docs` field (registry entry, or `.github/pr-review.json` in derive mode) lists the repo's architecture, decision-record, contributing and testing-guide documents, as paths in the form [coding-standards SKILL.md](../../coding-standards/SKILL.md#the-coding-standards-field) defines for its own field. Resolve them at the PR head, because a PR can edit or add one of them: in each path that lies inside the reviewed repo, replace the leading `{repoContext.path}/` with `{worktreeInfo.worktree}/` (in derive mode `path` is `.`, so put the worktree in front of every path); keep any other path as given. Then expand each `*` in name order, and leave out, and name to the user, a path that does not exist. With no field, `TODO`, or nothing left after resolution, pass `none registered`: `pr-design-reviewer` then searches fixed locations itself. Only `pr-design-reviewer` reads this list.
+5. **Design docs**: the optional `design-docs` field (registry entry, or `.github/pr-review.json` in derive mode) lists the repo's architecture, decision-record, contributing and testing-guide documents, as paths in the form [coding-standards SKILL.md](../../coding-standards/SKILL.md#the-coding-standards-field) defines for its own field. Resolve them at the PR head, because a PR can edit or add one of them. Drop a leading `./` from each path and from `{repoContext.path}`. A path lies inside the reviewed repo when it starts with `{repoContext.path}/`, or, when the repo path is `.` (derive mode), when it starts with neither `../` nor `{toolkit-root}`. Put `{worktreeInfo.worktree}/` in place of that prefix (in front of the path when the repo path is `.`), and keep any other path as given. Then expand each `*` in name order, and leave out, and name to the user, a path that does not exist. With no field, `TODO`, or nothing left after resolution, pass `none registered`: `pr-design-reviewer` then searches fixed locations itself. Only `pr-design-reviewer` reads this list.
 
 Write `pr-review/{repo}/{prId}/sections/10-intent.md`:
 
@@ -33,7 +33,7 @@ Write `pr-review/{repo}/{prId}/sections/10-intent.md`:
 
 **Anti-pattern groups dispatched to subagents**: {list}
 
-**Design docs**: {resolved paths, or "none registered"}
+**Design docs**: {resolved paths without the worktree prefix (this section is posted), or "none registered"}
 ```
 
 Step 6 builds no per-caller or branch-equivalence tables: the subagents build them in Step 7, in their own context.
@@ -74,7 +74,7 @@ Target branch: {targetBranch}
 Changed files: pr-review/{repo}/{prId}/changed-files.txt (paths); patch: pr-review/{repo}/{prId}/diff.txt
 Anti-pattern groups to load: {list of file paths from Step 6 scan}    # 7a, 7b and 7c; omit this line for 7d
 Repo coding-standards: {resolved paths from Step 6}    # 7c only; omit this line for 7a, 7b and 7d
-Design docs: {resolved paths from Step 6, or "none registered"}    # 7d only; omit this line for 7a, 7b and 7c
+Design docs: {resolved paths from Step 6, with the worktree prefix, or "none registered"}    # 7d only; omit this line for 7a, 7b and 7c
 
 Output contract: WRITE full analysis to pr-review/{repo}/{prId}/sections/{file}; RETURN ONLY the compact summary your agent file specifies.
 ```

@@ -50,7 +50,7 @@ Execute in order. Tasks 1 and 2 form your own view before you study the PR's sol
 
 ### 1. Convention sources
 
-Read the design index. Then read the **Design docs** paths, or with `none registered` search the index's fixed locations in the worktree. Note each rule that bears on this change with its `file#line`. If none exists, say so: the peers of Task 2 are then the only yardstick.
+Read the design index. Then read the **Design docs** paths, or with `none registered` search the index's fixed locations in the worktree. A convention document that `changed-files.txt` lists is part of the PR's solution: leave it for Task 3. Note each rule that bears on this change with its `file#line`. If none exists, say so: the peers of Task 2 are then the only yardstick.
 
 ### 2. Reference sketch
 
@@ -61,7 +61,7 @@ Read the design index. Then read the **Design docs** paths, or with `none regist
 
 ### 3. Compare and check
 
-Now read the diff and the **Solution** list in `pr-review/{repo}/{prId}/sections/10-intent.md` (the PR's stated approach). Compare the PR's approach with the sketch; every divergence is a candidate. Then read the catalog and run each check whose "Applies when" matches. Where the PR is better than the sketch, or follows a newer pattern the repo is adopting, say so: that is not a finding.
+Now read the diff and the **Solution** list in `pr-review/{repo}/{prId}/sections/10-intent.md` (the PR's stated approach). If the PR changes a convention document, read it as the PR leaves it and apply the index's rule for such a PR before you compare. Compare the PR's approach with the sketch; every divergence is a candidate. Then read the catalog and run each check whose "Applies when" matches. Where the PR is better than the sketch, or follows a newer pattern the repo is adopting, say so: that is not a finding.
 
 ### 4. Evidence gate
 
