@@ -1569,7 +1569,7 @@ test('lint-recipes reads shell fences with markdown-code.mjs', (context) => {
   const github = path.join(workspace, '.github');
   const recipe = path.join(github, 'recipe.md');
   fs.mkdirSync(github);
-  for (const eol of ['\n', '\r\n']) {
+  for (const eol of ['\n', '\r\n', '\r']) {
     fs.writeFileSync(recipe, lines.join(eol));
     const result = run('lint-recipes.mjs', [github]);
     assert.equal(result.status, 1, result.stdout + result.stderr);

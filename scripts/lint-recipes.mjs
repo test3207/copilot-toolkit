@@ -7,9 +7,9 @@
 // (git --no-pager ..., gh ...) stay inline. Scanned ONLY in recipe files (see isRecipeFile
 // below) so usage-example blocks in documentation outside recipe scope never trip.
 //
-// Fences are read by markdown-code.mjs, with the same rules as the link gates: backtick and
-// tilde fences of any length, also on a list item (- ```pwsh); a fence in a block quote is
-// not read. A fence is checked when the first word of its info string is a shell language.
+// Fences are read by markdown-code.mjs, the reader the link gates share; its header lists the
+// fence rules and what it does not read. A fence is checked when the first word of its info
+// string is a shell language.
 //
 // Opt out an intentional inline block with an HTML comment on the line immediately
 // above the opening fence (for a fence on a list item, above the item's line):
@@ -113,7 +113,7 @@ for (const p of paths) walk(p, files);
 
 for (const file of files) {
   if (!isRecipeFile(file)) continue;
-  const lines = readFileSync(file, 'utf8').split(/\r?\n/);
+  const lines = readFileSync(file, 'utf8').split(/\r\n|\r|\n/);
   for (const { start, last, info, closed } of scanMarkdown(lines).fences) {
     if (!RECIPE_LANGS.has(info.split(/\s+/)[0].toLowerCase())) continue;
     // Opt-out marker must be on the line IMMEDIATELY above the opening fence (strictly adjacent).
