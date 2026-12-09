@@ -113,7 +113,7 @@ Otherwise the finding is non-blocking (Approve / Approve with Comments per
 | ----------------- | ------------------------------ |
 | `confirmed` | keep Severity / Kind; drop a reviewer's `[needs-confirm]` |
 | `upgraded` | recompute Severity / Kind at the higher level the validator sets; drop a reviewer's `[needs-confirm]` |
-| `theoretical` | keep Severity / Kind; drop a reviewer's `[needs-confirm]`; note "triggerable only via unusual input" in the description |
+| `theoretical` | keep Severity / Kind; drop a reviewer's `[needs-confirm]`; note "triggerable only via unusual input" in the description. A `Design` finding instead drops to `[Low]` with the note "cost only if the repo grows" |
 | `refuted` | drop from Action Items, or demote to `[Nit]` without `[needs-confirm]`; state the resolving fact |
 | `unverifiable` | add (or keep) Confidence `[needs-confirm]`; keep Severity / Kind unless the validator raised them; add the "triggerable only via unusual input" note when the verdict line carries it |
 

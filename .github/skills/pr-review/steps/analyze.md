@@ -18,7 +18,7 @@ Sourced from [workflow.md](../workflow.md). Step 6 is main-agent inline; Step 7 
      - `.cs -> lang/csharp.md`, `.py -> lang/python.md` once those packs exist (no-op until shipped)
    - **Resolution precedence**: an explicit `anti-pattern-allowlist` from the registry entry / `.github/pr-review.json` wins (registry mode, unchanged); otherwise auto-detect from the diff (derive mode). A mixed-language diff loads every matching pack. An allowlist that names `semantic.md` also loads `dataflow.md`: BAP-13 lived in `semantic.md` before it moved.
    - **Coding-standards list**: resolve the `coding-standards` list (registry entry, or `.github/pr-review.json` in derive mode) into paths as [coding-standards SKILL.md](../../coding-standards/SKILL.md#resolution) says; with no list (or `TODO`), use that file's default list, by the extensions in the diff. Only `pr-quality-checker` reads this list.
-5. **Design docs**: the registry entry's optional `design-docs` field lists the repo's architecture, decision-record, contributing and testing-guide documents, in the path form of the `coding-standards` field (relative to the workspace root, `*` allowed). Expand each `*` in name order and leave out, and name to the user, a path that does not exist. With no registry entry (derive mode), no field, `TODO`, or nothing left after resolution, pass `none registered`: `pr-design-reviewer` then searches fixed locations itself. Only `pr-design-reviewer` reads this list.
+5. **Design docs**: the optional `design-docs` field (registry entry, or `.github/pr-review.json` in derive mode) lists the repo's architecture, decision-record, contributing and testing-guide documents, as paths in the form [coding-standards SKILL.md](../../coding-standards/SKILL.md#the-coding-standards-field) defines for its own field. Resolve them at the PR head, because a PR can edit or add one of them: in each path that lies inside the reviewed repo, replace the leading `{repoContext.path}/` with `{worktreeInfo.worktree}/` (in derive mode `path` is `.`, so put the worktree in front of every path); keep any other path as given. Then expand each `*` in name order, and leave out, and name to the user, a path that does not exist. With no field, `TODO`, or nothing left after resolution, pass `none registered`: `pr-design-reviewer` then searches fixed locations itself. Only `pr-design-reviewer` reads this list.
 
 Write `pr-review/{repo}/{prId}/sections/10-intent.md`:
 
@@ -66,12 +66,12 @@ repo: {repo}
 fileLinkTemplate: {fileLinkTemplate from Step 5}
 repoFileLinkTemplate: {repoFileLinkTemplate from Step 5}
 forbiddenAutoLinkPatterns: {forbiddenAutoLinkPatterns from Step 5}
-Intent: {one-line from Step 6}
+Intent: {one-line from Step 6}    # 7d: the problem and expected behavior only, without the PR's solution
 Change Type: {Step 6}
 Repo path: {worktreeInfo.worktree}    # forward verbatim from Step 3; never rebuild it from {repo}/{prId} (the leaf name is unique per run)
 Search glob: {worktreeInfo.searchGlob}    # forward verbatim from Step 3
 Target branch: {targetBranch}
-Changed files: see pr-review/{repo}/{prId}/diff.txt
+Changed files: pr-review/{repo}/{prId}/changed-files.txt (paths); patch: pr-review/{repo}/{prId}/diff.txt
 Anti-pattern groups to load: {list of file paths from Step 6 scan}    # 7a, 7b and 7c; omit this line for 7d
 Repo coding-standards: {resolved paths from Step 6}    # 7c only; omit this line for 7a, 7b and 7d
 Design docs: {resolved paths from Step 6, or "none registered"}    # 7d only; omit this line for 7a, 7b and 7c

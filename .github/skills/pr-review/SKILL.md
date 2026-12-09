@@ -25,7 +25,7 @@ When NOT to use it:
 - `toolkit-root` — the toolkit runtime directory resolved in Step 0. The skill threads this value to every subagent so each one can locate its `{toolkit-root}/skills/pr-review/...` references at runtime.
 - `prId` — numeric PR id.
 - `repo` — repo name (from the matched registry entry in registry mode, or `repoName` from the derived git remote in derive mode).
-- `repoContext` — identical shape in both modes: `path`, `targetBranch`, `pr-platform`, `repo-guid` (if ADO), coding-standards list (registry list or `.github/pr-review.json`, else language-autodetected; resolved to paths in [steps/analyze.md](./steps/analyze.md) Step 6), anti-pattern allowlist, design-docs list (registry mode only; derive mode searches fixed locations instead; resolved in the same Step 6).
+- `repoContext` — identical shape in both modes: `path`, `targetBranch`, `pr-platform`, `repo-guid` (if ADO), coding-standards list (registry list or `.github/pr-review.json`, else language-autodetected; resolved to paths in [steps/analyze.md](./steps/analyze.md) Step 6), anti-pattern allowlist, design-docs list (registry list or `.github/pr-review.json`, else `none registered`; resolved against the PR-head worktree in the same Step 6).
 - `post-mode` — `confirm` (default) | `auto` | `skip`, via `scripts/pr-review-config.mjs`; gates Step 9.2. See [Machine-local `.github/pr-review.local/`](#machine-local-githubpr-reviewlocal).
 - `prior-comments` — `read` (default) | `ignore` (clean mode, `--clean`), via the same script; gates Step 2. Use `ignore` on a heavily iterated PR whose comment history would crowd the context. `--with-comments` reads the comments for one run when `config.json` says `ignore`.
 
@@ -75,6 +75,7 @@ A consumer-owned file at the **reviewed repo's** root, used only in derive mode 
   "target-branch": "main",          // override; normally taken from the PR object
   "coding-standards": ["{toolkit-root}/skills/coding-standards/common.md", ".github/copilot-instructions.md"],  // paths; override language autodetect
   "anti-pattern-allowlist": ["semantic.md", "control-flow.md"],  // restrict groups (naming semantic.md also loads dataflow.md)
+  "design-docs": ["./ARCHITECTURE.md", "docs/adr/*.md"],  // paths; the design reviewer's conventions (else it searches fixed locations)
   "pr-template": ".github/pull_request_template.md",   // enable template checks
   "worktree": {                     // OPT-IN worktree enrichment (TRUSTED repos only; default OFF)
     "submodules": false,            // false | true | "recursive" — `git submodule update --init [--recursive]` in the worktree
@@ -83,7 +84,7 @@ A consumer-owned file at the **reviewed repo's** root, used only in derive mode 
 }
 ```
 
-Any present field augments/overrides the corresponding derived value. The schema mirrors the registry entry keys so registry mode and derive mode stay interchangeable, with one exception: `design-docs` is a registry field only. Without a registry entry, `pr-design-reviewer` looks for the repo's design documents in fixed locations.
+Any present field augments/overrides the corresponding derived value. The schema mirrors the registry entry keys so registry mode and derive mode stay interchangeable.
 
 **The `worktree` block is the one exception to "registry mode ignores this file".** It is L3-owned (the repo knows its own build), so its precedence is **reviewed-repo `.github/pr-review.json` > registry entry `worktree` > default OFF** — even in registry mode. Step 3's `scripts/pr-review-worktree.mjs` reads it from the **base checkout** (never the PR source branch), so a malicious PR cannot inject `setup` commands. Enable it **only for repos you trust**: `submodules` exercises the recursive-clone RCE surface (CVE-2018-11235) and `setup` runs arbitrary shell (postinstall RCE). Any enrichment failure degrades to a non-blocking warning; when nothing is configured in plugin mode the script emits a one-line hint the main agent surfaces once.
 
