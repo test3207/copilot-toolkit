@@ -3,14 +3,14 @@
 //
 // Two kinds of reference are checked in *.md files:
 //   - Markdown links and images, [text](target), and reference definitions, [label]: target,
-//     outside code spans and fenced blocks (scripts/markdown-code.mjs finds them, for
-//     pr-review-assemble.mjs too). The target resolves relative to the document; URLs and
+//     in the prose returned by scripts/markdown-code.mjs, which excludes HTML comments, code
+//     spans and fenced blocks. The target resolves relative to the document; URLs and
 //     in-page anchors are skipped, and a #fragment is dropped before the check. When the document
 //     itself ships (install/runtime.mjs), the link must also land on a shipped file from the
 //     document's place in the built runtime. A fragment (.github/fragments/, written by the build
 //     into files in other directories) may hold no relative link at all.
-//   - Toolkit paths, wherever they appear (prose, code spans, fenced blocks), in the spellings
-//     recipes use:
+//   - Toolkit paths anywhere in the original source, including HTML comments and code.
+//     Recognized spellings:
 //       {toolkit-root}/<path>          the built runtime: <path> must be shipped (install/runtime.mjs);
 //       <toolkit-root>/<path>          the same, as the consumer template spells it
 //       .copilot-toolkit/build/<path>  the same runtime, as mounted in a consumer
@@ -21,8 +21,8 @@
 //     consumer's own .github/pr-review.json or a skill-relative providers/ado.md, are not checked:
 //     they name files outside this tree or rely on the reader's directory.
 //
-// Opt out an intentional reference with an HTML comment on the line immediately above it; above an
-// opening fence, the comment covers the whole fenced block (as in lint-recipes):
+// Allow directives are read from the original lines. Put the comment immediately above a reference
+// to skip it, or above an opening fence to skip the whole fenced block (as in lint-recipes):
 //   <!-- lint-links: allow <reason> -->
 //
 // Usage:
@@ -137,8 +137,8 @@ function checkLinkTarget(file, lineNumber, target) {
   else if (!runtimeLinkResolves(file, rel)) report(file, lineNumber, `${target} (not in the built runtime)`);
 }
 
-// A link can wrap, so links are matched per block, in its prose: code spans there are blanked in
-// place, so offsets still map to line numbers.
+// A link can wrap, so links are matched per block, in its prose: code spans and HTML comments are
+// blanked in place, so offsets still map to line numbers.
 function checkBlock(file, first, prose, allowed) {
   const lineAt = (offset) => first + (prose.slice(0, offset).match(/\n/g)?.length ?? 0);
   const linksIn = (text, offset) => {

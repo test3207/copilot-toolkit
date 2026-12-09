@@ -15,7 +15,7 @@
 //   init    --repo <name> --pr-id <id>                          # Step 5: create + clean sections/, drop earlier outputs
 //   review  --repo <name> --pr-id <id>                          # Step 9.1: concat sections/*.md -> review.md
 //   comment --repo <name> --pr-id <id> --meta <json-file>       # provider: build curated pr-comment.md
-//   lint    --repo <name> --pr-id <id> [--patterns <json-file>] # Step 9.1b: HARD GATE before posting
+//   lint    --repo <name> --pr-id <id> [--patterns <json-file>] # Step 9.1b: check prose outside code and HTML comments
 //
 // --meta json:     { "model": "...",                         // "" or absent = no model named; the header drops the parentheses
 //                    "tool": "pr-review", "version": "vX.Y.Z",
@@ -184,24 +184,22 @@ if (command === 'comment') {
 if (command === 'lint') {
   const file = join(base, 'pr-comment.md');
   if (!existsSync(file)) fail(1, `pr-comment.md not found: ${file} (build it first)`);
-  const lines = readFileSync(file, 'utf8').split('\n');
+  const lines = readFileSync(file, 'utf8').split(/\r\n|\r|\n/);
 
-  // Both checks read only the text a host renders as Markdown: fenced code blocks and inline code
-  // spans show as literal code, so a link or an auto-link pattern inside them is not one.
-  // markdown-code.mjs finds them, for lint-links.mjs too.
-  const outsideCode = scanMarkdown(lines).prose;
+  // Both checks skip fenced code blocks, inline code spans and HTML comments.
+  const visibleProse = scanMarkdown(lines).prose;
 
   // Check 1: any markdown link whose target is not an absolute URL / anchor is a workspace-relative
   // path -- forbidden in the posted comment (it would 404 or leak a local path).
   const relRe = /\]\((?!https?:|mailto:|#)/;
   const relativeLinks = [];
-  outsideCode.forEach((ln, i) => { if (relRe.test(ln)) relativeLinks.push({ line: i + 1, text: lines[i].trim() }); });
+  visibleProse.forEach((ln, i) => { if (relRe.test(ln)) relativeLinks.push({ line: i + 1, text: lines[i].trim() }); });
 
   // Check 2: each provider forbiddenAutoLinkPatterns entry (regex that a host would auto-link), matched
   // against the text a host would auto-link: also not inside a Markdown link or a URL. Those are the
   // providers' safe replacements, and a file permalink embeds the head commit SHA, so matching whole
   // lines fails every review that links a file.
-  const visible = outsideCode.map((ln) => ln
+  const visible = visibleProse.map((ln) => ln
     .replace(/!?\[[^\]]*\]\([^)\s]*(?:\s+"[^"]*")?\)/g, ' ')
     .replace(/<(?:https?|mailto):[^>\s]*>/g, ' ')
     .replace(/\bhttps?:\/\/[^\s)>\]]+/g, ' '));

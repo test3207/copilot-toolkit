@@ -1396,25 +1396,90 @@ test('lint-links and pr-review-assemble lint find the same links outside code, f
   const expected = [[1, 'a'], [3, 'b'], [4, 'c'], [9, 'd'], [12, 'e'], [16, 'f'], [20, 'g'], [24, 'h'], [27, 'i'], [34, 'k'],
     [42, 'm'], [47, 'n'], [52, 'o'], [54, 'p']];
 
+  const issues = [];
+  const paths = [];
+  function add(text, link, issue = false, rawPath) {
+    const line = lines.push(text);
+    if (link) expected.push([line, link]);
+    if (issue) issues.push(line);
+    if (rawPath) paths.push([line, rawPath]);
+  }
+  add('');
+  add('Prose <!-- [s](missing-s.md) #21', 's', true);
+  add('~~~');
+  add('--> [fenced](fenced.md) #22');
+  add('~~~');
+  add('Prose <!-- [t](missing-t.md) #23', 't', true);
+  add('');
+  add('--> [u](missing-u.md) #24', 'u', true);
+  add('Unclosed <!-- [v](missing-v.md) #25', 'v', true);
+  add('## --> [w](missing-w.md) #26', 'w', true);
+  add('| Left | Right |');
+  add('| --- | --- |');
+  add('| <!-- [x](missing-x.md) | #27 --> |', 'x', true);
+  add('| <!-- #28 | [y](missing-y.md) |', 'y', true);
+  add('| --> [z](missing-z.md) | right |', 'z');
+  add('<!-- block #29 scripts/in-comment.mjs', null, false, 'scripts/in-comment.mjs');
+  add('~~~');
+  add('--> [suffix](missing-suffix.md) #30 <!-- #31 -->', 'suffix', true);
+  add('A multiline inline <!-- #32');
+  add('[hidden](hidden.md) --> [after](missing-after.md)', 'after');
+  add('A wrapped `<!-- code');
+  add('+');
+  add('[example](example.md) #33 scripts/in-span.mjs`', null, false, 'scripts/in-span.mjs');
+  add('```md');
+  add('<!-- [literal](literal.md) #34 scripts/in-fence.mjs', null, false, 'scripts/in-fence.mjs');
+  add('```');
+  add('<!-- lint-links: allow a planned toolkit path -->');
+  add('`scripts/planned.mjs`');
+  add('<div title="<!--">[attr](missing-attr.md) #35</div> -->', 'attr', true);
+  add('[safe](https://example.com "<!--") [title](missing-title.md) #36 -->', 'title', true);
+  add('[safe](https://example.com/x<!--y) [untitled](missing-untitled.md) #40 -->', 'untitled', true);
+  add('Text ](https://example.com/<!--) [hidden](missing.md) #41 -->');
+  add('\\[escaped](https://example.com/<!--) [hidden](missing.md) #42 -->');
+  add('`[` <!-- [ --> ](https://example.com/`) [in code](missing.md) #43`');
+  add('[closed] ](https://example.com/<!--) [hidden](missing.md) #44 -->');
+  add('| [ | ](https://example.com/<!--) [hidden](missing.md) #45 --> |');
+  add('[previous block');
+  add('');
+  add('](https://example.com/<!--) [hidden](missing.md) #46 -->');
+  add('[outer [inner] label](https://example.com/<!--) [nested](missing-nested.md) #47 -->', 'nested', true);
+  for (const short of ['<!-->', '<!--->']) {
+    add(`${short} [short](missing-short.md) #37`, 'short', true);
+    add(`Inline ${short} [inline](missing-inline.md) #38`, 'inline', true);
+  }
+  add('<!-- unfinished block');
+  add('');
+  add('```');
+  add('[still hidden](hidden.md) #39');
+  const findings = expected.map(([line, name]) => [line, `missing-${name}.md`]);
+  findings.push(...paths);
+  findings.sort(([a], [b]) => a - b);
   const doc = path.join(workspace, 'doc.md');
-  fs.writeFileSync(doc, lines.join('\n'));
-  const links = run('lint-links.mjs', [doc]);
-  assert.equal(links.status, 1, links.stderr);
-  assert.deepEqual(links.stdout.trim().split(/\r?\n/), expected.map(([line, name]) => `${doc}:${line}: missing-${name}.md`));
-
   const out = path.join(workspace, 'pr-review', 'r', '1');
   fs.mkdirSync(out, { recursive: true });
-  for (const eol of ['\n', '\r\n']) {
+  const issue = { pattern: '#\\d+', autoLinksTo: 'issue', safeReplacement: '[N]' };
+  fs.writeFileSync(path.join(workspace, 'patterns.json'), JSON.stringify([issue]));
+  for (const eol of ['\n', '\r\n', '\r']) {
+    fs.writeFileSync(doc, lines.join(eol));
+    const links = run('lint-links.mjs', [doc]);
+    assert.equal(links.status, 1, links.stderr);
+    assert.deepEqual(links.stdout.trim().split(/\r?\n/), findings.map(([line, target]) => `${doc}:${line}: ${target}`));
+
     fs.writeFileSync(path.join(out, 'pr-comment.md'), lines.join(eol));
-    const lint = run('pr-review-assemble.mjs', ['lint', '--repo', 'r', '--pr-id', '1'], workspace);
+    const lint = run('pr-review-assemble.mjs', ['lint', '--repo', 'r', '--pr-id', '1', '--patterns', 'patterns.json'], workspace);
     assert.equal(lint.status, 3, lint.stderr);
-    assert.deepEqual(JSON.parse(lint.stdout).relativeLinks.map(({ line }) => line), expected.map(([line]) => line));
+    assert.deepEqual(JSON.parse(lint.stdout), {
+      clean: false,
+      relativeLinks: expected.map(([line]) => ({ line, text: lines[line - 1].trim() })),
+      autoLinks: [{ pattern: issue.pattern, autoLinksTo: 'issue', safe: '[N]', lines: issues }],
+    });
   }
 });
 
 test('scanMarkdown gives each fenced line its opening fence, each fence its lines and info string, and each prose block its line range', async () => {
   const { scanMarkdown } = await import('./markdown-code.mjs');
-  assert.deepEqual(scanMarkdown([
+  const lines = [
     'A span `a',
     'b` wraps, \\`c` is literal.',
     '<!-- a comment `x -->',
@@ -1422,8 +1487,9 @@ test('scanMarkdown gives each fenced line its opening fence, each fence its line
     '  code',
     '```',
     'still code: the unindented fence ended the item and opened a fence of its own',
-  ]), {
-    prose: ['A span   ', '   wraps, \\`c` is literal.', '<!-- a comment `x -->', '', '', '', ''],
+  ];
+  assert.deepEqual(scanMarkdown(lines), {
+    prose: ['A span   ', '   wraps, \\`c` is literal.', ' '.repeat(lines[2].length), '', '', '', ''],
     fenceStart: [-1, -1, -1, 3, 3, 5, 5],
     blocks: [{ first: 0, last: 1 }, { first: 2, last: 2 }],
     fences: [{ start: 3, last: 4, info: 'js', closed: false }, { start: 5, last: 6, info: '', closed: false }],
@@ -1647,10 +1713,13 @@ test('get-threads --digest keeps who said what, cuts an earlier AI Code Review t
     reviews: [
       { user: user('author'), state: 'COMMENTED', body: '', submitted_at: '2026-01-01T10:30:00Z' },
       { user: user('peer'), state: 'APPROVED', body: '', submitted_at: '2026-01-01T13:00:00Z' },
+      { user: user('peer'), state: 'COMMENTED', submitted_at: '2026-01-01T14:00:00Z',
+        body: `Before<!-- ${'x'.repeat(DIGEST_BODY_LIMIT)} --> after \`<!-- inline -->\`.\n\n~~~html\n<!-- fenced -->\n~~~` },
     ],
   });
   const has = (block) => assert.ok(digest.includes(block), `missing:\n${block}\n--- in:\n${digest}`);
-  has('## Reviews\n\n- peer, APPROVED, 2026-01-01 13:00\n\n## File comment threads');
+  has(['## Reviews', '', '- peer, APPROVED, 2026-01-01 13:00', '- peer, COMMENTED, 2026-01-01 14:00:',
+    '  Before after `<!-- inline -->`.', '', '  ~~~html', '  <!-- fenced -->', '  ~~~', '', '## File comment threads'].join('\n'));
   has(['- a.mjs:3', '  - Copilot (bot), 2026-01-01 10:00:', '    See the doc.', '  - author, 2026-01-01 11:00:', `    ${reply.split('\n')[0]}`, '',
     '    ```md', '    ## AI Code Review', '', '', '    <details>', '    ```', '', '        return "<strong>[v](v.md)</strong>";', '', '    > ```html', '    > <b>[q](q.md)</b>', '    > ```'].join('\n'));
   has(['- b.md (file comment)', '  - author, 2026-01-01 12:00:', '    Earlier AI Code Review (GitHub Copilot (m) | pr-review v9), verdict: Approve with Comments.',
