@@ -1396,26 +1396,54 @@ test('lint-links and pr-review-assemble lint find the same links outside code, f
   const expected = [[1, 'a'], [3, 'b'], [4, 'c'], [9, 'd'], [12, 'e'], [16, 'f'], [20, 'g'], [24, 'h'], [27, 'i'], [34, 'k'],
     [42, 'm'], [47, 'n'], [52, 'o'], [54, 'p']];
 
-  const start = lines.length + 1;
-  lines.push(
-    '',
-    'Prose <!-- [hidden](hidden.md) #21 scripts/in-comment.mjs',
-    '~~~',
-    '--> [s](missing-s.md) #22 <!-- #23 -->',
-    '[t](missing-t.md)',
-    'A wrapped `<!-- code',
-    '+',
-    '[example](example.md) #24 scripts/in-span.mjs`',
-    '```md',
-    '<!-- [literal](literal.md) #25 scripts/in-fence.mjs',
-    '```',
-    '<!-- lint-links: allow a planned toolkit path -->',
-    '`scripts/planned.mjs`',
-    '<div>[u](missing-u.md)</div>',
-  );
-  expected.push([start + 3, 's'], [start + 4, 't'], [start + 13, 'u']);
+  const issues = [];
+  const paths = [];
+  function add(text, link, issue = false, rawPath) {
+    const line = lines.push(text);
+    if (link) expected.push([line, link]);
+    if (issue) issues.push(line);
+    if (rawPath) paths.push([line, rawPath]);
+  }
+  add('');
+  add('Prose <!-- [s](missing-s.md) #21', 's', true);
+  add('~~~');
+  add('--> [fenced](fenced.md) #22');
+  add('~~~');
+  add('Prose <!-- [t](missing-t.md) #23', 't', true);
+  add('');
+  add('--> [u](missing-u.md) #24', 'u', true);
+  add('Unclosed <!-- [v](missing-v.md) #25', 'v', true);
+  add('## --> [w](missing-w.md) #26', 'w', true);
+  add('| Left | Right |');
+  add('| --- | --- |');
+  add('| <!-- [x](missing-x.md) | #27 --> |', 'x', true);
+  add('| <!-- #28 | [y](missing-y.md) |', 'y', true);
+  add('| --> [z](missing-z.md) | right |', 'z');
+  add('<!-- block #29 scripts/in-comment.mjs', null, false, 'scripts/in-comment.mjs');
+  add('~~~');
+  add('--> [suffix](missing-suffix.md) #30 <!-- #31 -->', 'suffix', true);
+  add('A multiline inline <!-- #32');
+  add('[hidden](hidden.md) --> [after](missing-after.md)', 'after');
+  add('A wrapped `<!-- code');
+  add('+');
+  add('[example](example.md) #33 scripts/in-span.mjs`', null, false, 'scripts/in-span.mjs');
+  add('```md');
+  add('<!-- [literal](literal.md) #34 scripts/in-fence.mjs', null, false, 'scripts/in-fence.mjs');
+  add('```');
+  add('<!-- lint-links: allow a planned toolkit path -->');
+  add('`scripts/planned.mjs`');
+  add('<div title="<!--">[attr](missing-attr.md) #35</div> -->', 'attr', true);
+  add('[safe](https://example.com "<!--") [title](missing-title.md) #36 -->', 'title', true);
+  for (const short of ['<!-->', '<!--->']) {
+    add(`${short} [short](missing-short.md) #37`, 'short', true);
+    add(`Inline ${short} [inline](missing-inline.md) #38`, 'inline', true);
+  }
+  add('<!-- unfinished block');
+  add('');
+  add('```');
+  add('[still hidden](hidden.md) #39');
   const findings = expected.map(([line, name]) => [line, `missing-${name}.md`]);
-  findings.push([start + 7, 'scripts/in-span.mjs'], [start + 9, 'scripts/in-fence.mjs']);
+  findings.push(...paths);
   findings.sort(([a], [b]) => a - b);
   const doc = path.join(workspace, 'doc.md');
   const out = path.join(workspace, 'pr-review', 'r', '1');
@@ -1434,7 +1462,7 @@ test('lint-links and pr-review-assemble lint find the same links outside code, f
     assert.deepEqual(JSON.parse(lint.stdout), {
       clean: false,
       relativeLinks: expected.map(([line]) => ({ line, text: lines[line - 1].trim() })),
-      autoLinks: [{ pattern: issue.pattern, autoLinksTo: 'issue', safe: '[N]', lines: [start + 3] }],
+      autoLinks: [{ pattern: issue.pattern, autoLinksTo: 'issue', safe: '[N]', lines: issues }],
     });
   }
 });
@@ -1452,7 +1480,6 @@ test('scanMarkdown gives each fenced line its opening fence, each fence its line
   ];
   assert.deepEqual(scanMarkdown(lines), {
     prose: ['A span   ', '   wraps, \\`c` is literal.', ' '.repeat(lines[2].length), '', '', '', ''],
-    withCode: lines.map((line, i) => i === 2 ? ' '.repeat(line.length) : line),
     fenceStart: [-1, -1, -1, 3, 3, 5, 5],
     blocks: [{ first: 0, last: 1 }, { first: 2, last: 2 }],
     fences: [{ start: 3, last: 4, info: 'js', closed: false }, { start: 5, last: 6, info: '', closed: false }],

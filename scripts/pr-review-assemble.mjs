@@ -15,7 +15,7 @@
 //   init    --repo <name> --pr-id <id>                          # Step 5: create + clean sections/, drop earlier outputs
 //   review  --repo <name> --pr-id <id>                          # Step 9.1: concat sections/*.md -> review.md
 //   comment --repo <name> --pr-id <id> --meta <json-file>       # provider: build curated pr-comment.md
-//   lint    --repo <name> --pr-id <id> [--patterns <json-file>] # Step 9.1b: HARD GATE before posting
+//   lint    --repo <name> --pr-id <id> [--patterns <json-file>] # Step 9.1b: check prose outside code and HTML comments
 //
 // --meta json:     { "model": "...",                         // "" or absent = no model named; the header drops the parentheses
 //                    "tool": "pr-review", "version": "vX.Y.Z",
@@ -186,9 +186,7 @@ if (command === 'lint') {
   if (!existsSync(file)) fail(1, `pr-comment.md not found: ${file} (build it first)`);
   const lines = readFileSync(file, 'utf8').split(/\r\n|\r|\n/);
 
-  // Both checks read only the text a host renders as Markdown: fenced code blocks and inline code
-  // spans show as literal code, so a link or an auto-link pattern inside them is not one.
-  // markdown-code.mjs finds them, for lint-links.mjs too.
+  // Both checks skip fenced code blocks, inline code spans and HTML comments.
   const outsideCode = scanMarkdown(lines).prose;
 
   // Check 1: any markdown link whose target is not an absolute URL / anchor is a workspace-relative

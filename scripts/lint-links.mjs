@@ -9,8 +9,8 @@
 //     itself ships (install/runtime.mjs), the link must also land on a shipped file from the
 //     document's place in the built runtime. A fragment (.github/fragments/, written by the build
 //     into files in other directories) may hold no relative link at all.
-//   - Toolkit paths in the scanner's withCode lines: HTML comments are masked, but paths in
-//     code spans and fenced blocks are checked. Recognized spellings:
+//   - Toolkit paths anywhere in the original source, including HTML comments and code.
+//     Recognized spellings:
 //       {toolkit-root}/<path>          the built runtime: <path> must be shipped (install/runtime.mjs);
 //       <toolkit-root>/<path>          the same, as the consumer template spells it
 //       .copilot-toolkit/build/<path>  the same runtime, as mounted in a consumer
@@ -178,7 +178,7 @@ function checkToolkitPaths(file, line, lineNumber) {
 
 for (const file of files) {
   const lines = readFileSync(file, 'utf8').split(/\r\n|\r|\n/);
-  const { prose, withCode, fenceStart, blocks } = scanMarkdown(lines);
+  const { prose, fenceStart, blocks } = scanMarkdown(lines);
   const marked = (index) => index > 0 && allowMarker.test(lines[index - 1]);
   const allowed = new Set();
   lines.forEach((_, index) => {
@@ -186,7 +186,7 @@ for (const file of files) {
     if (marked(index) || (fenceStart[index] !== -1 && marked(fenceStart[index]))) allowed.add(index);
   });
   for (const { first, last } of blocks) checkBlock(file, first, prose.slice(first, last + 1).join('\n'), allowed);
-  withCode.forEach((line, index) => {
+  lines.forEach((line, index) => {
     if (!allowed.has(index)) checkToolkitPaths(file, line, index + 1);
   });
   flushFindings();
