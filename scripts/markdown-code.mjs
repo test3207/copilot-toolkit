@@ -19,8 +19,9 @@
 //     <![CDATA[) runs to the line that holds it, blank and fence lines included. An ATX heading,
 //     setext underline, thematic break or table row is a block of one line; GitHub splits a table
 //     row at each unescaped pipe before it reads code spans, so each cell is read alone.
-//   Not read: indented code blocks, a fence inside a block quote, the blocks inside a quote, table rows
-//   without a leading pipe, and a fence opened on a later line of a list item that never closes.
+//   Not read: indented code blocks, a fence inside a block quote, the blocks inside a quote or inside an
+//   HTML block that ends at a blank line (<details>), table rows without a leading pipe, and a fence
+//   opened on a later line of a list item that never closes.
 //
 // scanMarkdown(lines), for the lines of one document (a trailing \r on a line is fine), returns
 //   prose       the lines with code blanked: '' for each line of a fenced block, fences included; in a
