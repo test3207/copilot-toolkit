@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-// pr-review-worktree.mjs -- deterministic worktree setup/cleanup for pr-review Step 3/4.
+// pr-review-worktree.mjs -- deterministic worktree glue for pr-review: setup (Steps 3-4), resolve-paths
+// (Step 6) and cleanup (Step 9.3).
 //
 // Creates an isolated, SEARCHABLE git worktree of the PR source branch so a review never
 // mutates the user's working tree and parallel reviews of DIFFERENT PRs don't collide.
@@ -58,13 +59,15 @@
 //     leaked?: [{ path, error, hidden: boolean }], errors?: [{ path, error }], hint?: string }
 // stdout (resolve-paths) = one JSON object, entries in order, each `*` expanded in name order:
 //   { resolved: [{ entry, path, listed, from: "worktree"|"workspace"|"toolkit" }], missing: string[] }
-//   `path` is what a reader opens (absolute for a worktree file); `listed` is the entry's own form, for posting.
+//   `path` is what a reader opens (absolute for a worktree file); `listed` is the entry normalized and expanded,
+//   workspace-relative when it lies in the workspace (a toolkit path keeps {toolkit-root}), for posting.
+// Every path on stdout uses `/` separators, also on Windows, the form the docs and the list entries use.
 // Exit: 0 = ok; 1 = usage/precondition error; 2 = git setup failure (worktree unavailable / fetch / add).
 
 import { execFileSync, execSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { mkdirSync, writeFileSync, readFileSync, existsSync, rmSync, rmdirSync, readdirSync, statSync } from 'node:fs';
-import { basename, isAbsolute, parse, posix, resolve, relative } from 'node:path';
+import { basename, isAbsolute, parse, posix, resolve, relative, sep } from 'node:path';
 import { parseCli, UsageError } from './cli-args.mjs';
 
 // Lower bound: the longest review plus any enrichment build it runs. A leftover is harmless once
@@ -75,6 +78,11 @@ const LEGACY_LEAF_NAME_RE = /^worktree(-\d+)?$/;
 const LEAF_NAME_ATTEMPTS = 5;
 const DELETE_RETRIES = 5;
 const DELETE_RETRY_MS = 200;
+// Windows file names are case-insensitive: entry matching, globbing and git pathspecs fold case there.
+const FOLD_CASE = process.platform === 'win32';
+
+// A native path in the `/` form of every path on stdout.
+const toSlash = (p) => p.split(sep).join('/');
 
 function fail(code, message) {
   console.error(JSON.stringify({ error: message }));
@@ -186,7 +194,7 @@ function removeLeaf(leafDir) {
   const ignoreFile = resolve(leafDir, '.gitignore');
   let hidden = true;
   try { rmSync(ignoreFile, { force: true }); writeFileSync(ignoreFile, '*\n', { flag: 'wx' }); } catch { hidden = false; }
-  return { path: leafDir, error: error || 'directory still exists after delete (cause unknown)', hidden };
+  return { path: toSlash(leafDir), error: error || 'directory still exists after delete (cause unknown)', hidden };
 }
 
 function listDirs(dir) {
@@ -241,7 +249,7 @@ function normEntry(p) {
 // segment. Returns relative paths in name order.
 function expandIn(locate, rel) {
   const segments = rel.split('/').filter(Boolean);
-  const caseFlag = process.platform === 'win32' ? 'i' : '';
+  const caseFlag = FOLD_CASE ? 'i' : '';
   let found = [''];
   segments.forEach((segment, i) => {
     const last = i === segments.length - 1;
@@ -268,14 +276,21 @@ function expandIn(locate, rel) {
 
 // True unless git says the reviewed repo does not track this file; a git failure counts as tracked.
 function repoTracks(rel) {
-  const magic = process.platform === 'win32' ? ':(literal,icase)' : ':(literal)';
+  const magic = FOLD_CASE ? ':(literal,icase)' : ':(literal)';
   const listed = gitTry(['ls-files', '--', `${magic}${rel}`]);
   return !listed.ok || listed.out.trim() !== '';
 }
 
+// Name order compared segment by segment, the order expandIn walks in: `a/b` sorts before `a-c/b`.
+function bySegments(a, b) {
+  const [x, y] = [a.split('/'), b.split('/')];
+  for (let i = 0; i < Math.min(x.length, y.length); i++) if (x[i] !== y[i]) return x[i] < y[i] ? -1 : 1;
+  return x.length - y.length;
+}
+
 function resolveEntries(entries, worktree, toolkitRoot) {
   const wt = worktree.replace(/\\/g, '/').replace(/\/+$/, '');
-  const fold = (s) => (process.platform === 'win32' ? s.toLowerCase() : s);
+  const fold = (s) => (FOLD_CASE ? s.toLowerCase() : s);
   const outside = (p) => p === '..' || p.startsWith('../');
   // An absolute path under the workspace is compared, and listed, in its workspace-relative form.
   const underWorkspace = (p) => {
@@ -310,14 +325,8 @@ function resolveEntries(entries, worktree, toolkitRoot) {
       }
       // The worktree holds only what the repo tracks: a submodule's file or an untracked or ignored one
       // is read from the workspace. A tracked file the PR deleted or renamed stays missing.
-      for (const p of expandIn(workspace, e)) {
-        if (!found.has(p) && inRepo(p) && !repoTracks(repoRel(p))) found.set(p, { path: p, listed: p, from: 'workspace' });
-      }
-      const bySegments = (a, b) => {
-        const [x, y] = [a.split('/'), b.split('/')];
-        for (let i = 0; i < Math.min(x.length, y.length); i++) if (x[i] !== y[i]) return x[i] < y[i] ? -1 : 1;
-        return x.length - y.length;
-      };
+      const untracked = expandIn(workspace, e).filter((p) => !found.has(p) && inRepo(p) && !repoTracks(repoRel(p)));
+      for (const p of untracked) found.set(p, { path: p, listed: p, from: 'workspace' });
       hits.push(...[...found.keys()].sort(bySegments).map((p) => found.get(p)));
     }
     const fresh = hits.filter((hit) => !seen.has(hit.path));
@@ -366,11 +375,11 @@ if (command === 'cleanup') {
   if (existsSync(prDir)) {
     let entries = null;
     try { entries = readdirSync(prDir, { withFileTypes: true }); }
-    catch (e) { errors.push({ path: prDir, error: (e.message || String(e)).slice(0, 200) }); }
+    catch (e) { errors.push({ path: toSlash(prDir), error: (e.message || String(e)).slice(0, 200) }); }
     for (const e of (entries || []).filter((x) => x.isDirectory() && isLeafName(x.name))) {
       const leafDir = resolve(prDir, e.name);
       const left = removeLeaf(leafDir);
-      if (left) leaked.push(left); else removedPaths.push(leafDir);
+      if (left) leaked.push(left); else removedPaths.push(toSlash(leafDir));
     }
   }
 
@@ -545,10 +554,10 @@ if (cfg.submodules !== 'false' && enrichment.submoduleUpdate === 'ok') {
 }
 
 console.log(JSON.stringify({
-  worktree,
+  worktree: toSlash(worktree),
   searchGlob,
-  outDir,
-  diffFile,
+  outDir: toSlash(outDir),
+  diffFile: toSlash(diffFile),
   changedFiles: changedList.length,
   additions,
   deletions,

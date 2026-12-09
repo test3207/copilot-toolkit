@@ -857,7 +857,11 @@ test('pr-review-worktree gives every review a new leaf and sweeps leftovers by t
 
   const first = setup('1');
   assert.match(path.basename(first.worktree), /^\d{14}-[0-9a-f]{4}$/);
-  assert.equal(path.dirname(first.worktree), path.join(workspace, 'pr-review-worktree', 'r', '1'));
+  // Every path on stdout uses `/`, also on Windows.
+  const slash = (p) => p.split(path.sep).join('/');
+  assert.equal(path.posix.dirname(first.worktree), slash(path.join(workspace, 'pr-review-worktree', 'r', '1')));
+  assert.equal(first.outDir, slash(path.join(workspace, 'pr-review', 'r', '1')));
+  assert.equal(first.diffFile, `${first.outDir}/diff.txt`);
   assert.equal(first.searchGlob, `${path.relative(workspace, first.worktree).replace(/\\/g, '/')}/**`);
   assert.match(fs.readFileSync(path.join(first.worktree, 'sentinel.txt'), 'utf8'), /^pr-head-sentinel\r?\n$/);
   assert.equal(first.orphans, undefined);
@@ -1179,7 +1183,7 @@ test('pr-review-assemble comment leaves the parentheses out when no model is nam
 });
 
 test('pr-review-worktree resolve-paths reads reviewed-repo entries from the worktree and the rest as before', (context) => {
-  const workspace = fs.mkdtempSync(path.join(os.tmpdir(), 'pr-review-paths-'));
+  const workspace = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'pr-review-paths-')));
   context.after(() => fs.rmSync(workspace, { recursive: true, force: true }));
   const write = (file, text = 'x') => {
     fs.mkdirSync(path.dirname(path.join(workspace, file)), { recursive: true });

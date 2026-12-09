@@ -38,7 +38,7 @@ Every design finding carries Kind `Design`.
 
 ## Convention sources
 
-1. The **Design docs** paths in the dispatch prompt (the `design-docs` field of the registry entry or `.github/pr-review.json`), read as given: the repo's own documents arrive as their PR-head copies in the worktree.
+1. The **Design docs** paths in the dispatch prompt (the `design-docs` field of the registry entry or `.github/pr-review.json`), read as given: a document the reviewed repo tracks arrives as its PR-head copy in the worktree, and a document outside that repo, or one it does not track, as a workspace path.
 2. With `none registered`: search the worktree for these fixed locations, case-insensitive, and use the ones that exist:
    - `ARCHITECTURE.md`, `docs/ARCHITECTURE.md`, `docs/architecture/**/*.md`, `docs/design/**/*.md`
    - `docs/adr/**/*.md`, `docs/decisions/**/*.md`, `adr/**/*.md`

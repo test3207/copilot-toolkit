@@ -52,7 +52,7 @@ agent receives `toolkit-root` and replaces the placeholder when it opens the fil
 a `/work` spec posted to a tracked item then carries no machine-local directory. A
 reader agent reads each path as given and never prepends a directory. `/pr-review` gives
 a file of the reviewed repo as its absolute path in the PR worktree instead
-([its Step 6](../pr-review/steps/analyze.md#step-6-intent-analysis)).
+(its Step 6).
 
 Classify each entry before resolving it. A Markdown link and an entry starting with
 `See ` are older forms even when they contain `/`, and so is an entry without `/` (a

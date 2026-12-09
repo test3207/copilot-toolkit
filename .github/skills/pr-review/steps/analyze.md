@@ -27,7 +27,7 @@ Sourced from [workflow.md](../workflow.md). Step 6 is main-agent inline; Step 7 
      --worktree "{worktreeInfo.worktree}" --toolkit-root "{toolkit-root}" --entries "pr-review/{repo}/{prId}/<list>.json"
    ```
 
-   It prints `{ resolved: [{ entry, path, listed, from }], missing }`, each `*` expanded in name order. Pass the `path` values to the readers: a reviewed-repo file becomes its absolute worktree path (a file the PR adds is found, one it deletes or renames is `missing`), a file the reviewed repo does not track (inside a submodule, untracked or ignored) stays a workspace path, and a `{toolkit-root}` path keeps the placeholder. Name each `missing` entry to the user. In `10-intent.md`, which is posted, write the `listed` values, never the machine-local worktree path.
+   It prints `{ resolved: [{ entry, path, listed, from }], missing }`, each `*` expanded in name order. Pass the `path` values to the readers: a reviewed-repo file becomes its absolute worktree path (a file the PR adds is found, one it deletes or renames is `missing`), a file the reviewed repo does not track (inside a submodule, untracked or ignored) stays a workspace path, and a `{toolkit-root}` path keeps the placeholder. Name each `missing` entry to the user. In `10-intent.md`, which is posted, write the `listed` values, never the machine-local worktree path. If it exits non-zero, the `error` in its JSON on stderr names the bad argument or entries file: correct that and run it again; if it fails again, name the error to the user and treat that list as nothing resolved (items 4 and 5).
 
 Write `pr-review/{repo}/{prId}/sections/10-intent.md`:
 
