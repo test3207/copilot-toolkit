@@ -62,7 +62,7 @@ Exit codes: `0` = ok; `1` = bad arguments; `2` = git setup failure (worktree una
 Step 3's script already computed and persisted the change set -- no extra `git` needed. Read from `worktreeInfo`:
 
 - Changed-file list: `pr-review/{repo}/{prId}/changed-files.txt` (count = `worktreeInfo.changedFiles`).
-- Full patch for Step 7 subagents: `worktreeInfo.diffFile` (`pr-review/{repo}/{prId}/diff.txt`) -- the Step 7 dispatch template references this file by its workspace-relative path.
+- Full patch for Step 7 subagents: `pr-review/{repo}/{prId}/diff.txt` (`worktreeInfo.diffFile` is its absolute path) -- the Step 7 dispatches name it by this workspace-relative path.
 - Size: `worktreeInfo.additions` / `worktreeInfo.deletions`.
 - Submodule pointer bumps: `worktreeInfo.submoduleBumps`. If non-empty, note each `{path}: {from}..{to}` in the review. When submodule enrichment is enabled, a bump also carries `commits` (the resolved `from..to` log) -- summarize those instead of the bare pointer, since a lone gitlink bump hides the submodule's real change. Deep diff is opt-in (see `providers/_index.md`).
 

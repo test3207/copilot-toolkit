@@ -862,7 +862,7 @@ test('pr-review-worktree gives every review a new leaf and sweeps leftovers by t
   assert.equal(path.posix.dirname(first.worktree), slash(path.join(workspace, 'pr-review-worktree', 'r', '1')));
   assert.equal(first.outDir, slash(path.join(workspace, 'pr-review', 'r', '1')));
   assert.equal(first.diffFile, `${first.outDir}/diff.txt`);
-  assert.equal(first.searchGlob, `${path.relative(workspace, first.worktree).replace(/\\/g, '/')}/**`);
+  assert.equal(first.searchGlob, `${slash(path.relative(workspace, first.worktree))}/**`);
   assert.match(fs.readFileSync(path.join(first.worktree, 'sentinel.txt'), 'utf8'), /^pr-head-sentinel\r?\n$/);
   assert.equal(first.orphans, undefined);
   assert.deepEqual(first.warnings.filter((w) => /leftover/.test(w)), []);

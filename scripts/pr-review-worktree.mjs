@@ -437,7 +437,7 @@ if (!worktree) {
 }
 
 // Workspace-relative POSIX glob for search tools that take only a glob (an absolute path there matches nothing).
-const searchGlob = relative(process.cwd(), worktree).replace(/\\/g, '/') + '/**';
+const searchGlob = toSlash(relative(process.cwd(), worktree)) + '/**';
 
 // Fetch both refs. Source fetch is fatal (can't build the worktree); target fetch is a warning
 // (diff base may be stale -- B-031 -- but the worktree still builds).
