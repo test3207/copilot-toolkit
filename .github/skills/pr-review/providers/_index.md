@@ -6,7 +6,7 @@ Provider modules decouple `pr-review` from any single PR host. The workflow is p
 
 1. **Resolve provider** (workflow Step 1): read `repoContext.pr-platform` (from the matched registry entry, or derived from the git remote in derive mode). If missing, default to `ado` (back-compat). Then read `providers/{pr-platform}.md`.
 2. **Treat the provider file as a contract**: it MUST expose the sections listed in the [Provider Contract](#provider-contract) below. Run the recipe under each section verbatim.
-3. **Inject derived values into subagents**: the workflow Step 7 dispatch passes `fileLinkTemplate` and `forbiddenAutoLinkPatterns` (both built from the provider file + Step 1 PR response) to every subagent. Subagents do NOT know which platform is in use.
+3. **Inject derived values into subagents**: the workflow Step 7 dispatch passes `fileLinkTemplate`, `repoFileLinkTemplate` and `forbiddenAutoLinkPatterns` (all built from the provider file + Step 1 PR response) to every subagent. Subagents do NOT know which platform is in use.
 
 **Preflight + access method**: before fetching, workflow Step 0 runs `scripts/preflight.mjs --platform {pr-platform}` to probe the real dependencies (node, git, and the platform's auth CLI). It returns a capability report + a recommended access method and, for anything missing, the exact install / sign-in command. Step 0 resolves the provider's access method (see each provider's `## accessMethods`) from the preflight result + any `.github/pr-review.json` override; a missing hard dependency (node, git, or the platform credential -- `az` for ADO, `gh` / `GITHUB_TOKEN` for GitHub) STOPS the run with remediation. There is no offline mode.
 
@@ -19,7 +19,7 @@ Every `providers/{name}.md` MUST contain these sections, in this order, with the
 | `## Registry fields required` | List of registry keys the provider expects in the matched repo entry. Workflow Step 1 validates presence. |
 | `## getPrInfo` | Recipe to fetch PR metadata. MUST produce the standard `prInfo` object documented below. |
 | `## getThreads` | Recipe to fetch existing PR comments/threads. Used by workflow Step 2 to avoid duplicate comments; not run when `prior-comments` is `ignore` (clean mode). |
-| `## fileLinkTemplate` | Template string with `{path}`, `{startLine}`, `{endLine}` placeholders + concrete substitution example + handling rule for single-line refs. |
+| `## fileLinkTemplate` | Template string with `{path}`, `{startLine}`, `{endLine}` placeholders + concrete substitution example + handling rule for single-line refs. A `### repoFileLinkTemplate` subsection gives the template for a file the PR does not change (any file at the PR head): the same string when `fileLinkTemplate` already opens every file, as on GitHub. |
 | `## autoLinkForbiddenPatterns` | Table of `pattern` (regex) + `autoLinksTo` (what the host turns it into) + `safeReplacement` (what subagents should write instead). Workflow Step 9.1b loops through this list. |
 | `## postComment` | Recipe to POST the assembled `pr-comment.md` body to the PR. Prefer terminal-only paths (CLI or REST) so the body never re-enters main-agent context. |
 | `## accessMethods` | How the provider authenticates + the `auto` resolution order across its transports (CLI / REST) and the hard-stop when the required credential is missing. Workflow Step 0 resolves the method after the preflight doctor. |
@@ -48,7 +48,7 @@ Optional sections (use when applicable):
 | `state` | enum | yes | `active` \| `merged` \| `closed` \| `abandoned`. Skip review if not `active`. |
 | `created` | ISO-8601 string | yes | |
 | `reviewers` | list of `{name, vote}` | yes | Empty list OK. |
-| `headSha` | string | yes | SHA of the source branch head (needed by some `fileLinkTemplate`s). |
+| `headSha` | string | yes | SHA of the source branch head (needed by some link templates). |
 | `additions` | number | yes | Total `+` lines. |
 | `deletions` | number | yes | Total `-` lines. |
 | `changedFiles` | number | yes | File count. |
@@ -57,7 +57,7 @@ Optional sections (use when applicable):
 
 ### Standard `fileLinkTemplate` rules
 
-The template MUST:
+Each of the two templates (`fileLinkTemplate`, `repoFileLinkTemplate`) MUST:
 
 1. Be a single line.
 2. Contain `{path}` (repo-relative, leading `/` if the host requires it).
@@ -65,7 +65,7 @@ The template MUST:
 4. Either contain `{endLine}` OR document how to omit it for single-line refs.
 5. Resolve to an absolute URL when substituted.
 
-The workflow Step 5 substitutes any registry/PR values (e.g. `{org}`, `{prId}`, `{headSha}`) before passing the template to subagents — subagents only substitute `{path}`/`{startLine}`/`{endLine}`.
+The workflow Step 5 substitutes any registry/PR values (e.g. `{org}`, `{prId}`, `{headSha}`) before passing the templates to subagents — subagents only substitute `{path}`/`{startLine}`/`{endLine}`.
 
 ### Standard `autoLinkForbiddenPatterns` entry
 

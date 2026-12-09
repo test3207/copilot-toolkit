@@ -112,6 +112,10 @@ https://github.com/octocat/hello-world/blob/abc123def456/{path}#L{startLine}-L{e
 
 (Subagent applies the single-line omission rule itself.)
 
+### repoFileLinkTemplate
+
+The same string as `fileLinkTemplate`: a `blob/{headSha}` permalink opens any file at the PR head, whether the PR changes it or not.
+
 ### Why permalink, not diff view
 
 `/pull/{prId}/files#diff-{base64-hash}R{N}` works but the `diff-{hash}` part is computed from the file path and breaks when the file moves; `blob/{sha}/{path}#L{N}` is permanent and human-readable.

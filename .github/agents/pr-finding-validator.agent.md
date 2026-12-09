@@ -67,9 +67,9 @@ Anchor, dominance and fit are determinable in the repo (class i in Task 3); only
 
 ### 1. Identify User Action
 
-Trace backwards from the buggy code to find the user-visible trigger:
-- What portal blade/page contains this code path?
-- What user action triggers it? (click button, open blade, save form, etc.)
+Trace backwards from the buggy code to the trigger that its users meet. The user is whoever drives this code: an end user of a UI, a caller of an API or library, an operator running a command or deploying a config, or an agent following an instruction file.
+- What entry point reaches this code path? (a page or component, an API endpoint or exported function, a CLI command or flag, a scheduled job, a config key, a skill step)
+- What action triggers it? (open a page, call the endpoint, run the command, change the config, invoke the skill)
 - Is this a standard workflow or an edge case?
 
 Use the per-caller / call-chain tables in the prior subagent section files as starting context. Only read additional source files if the chain is incomplete.
@@ -80,7 +80,7 @@ Build the complete path:
 
 ```
 User Action: [what the user does]
-  -> UI Event: [blade/component that handles it]
+  -> Entry Point: [page, endpoint, command, job or step that receives it]
     -> Code Path: [function calls leading to the bug]
       -> Bug: [what goes wrong]
         -> User Impact: [what the user sees]
@@ -111,6 +111,8 @@ Rules:
 - Apply global detection rules from `{toolkit-root}/skills/pr-review/anti-patterns/index.md`: simplest repro first, severity floor for standard workflows
 - **Never downgrade on unresolved GENUINE uncertainty** -- if `X` is irreducibly uncertain (class ii), keep it elevated so a human reviews it (a silently dropped real bug costs more than a false positive the human dismisses). Downgrading -- including **refuted** -- is allowed ONLY after you resolved a determinable precondition (class i); never as a shortcut around an unresolved question.
 - If the simplest repro is a standard user workflow, severity MUST be Medium+
+- **A finding that arrives tagged `[needs-confirm]`**: the tag is its reviewer's claim that the precondition is class ii, not a verdict. Run the Resolvability Gate on it like on any other finding. Only an `unverifiable` verdict keeps the tag; any other verdict drops it, and you list the drop under `Tag changes`.
+- **Theoretical and unverifiable at once** (it needs unusual input AND rests on a class-ii precondition): the verdict is `unverifiable`, because that is the verdict that asks a human. Add "triggerable only via unusual input" to its Impact.
 
 ## Section File Format
 
@@ -129,9 +131,10 @@ Write to `pr-review/{repo}/{prId}/sections/50-validation.md`:
 
 - **Verdict**: {confirmed/upgraded/theoretical/refuted/unverifiable -- when unverifiable, append " (needs human/author confirmation)"}
 - **Severity**: {original} -> {adjusted if changed}
+- **Preconditions**: {each deciding precondition X, one per line: "class i, resolved: {the grep or read, and its result}" or "class ii: {why the repo cannot answer it}"; or "none"}
 - **Chain**:
   User Action: {what user does}
-    -> {UI event}
+    -> {entry point}
       -> {code path}
         -> {bug manifestation}
           -> User Impact: {what user sees}
@@ -163,8 +166,9 @@ Per-finding verdicts (preserve original file links from the input action items u
 - F3 [Medium]: theoretical
 - F4 [Medium]: refuted -> Nit (grepped CONFIG_KEY set in every shipped env block; the reject path is unreachable)
 - F5 [Medium] [needs-confirm]: unverifiable (needs human/author confirmation) -- depends on a runtime tenant flag not in the repo
+- F6 [Medium] [Bug] [needs-confirm]: confirmed (read the only caller: it passes null on every save; the tag is dropped)
 
-Severity changes: F2 [Medium] -> [High] [Bug]; F4 [Medium] -> Nit
+Tag changes: F2 [Medium] -> [High] [Bug]; F4 [Medium] -> Nit; F6 [Medium] [Bug] [needs-confirm] -> [Medium] [Bug]
 ```
 
 **Hard rule**: no chain prose, no repro steps in the response. Those live in the section file.
