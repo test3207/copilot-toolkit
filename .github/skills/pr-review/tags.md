@@ -57,9 +57,12 @@ relevant one.
 
 - `needs-confirm` — the finding rests on an irreducibly-uncertain precondition
   (runtime-only data, external-system behavior, or product / UX intent not in
-  the repo) that the human / author must confirm. Emitted when the
-  `pr-finding-validator` returns `unverifiable`. Default (no tag) = validated /
-  normal confidence.
+  the repo) that the human / author must confirm. The `pr-finding-validator`
+  sets it when its verdict is `unverifiable`. A reviewer (7a-7d) may set it on
+  its own finding after settling what the repo can answer. A Low / Nit finding
+  never reaches the validator, so the reviewer's tag stays; on a Medium+
+  finding the validator's verdict decides (see the verdict table below).
+  Default (no tag) = validated / normal confidence.
 
 ## Tag order WITHIN one Action Item
 
@@ -77,7 +80,7 @@ Examples:
 - [ ] **[Low]** **[Style]** [file.ts#L10](<url>) — description
 - [ ] **[Medium]** [file.ts#L15](<url>) — description        (severity only)
 
-(`<url>` is the file link the File Reference URL Rule builds from `fileLinkTemplate`.)
+(`<url>` is the file link the File Reference URL Rule builds from `fileLinkTemplate` or `repoFileLinkTemplate`.)
 ```
 
 ## Sort order BETWEEN Action Items
@@ -108,11 +111,14 @@ Otherwise the finding is non-blocking (Approve / Approve with Comments per
 
 | Validator verdict | Effect on the Action Item tags |
 | ----------------- | ------------------------------ |
-| `confirmed` | keep tags as-is |
-| `upgraded` | recompute Severity / Kind at the higher level the validator sets |
-| `theoretical` | keep tags; note "triggerable only via unusual input" in the description (no tag change) |
-| `refuted` | drop from Action Items, or demote to `[Nit]`; state the resolving fact |
-| `unverifiable` | add Confidence `[needs-confirm]`; keep Severity / Kind |
+| `confirmed` | keep Severity / Kind; drop a reviewer's `[needs-confirm]` |
+| `upgraded` | recompute Severity / Kind at the higher level the validator sets; drop a reviewer's `[needs-confirm]` |
+| `theoretical` | keep Severity / Kind; drop a reviewer's `[needs-confirm]`; note "triggerable only via unusual input" in the description |
+| `refuted` | drop from Action Items, or demote to `[Nit]` without `[needs-confirm]`; state the resolving fact |
+| `unverifiable` | add (or keep) Confidence `[needs-confirm]`; keep Severity / Kind unless the validator raised them; add the "triggerable only via unusual input" note when the verdict line carries it |
+
+How the validator picks the verdict is its own Task 3. The main agent applies
+the validator's `Tag changes` list, which carries every tag change above.
 
 ## Rendering rules
 

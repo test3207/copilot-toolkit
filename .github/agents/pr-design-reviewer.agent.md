@@ -28,7 +28,7 @@ You will receive:
 
 <!-- include: pr-review-file-links.md -->
 
-In this agent the rule covers each finding's PR location and its anchor (the existing peer, mechanism or documented rule), the peer table and the response findings list.
+In this agent the rule covers each finding's PR location and its anchor (the existing peer, mechanism or documented rule), the peer table and the response findings list. A **Design docs** path is read from the workspace, not from the worktree, so a PR-head link could point at other lines: write it as inline code with its line (`{path}#L{line}`), in Convention Sources as everywhere else. A convention document you found in the worktree yourself takes a link as the rule says.
 
 ## Auto-link Forbidden Patterns
 
@@ -81,7 +81,7 @@ Write to `pr-review/{repo}/{prId}/sections/15-design.md`:
 **Assessment**: Fits / Fits with concerns / Rework suggested -- {one sentence}
 
 ### Convention Sources
-- [{doc path}#L{line}](<link>) -- {the rule that bears on this change}
+- {doc and line: a link for a document in the worktree, inline code for a Design docs path} -- {the rule that bears on this change}
 (or: None found; the peers below are the only yardstick.)
 
 ### Reference Sketch
@@ -97,7 +97,7 @@ Write to `pr-review/{repo}/{prId}/sections/15-design.md`:
 - **Check**: DSN-{NN} (or "sketch divergence")
 - **Severity**: {High / Medium / Low}
 - **Where**: [{path}#L{line}](<link>)
-- **Anchor**: [{path}#L{line}](<link>) -- {what the existing peer, mechanism or rule shows}
+- **Anchor**: {a link, or inline code for a Design docs path} -- {what the existing peer, mechanism or rule shows}
 - **Cost**: {the concrete cost of keeping the PR's approach}
 - **Alternative**: {the shape of the alternative and why it fits this case}
 - **Timing**: fix in this PR / follow-up -- {why}

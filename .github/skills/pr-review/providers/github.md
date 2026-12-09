@@ -46,10 +46,10 @@ Each op below documents a `gh` recipe and a REST recipe. `cli` runs `gh`; `rest`
 | `state` | `state` mapped: `OPEN`→`active`, `MERGED`→`merged`, `CLOSED`→`closed`. If `isDraft` is true AND state is OPEN → treat as `active` but flag in TL;DR. |
 | `created` | `createdAt` |
 | `reviewers` | Union of `reviewRequests[*].login` (pending) and `reviews[*]` reduced to `{ name: author.login, vote: state }`. GitHub `state` values: `APPROVED`, `CHANGES_REQUESTED`, `COMMENTED`, `DISMISSED`. |
-| `headSha` | `headRefOid` — REQUIRED by `fileLinkTemplate` below. |
+| `headSha` | `headRefOid` — REQUIRED by the link templates below. |
 | `additions` / `deletions` / `changedFiles` | direct fields. |
 | `workItemRefs` | `closingIssuesReferences[*]` (issues linked via "Fixes #N" in description) — surface as `{owner}/{repo}#{number}` strings. |
-| `repoNameForLinks` | `{owner}/{repo}` (used inside `fileLinkTemplate`). |
+| `repoNameForLinks` | `{owner}/{repo}` (used inside the link templates). |
 
 ## getThreads
 
@@ -111,6 +111,10 @@ https://github.com/octocat/hello-world/blob/abc123def456/{path}#L{startLine}-L{e
 ```
 
 (Subagent applies the single-line omission rule itself.)
+
+### repoFileLinkTemplate
+
+The same string as `fileLinkTemplate`: a `blob/{headSha}` permalink opens any file at the PR head, whether the PR changes it or not.
 
 ### Why permalink, not diff view
 

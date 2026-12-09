@@ -49,7 +49,7 @@ An authenticated `az` is **required** for ADO review. Workflow Step 0 runs the p
 | `state` | `status` mapped: `active`→`active`, `abandoned`→`abandoned`, `completed`→`merged` (REST returns the names; older servers may return `1`/`2`/`3` in the same order). Treat any non-`active` value as final. |
 | `created` | `creationDate` |
 | `reviewers` | `reviewers[*]` → `{ name: displayName, vote: vote }`. Vote values: `10`=approved, `5`=approved-with-suggestions, `0`=no-vote, `-5`=waiting, `-10`=rejected. |
-| `headSha` | `lastMergeSourceCommit.commitId` (the head of the source branch as ADO sees it). **Not used by ADO `fileLinkTemplate`** but kept for parity with the standard object. |
+| `headSha` | `lastMergeSourceCommit.commitId` (the head of the source branch as ADO sees it). Not used by ADO `fileLinkTemplate`; `repoFileLinkTemplate` needs it. |
 | `additions` / `deletions` / `changedFiles` | NOT returned in the PR payload — take them from Step 3's `worktreeInfo` (`additions` / `deletions` / `changedFiles`), which `scripts/pr-review-worktree.mjs setup` computes from the fetched refs. Since getPrInfo (Step 1) runs before the worktree (Step 3), leave these `0` at Step 1 and fill them in from `worktreeInfo` before the Step 5 header. |
 | `workItemRefs` | `workItemRefs[*].id` (only when `includeWorkItemRefs=true`) |
 | `repoNameForLinks` | `repository.name` — the short name, NOT the GUID. The ADO web UI URL requires the name. |
@@ -81,7 +81,7 @@ https://{org}.visualstudio.com/{project}/_git/{repoNameForLinks}/pullrequest/{pr
 Substitution rules:
 
 - `{org}`, `{project}` — from registry; `{repoNameForLinks}`, `{prId}` — from `prInfo`. The workflow Step 5 substitutes these BEFORE passing the template to subagents.
-- `{path}` — repo-relative, MUST start with `/`. URL-encode spaces (`%20`) and `#`; slashes stay literal.
+- `{path}` — repo-relative, no leading `/`: the template already writes `path=/{path}`, the leading `/` ADO needs. URL-encode spaces (`%20`) and `#`; slashes stay literal.
 - `{startLine}` — 1-based.
 - `{endLine}` — 1-based. For a single-line ref, set `{endLine}` equal to `{startLine}`.
 - `type=2` — right (new) side of the diff. `lineStyle=plain` — avoid sticky column highlighting.
@@ -97,6 +97,16 @@ The post-substitution template that subagents receive looks like (with `{org}` `
 ```text
 https://<org>.visualstudio.com/<project>/_git/<repo>/pullrequest/<prId>?path=/{path}&line={startLine}&lineEnd={endLine}&lineStartColumn=1&lineEndColumn=1&type=2&lineStyle=plain&_a=files
 ```
+
+### repoFileLinkTemplate
+
+The PR link above opens a file in the PR's Files view, which lists only the files the PR changes, so it cannot show a caller, a peer or a document the PR does not touch. For those, link the repository's file view at the PR head commit:
+
+```text
+https://{org}.visualstudio.com/{project}/_git/{repoNameForLinks}?path=/{path}&version=GC{headSha}&line={startLine}&lineEnd={endLine}&lineStartColumn=1&lineEndColumn=1&lineStyle=plain&_a=contents
+```
+
+`version=GC{headSha}` selects the commit (`GC` = commit; `GB` would select a branch, which moves). Step 5 substitutes `{org}`, `{project}`, `{repoNameForLinks}` and `{headSha}`; the `{path}`, `{startLine}` and `{endLine}` rules are the ones above.
 
 ## autoLinkForbiddenPatterns
 

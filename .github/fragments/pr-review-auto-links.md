@@ -1,7 +1,9 @@
 The destination platform auto-links several bare text patterns (different per host). The main agent passed you a `forbiddenAutoLinkPatterns` list. For every entry:
 
-- Never emit text that matches `pattern` anywhere in your section file or compact summary.
+- Never emit text that matches `pattern` in the visible text of your section file or compact summary.
 - When you would have written that pattern, use `safeReplacement` from the same row instead.
+
+Hosts do not auto-link inside a Markdown link (its text and its URL), a bare URL, an inline code span or a fenced code block, and the Step 9.1b gate skips them too. So the head commit SHA inside a link built from `fileLinkTemplate` or `repoFileLinkTemplate` is fine; the same SHA written bare in prose is not.
 
 Common shapes (always check your specific input list, do not memorize these):
 
