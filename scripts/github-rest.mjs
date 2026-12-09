@@ -13,6 +13,7 @@
 //     get-repo           -> {defaultBranch, repoNodeId, isPrivate, visibility}  (onboard-repo metadata)
 //     get-pr             -> --out (default raw-pr.json)   PR object (selected fields)
 //     get-threads        -> --out (default raw-threads.json)  { issueComments, reviewComments, reviews }
+//                         [--digest <p>]  also write a compact Markdown digest of that feedback (pr-review Step 2)
 //     get-diff           -> --out (default diff.txt)      unified PR patch (text)
 //     post-comment       --body-file <p>                 top-level PR comment (Conversation tab, NOT resolvable); prints {url}
 //     post-review-comment --body-file <p>                file-anchored review comment (RESOLVABLE thread); prints {url,resolvable}
@@ -27,13 +28,14 @@
 
 import { execFileSync } from 'node:child_process';
 import { readFileSync, existsSync } from 'node:fs';
+import { basename } from 'node:path';
 import { parseCli, UsageError } from './cli-args.mjs';
-import { fail, runMain, writeOutput } from './rest-common.mjs';
+import { digestGithubThreads, fail, runMain, writeOutput } from './rest-common.mjs';
 
 const PR_FIELDS = 'number,title,body,author,headRefName,baseRefName,headRefOid,state,isDraft,createdAt,reviewRequests,reviews,additions,deletions,changedFiles,closingIssuesReferences';
 
 function parseArgs(argv) {
-  const strings = ['owner', 'repo', 'host', 'pr-id', 'out', 'body-file', 'commit-id', 'path', 'pr-file', 'diff-file'];
+  const strings = ['owner', 'repo', 'host', 'pr-id', 'out', 'body-file', 'commit-id', 'path', 'pr-file', 'diff-file', 'digest'];
   let parsed;
   try {
     parsed = parseCli(argv, {
@@ -51,7 +53,9 @@ function parseArgs(argv) {
     if (opts[key] !== undefined && !/^[A-Za-z0-9._-]+$/.test(opts[key])) fail(2, `--${key} has unexpected characters: "${opts[key]}"`);
   }
   if (opts['commit-id'] !== undefined && !/^[0-9a-f]{7,64}$/i.test(opts['commit-id'])) fail(2, `--commit-id must be a commit SHA, got "${opts['commit-id']}"`);
-  return { op: parsed.positionals[0] ?? '', opts };
+  const op = parsed.positionals[0] ?? '';
+  if (opts.digest !== undefined && op !== 'get-threads') fail(2, '--digest applies only to get-threads');
+  return { op, opts };
 }
 
 // gh runs without a shell, so a value such as a file path from the PR diff is never parsed as shell syntax.
@@ -180,7 +184,9 @@ async function main() {
       const issueComments = await listAll(`repos/${owner}/${repo}/issues/${prId}/comments`);
       const reviewComments = await listAll(`repos/${owner}/${repo}/pulls/${prId}/comments`);
       const reviews = await listAll(`repos/${owner}/${repo}/pulls/${prId}/reviews`);
-      output({ issueComments, reviewComments, reviews }, opts.out || 'raw-threads.json');
+      const rawFile = opts.out || 'raw-threads.json';
+      output({ issueComments, reviewComments, reviews }, rawFile);
+      if (opts.digest) writeOutput('github-rest', digestGithubThreads({ issueComments, reviewComments, reviews }, basename(rawFile)), opts.digest);
       return;
     }
     case 'get-diff': {

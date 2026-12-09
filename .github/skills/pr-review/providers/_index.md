@@ -18,7 +18,7 @@ Every `providers/{name}.md` MUST contain these sections, in this order, with the
 | --- | --- |
 | `## Registry fields required` | List of registry keys the provider expects in the matched repo entry. Workflow Step 1 validates presence. |
 | `## getPrInfo` | Recipe to fetch PR metadata. MUST produce the standard `prInfo` object documented below. |
-| `## getThreads` | Recipe to fetch existing PR comments/threads. Used by workflow Step 2 to avoid duplicate comments; not run when `prior-comments` is `ignore` (clean mode). |
+| `## getThreads` | Recipe to fetch existing PR comments/threads and write their compact digest (`threads-digest.md`, which Step 2 reads). Used by workflow Step 2 to avoid duplicate comments; not run when `prior-comments` is `ignore` (clean mode). |
 | `## fileLinkTemplate` | Template string with `{path}`, `{startLine}`, `{endLine}` placeholders + concrete substitution example + handling rule for single-line refs. A `### repoFileLinkTemplate` subsection gives the template for a file the PR does not change (any file at the PR head): the same string when `fileLinkTemplate` already opens every file, as on GitHub. |
 | `## autoLinkForbiddenPatterns` | Table of `pattern` (regex) + `autoLinksTo` (what the host turns it into) + `safeReplacement` (what subagents should write instead). Workflow Step 9.1b loops through this list. |
 | `## postComment` | Recipe to POST the assembled `pr-comment.md` body to the PR. Prefer terminal-only paths (CLI or REST) so the body never re-enters main-agent context. |
@@ -54,6 +54,7 @@ Optional sections (use when applicable):
 | `changedFiles` | number | yes | File count. |
 | `workItemRefs` | list of strings | no | If platform supports linked work items (ADO), surface them; else omit. |
 | `repoNameForLinks` | string | yes | The short repo identifier used inside the link templates (e.g. ADO `repository.name`, GitHub `repo`). |
+| `prRef` | string | yes | How the host's Markdown refers to this PR, for the Step 5 header and the Step 7 dispatch prompt (ADO `!{prId}`, GitHub `{owner}/{repo}#{prId}`). |
 
 ### Standard `fileLinkTemplate` rules
 

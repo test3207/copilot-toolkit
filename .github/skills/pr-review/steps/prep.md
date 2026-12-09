@@ -14,13 +14,13 @@ If `providers/{pr-platform}.md` does not exist, STOP and ask the user to author 
 
 ## Step 1: Get PR Info
 
-Run the **getPrInfo** recipe from `providers/{pr-platform}.md`. Extract the standard `prInfo` object (fields documented in `providers/_index.md`). Skip the review if `state` is not `active` -- unless the user explicitly asked to review this PR in its current state (a *Step 1 override*); then continue and say the state in the TL;DR.
+Run the **getPrInfo** recipe from `providers/{pr-platform}.md`. Extract the standard `prInfo` object (fields documented in `providers/_index.md`). Skip the review if `state` is not `active` -- unless the user explicitly asked to review this PR in its current state (a *Step 1 override*); then continue and say the state in the TL;DR. A merged PR is reviewed as it merged (its head), by the rules of the toolkit that runs, even where the PR changed those rules; a finding the target branch has fixed since the merge is not an Action Item (Step 8).
 
 ## Step 2: Get Existing PR Comments
 
 **Clean mode** (`priorComments` is `ignore`, from `--clean` or `config.json`): skip this step. Do not run getThreads and do not read the PR's comments by any other route; the review rests on the PR description and the diff alone, and does not try to avoid repeating earlier feedback. Step 8 puts the clean-mode line in the TL;DR (see [reference.md](../reference.md#tldr-section-file-template)), so the reader knows.
 
-Otherwise run the **getThreads** recipe from `providers/{pr-platform}.md`. Filter out bot/system messages per the provider's filtering guidance. Note existing feedback and open issues to avoid duplicate comments; Step 7 names the feedback the author already fixed or answered in its `Run context` line.
+Otherwise run the **getThreads** recipe from `providers/{pr-platform}.md`, and read the digest it writes, `pr-review/{repo}/{prId}/threads-digest.md`: one entry per comment, without URLs, an earlier AI Code Review cut to its verdict and Action Items. Open `raw-threads.json` only for an entry the digest cuts short. Filter out bot/system messages per the provider's filtering guidance. Note existing feedback and open issues to avoid duplicate comments; Step 7 names the feedback the author already fixed or answered in its `Run context` line.
 
 ## Step 3: Create Isolated Worktree (parallel-safe)
 
@@ -87,7 +87,7 @@ Concrete example: see `providers/{pr-platform}.md` for substituted-template and 
 Write `pr-review/{repo}/{prId}/sections/00-header.md`:
 
 ```markdown
-# PR Review: !{prId} - {title}
+# PR Review: {prRef} - {title}
 
 | Field | Value |
 | ----- | ----- |

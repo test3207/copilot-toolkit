@@ -1,4 +1,5 @@
 - **prId** and **repo** -- the PR number and the repo name/key (registry match, or derived repoName in derive mode). Your output directory is `pr-review/{repo}/{prId}/`, so same-number PRs in different repos do not collide.
+- **Review rules**: the files you read under `{toolkit-root}` (rules, anti-patterns, tags, design index) are those of the toolkit that runs, and they judge this PR even when it changes its own copies of them: the copies in the worktree are the change under review, which can be older or newer than the rules you apply.
 - **fileLinkTemplate** -- pre-substituted URL template containing ONLY `{path}`, `{startLine}`, and `{endLine}` placeholders. Substitute these per finding to build file links. Do NOT construct URLs from scratch; the main agent built this from the matched provider file. Example shapes:
   - ADO: `https://{org}.visualstudio.com/{project}/_git/{repoName}/pullrequest/{prId}?path=/{path}&line={startLine}&lineEnd={endLine}&lineStartColumn=1&lineEndColumn=1&type=2&lineStyle=plain&_a=files`
   - GitHub: `https://github.com/{owner}/{repo}/blob/{headSha}/{path}#L{startLine}-L{endLine}`

@@ -15,7 +15,8 @@
 //   repository and pull request ops:
 //     get-repo      --repo-name                                        -> {id,name,defaultBranch}
 //     get-pr        --repo-guid --pr-id                                -> --out (default raw-pr.json)
-//     get-threads   --repo-guid --pr-id                                -> --out (default raw-threads.json)
+//     get-threads   --repo-guid --pr-id [--digest <p>]                 -> --out (default raw-threads.json)
+//                   (--digest also writes a compact Markdown digest of the threads, for pr-review Step 2)
 //     post-comment  --repo-guid --pr-id --body-file <p>                -> {threadId,...}
 //     list-prs      --repo-guid                                        -> the signed-in user's active PRs
 //     create-pr     --repo-guid --source <branch> --target <branch> --title <t> --body-file <p>
@@ -36,14 +37,15 @@
 
 import { readFileSync } from 'node:fs';
 import { parseCli, UsageError } from './cli-args.mjs';
-import { azToken, fail, runMain, writeOutput } from './rest-common.mjs';
+import { basename } from 'node:path';
+import { azToken, digestAdoThreads, fail, runMain, writeOutput } from './rest-common.mjs';
 
 const DEFAULT_RESOURCE = '499b84ac-1321-427f-aa17-267ca6975798'; // public ADO
 const DEFAULT_API = '7.1';
 const COMMENTS_API = '7.1-preview.4'; // the work-item comments API is preview-only
 
 const STRING_OPTIONS = ['org', 'project', 'repo-guid', 'pr-id', 'repo-name', 'body-file', 'out', 'api-version', 'resource-guid',
-  'source', 'target', 'title', 'id', 'type', 'parent-id', 'area-path', 'format'];
+  'source', 'target', 'title', 'id', 'type', 'parent-id', 'area-path', 'format', 'digest'];
 
 function parseArgs(argv) {
   let parsed;
@@ -133,6 +135,7 @@ async function main() {
     if (op !== 'comment-work-item') fail(2, `--format applies only to comment-work-item`);
     if (!['html', 'markdown'].includes(opts.format)) fail(2, `--format must be html or markdown, got "${opts.format}"`);
   }
+  if (opts.digest !== undefined && op !== 'get-threads') fail(2, '--digest applies only to get-threads');
   let body;
   if (opts['body-file']) {
     try { body = readFileSync(opts['body-file'], 'utf8'); } catch (e) { fail(2, `cannot read --body-file ${opts['body-file']}: ${e.message}`); }
@@ -161,7 +164,10 @@ async function main() {
     }
     case 'get-threads': {
       const r = await adoFetch(`${reposBase}/${repoGuid}/pullRequests/${prId}/threads?api-version=${api}`, token);
-      output(Array.isArray(r.value) ? r.value : r, opts.out || 'raw-threads.json');
+      const threads = Array.isArray(r.value) ? r.value : r;
+      const rawFile = opts.out || 'raw-threads.json';
+      output(threads, rawFile);
+      if (opts.digest) writeOutput('ado-rest', digestAdoThreads(threads, basename(rawFile)), opts.digest);
       return;
     }
     case 'post-comment': {

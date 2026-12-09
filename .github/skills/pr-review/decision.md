@@ -10,15 +10,15 @@ Loaded by the **main agent in workflow Step 8** when assembling TL;DR, Action It
 | Only Low severity issues | Approve |
 | Medium issues, easily fixable, no user-facing regression | Approve with Comments |
 | Any Bug (potential) at Medium+ on a standard user workflow | Request Changes |
-| Multiple Medium issues | Request Changes (non-blocking) |
+| Multiple Medium Action Items (a finding "not for this PR", below, does not count) | Request Changes (non-blocking) |
 | Any High severity issue | Request Changes |
 | Any validated `Design` finding at High, without `needs-confirm` | Request Changes |
-| `Design` findings at Medium, any number (they do not count toward "Multiple Medium issues") | Approve with Comments |
+| `Design` findings at Medium, any number (they do not count toward "Multiple Medium Action Items") | Approve with Comments |
 | Missing corner case handling | Request Changes |
 
 ## Verdict Escalation Rule
 
-The verdict is determined by the **highest-severity actionable finding**, not the overall regression risk score.
+The verdict is determined by the **highest-severity actionable finding** (one that is an Action Item: it passed the gates below and is for this PR), not the overall regression risk score.
 
 - **"Regression Risk: Low"** describes the probability/blast radius of regressions across all callers.
 - **"Bug (potential): Medium"** describes a specific finding that has a concrete repro on a standard user workflow.
@@ -65,6 +65,8 @@ Run every candidate item through these gates. If it fails any gate, drop it.
 | **G2: Author-fixable** | Can the *author* act on it by editing this diff (or a follow-up code change)? | The action is "go check a thing" out-of-band, not "change a thing". Ask inline instead. |
 | **G3: Purpose vs. incidental effect** | If claiming a symbol/branch is now redundant, did you re-read its **declared purpose** (comment, condition, callers) -- not just the side effect this PR removed? | Redundancy claim is based only on the side effect this PR happened to remove. Always grep the symbol and read its primary use site first. |
 | **G4: Asymmetric cost** | Is acting on this item cheaper than ignoring it? | Speculative concern (e.g. "consider renaming for future readers") with no concrete confusion observed. |
+
+**Not for this PR**: a finding the PR description declares out of scope, one the author already answered in earlier feedback with a reason that still holds, and, on a merged PR reviewed by a Step 1 override, one the target branch has fixed since the merge (as the user, the PR's comments or a later PR shows) is no Action Item and does not count toward the verdict. Name it, with the reason, in one clause of the TL;DR paragraph.
 
 **`Design` items**: G1 reads "is there a concrete divergence in *this diff* from something the repo already has?" A `Design` item passes it when its one-line description names the anchor (the existing peer, mechanism or rule) and the cost; `pr-design-reviewer` already dropped the candidates that lacked either. G2 counts a follow-up change as author-fixable. G4 applies unchanged.
 

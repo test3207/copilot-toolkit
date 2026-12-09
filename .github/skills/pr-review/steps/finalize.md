@@ -4,20 +4,20 @@ Sourced from [workflow.md](../workflow.md). Step 8 builds the verdict and Action
 
 ## Step 8: Verdict + TL;DR + Action Items + Comments
 
-The main agent operates ONLY on the compact summaries returned by 7a-7e. Do NOT read the section files in this step.
+The main agent operates ONLY on the compact summaries returned by 7a-7e. Do NOT read the section files in this step, and settle no finding's precondition yourself: a `[needs-confirm]` the validator did not decide stays ([tags.md](../tags.md)).
 
 1. **Determine verdict** using [decision.md](../decision.md):
-   - Scan ALL findings in the summaries (apply the validator's tag changes)
+   - Scan ALL findings in the summaries (apply the validator's tag changes and corrections)
    - If ANY finding without `needs-confirm` is Bug at Medium+ with a standard-workflow repro, or Design at High after validation: verdict = "Request Changes", blocking_issues >= 1
    - Never derive verdict from overall regression risk -- derive it from the highest-severity individual finding
 2. **Build Action Items** locally from the summaries:
-   - Apply Action Items Construction gates (G1-G4) in [decision.md](../decision.md#action-items-construction-anti-padding-rule) to every candidate item; drop items that fail
-   - `Design` findings from 7d go through the same gates and take the same item format as every other finding: they are Action Items, not a separate list.
+   - Apply Action Items Construction gates (G1-G4) and its "not for this PR" rule (out of scope, already answered, fixed on the target since a merge) in [decision.md](../decision.md#action-items-construction-anti-padding-rule) to every candidate item; drop items that fail
+   - `Design` findings from 7d go through the same gates and take the same item format as every other finding: they are Action Items, not a separate list. A 7d finding that ends up no Action Item (refuted, dropped by a gate, not for this PR) gets one clause in the TL;DR paragraph saying why, because the posted Design Review is pre-validation and still lists it. A `Design` tag on a 7a-7c finding is dropped ([tags.md](../tags.md)).
    - Sort per [tags.md](../tags.md#sort-order-between-action-items): primary = Severity high→low (High > Medium > Low > Nit); secondary = within the same severity, Bug-kind first, then Design-kind.
    - Each item: checkbox + tags in Severity → Kind → Confidence order (closed set + rendering in [tags.md](../tags.md)) + **absolute PR file URL link** + one-line description.
    - File-reference link format (MANDATORY -- never emit relative paths like `[file.ts](repos/...)`):
      `[<repo-relative path>#L<startLine>(-L<endLine>)](<fileLinkTemplate, or repoFileLinkTemplate for a file the PR does not change, with {path}/{startLine}/{endLine} substituted>)`
-     The subagent summaries already returned links in this format -- copy them verbatim into the Action Items. Do NOT construct URLs yourself; the template comes from the provider file (see `providers/{pr-platform}.md`).
+     The subagent summaries already returned links in this format -- copy them verbatim into the Action Items. A link whose text is anything else (a description, a bare file name): take the path and lines from its URL for the text, and keep the URL. Do NOT construct URLs yourself; the template comes from the provider file (see `providers/{pr-platform}.md`).
    - Zero items survive -> write `(none)` ([decision.md](../decision.md#action-items-construction-anti-padding-rule)).
 3. Write `pr-review/{repo}/{prId}/sections/05-tldr.md`. See [reference.md](../reference.md#tldr-section-file-template) for template. Its Design Fit metric follows the `Design` findings after validation, so it can differ from the 7d `Assessment`: a High left without `needs-confirm` -> Rework suggested; else any Medium or High left -> Fits with concerns; else Fits. In clean mode (`priorComments = ignore`, Step 0) it carries the clean-mode line, so the posted comment says the PR's earlier comments were not read.
 4. IF this PR fixes an ICM incident -> write `pr-review/{repo}/{prId}/sections/90-icm.md` with the ICM-comment template from [reference.md](../reference.md#icm-comment-section-file-template). Otherwise skip (the section won't be included in the concat).

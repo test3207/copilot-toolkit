@@ -40,8 +40,11 @@ INTERNAL axis-1 tiers; the bracket tag here is the author-facing form.
 - `Design` — the approach is not the right one for this repo: it reinvents an
   existing mechanism, diverges from an established convention, sits at the wrong
   layer or abstraction level, or makes the next case costly. Emitted only by
-  `pr-design-reviewer`, always with an anchor in the repo. Special: at High it
-  drives the verdict (see Verdict mapping).
+  `pr-design-reviewer`, always with an anchor in the repo: the validator checks
+  a `Design` finding against the evidence in that reviewer's Design Review, which
+  no other agent writes. A `Design` tag on another agent's finding is dropped;
+  the finding keeps its other tags. Special: at High it drives the verdict (see
+  Verdict mapping).
 - `Style` — readability, naming, formatting, idiom.
 - `Perf` — performance / resource cost.
 - `Security` — security / input-trust / secret handling.
@@ -59,9 +62,13 @@ relevant one.
   (runtime-only data, external-system behavior, or product / UX intent not in
   the repo) that the human / author must confirm. The `pr-finding-validator`
   sets it when its verdict is `unverifiable`. A reviewer (7a-7d) may set it on
-  its own finding after settling what the repo can answer. A Low / Nit finding
-  never reaches the validator, so the reviewer's tag stays; on a Medium+
-  finding the validator's verdict decides (see the verdict table below).
+  its own finding after settling what reading and searching the repo can
+  answer. No review agent has a terminal, so a precondition that only running a
+  tool or the code settles is one the repo cannot answer; the finding names it,
+  so the author can check it. A Low / Nit finding never reaches the validator,
+  and the main agent settles no precondition itself (it works from the
+  summaries, Step 8), so the reviewer's tag stays; on a Medium+ finding the
+  validator's verdict decides (see the verdict table below).
   Default (no tag) = validated / normal confidence.
 
 ## Tag order WITHIN one Action Item
