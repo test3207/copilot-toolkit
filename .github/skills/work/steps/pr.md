@@ -11,9 +11,9 @@ user-impacting error scenarios + edge cases identified in design phase.
 
 The spec's **Main-agent test run** proves the tree you commit, so run it after the
 last implementer round, once closure validation leaves no fix round to start. A
-fix round after a run makes that run stale, however small its change: run it again
-before the PR step. If it fails, STOP and Surface to user with the failing tests and
-the runner's summary. A re-dispatch the user asks for to fix it is a fix round
+fix round after a run makes that run stale, however small its change, and so does a
+review round (Review findings after the PR, below): run it again before you commit.
+If it fails, STOP and Surface to user with the failing tests and the runner's summary. A re-dispatch the user asks for to fix it is a fix round
 (`closure-gate.md`, Fix rounds are bounded). A failure the user accepts (for
 example, one that also fails on the target branch) stands as the last run of that
 tree, and the PR description lists it. When the user authorized the run to continue
@@ -24,16 +24,19 @@ while the cap allows, then accept it and list it, as the cap's unattended defaul
 
 ## PR
 
-After user acknowledges the implementation summary:
+After the user acknowledges the implementation summary (when the user authorized the
+run to continue without questions, present the summary and go on):
 
 - IF the spec names a **Main-agent test run** and its last run on the tree you are
   about to stage neither passed nor was accepted, run it now (Test above).
 - IF the spec gives the build to the main agent, run it now, before staging, with
   no subagent running, and only when nothing else uses that runtime (no other
-  session or chat reads `{toolkit-root}`). When you cannot tell, ask the user. When
-  something does, do not run it: tell the user the runtime still holds the old
-  build. If the build fails (non-zero exit), STOP and Surface to user with the
-  first 30 lines.
+  session or chat reads `{toolkit-root}`). When something does, or you cannot tell,
+  run its check mode instead, `node scripts/build.mjs --check` from the registry
+  `path`: it builds into a temporary directory, validates the result and removes it,
+  leaving `{toolkit-root}` as it was. Then tell the user the runtime still holds the
+  old build. A failure (non-zero exit) of either is handled like a failed test run
+  (Test above), with the first 30 lines of its output.
 - Generate commit message: when the registry entry states a commit convention (a
   field or prose, for example `<tool>: <imperative>`), the subject follows it;
   otherwise `<type>: <description>` with type feat, fix, refactor, docs, test or
@@ -64,5 +67,30 @@ After user acknowledges the implementation summary:
    asks for one, under the conditions it states (for example a minimum PR size): ask
    the user for it. When the user authorized the run to continue without questions,
    write in the description that the recording is still missing
-4. Closure findings and main-agent test failures that were accepted rather than
-   fixed (closure-gate.md fix-round cap, Test above)
+4. Closure findings and main-agent test or build failures that were accepted rather
+   than fixed (closure-gate.md fix-round cap, Test above)
+
+---
+
+## Review findings after the PR
+
+The work is done once the PR exists. A finding that a review of the PR raises later
+(a reviewer the registry requested, a person, another review tool) leads to a change
+only when the user, or the caller that started this run, asks for one. Each such
+change is a **review round**:
+
+- Append to the spec's Notes an entry prefixed `review round N:` with the findings
+  it fixes, amend the Touch Points, and search `<repo-path>` for every other place
+  that states a fact the amendment changes, as before a fix round.
+- Take `snapshot-round.json` and dispatch `work-implementer` (`shared.md` Implement
+  step 2). Closure validation follows on `complete` or `partial` as after any
+  dispatch, also when the round changed only tests: the implementer's return
+  triggers it, not the size of the change.
+- A review round does not count toward the fix-round cap (`closure-gate.md`), which
+  bounds the loop between the implementer and the validators. A closure finding
+  after a review round goes through the gate as usual, and a fix round it leads to
+  counts.
+- Then run the Main-agent test run and, when the spec gives the build to the main
+  agent, the build bullet of PR above; commit with the commit rule above, push to
+  the PR branch (no new PR), and answer each finding on the PR: what changed, or
+  why nothing did.

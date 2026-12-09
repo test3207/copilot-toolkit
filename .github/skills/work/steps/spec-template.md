@@ -56,4 +56,5 @@ under the registry `path` (both resolved from the workspace root; for example
 `path` `.copilot-toolkit` with `{toolkit-root}` `.copilot-toolkit/build`), the
 registry build replaces the runtime this session and its subagents run from. Give
 the build to the main agent in the spec (`run by: main agent`); the main agent
-runs it at the PR step. Otherwise the implementer runs it.
+runs it at the PR step, or only checks it there while something else uses that
+runtime ([pr.md](./pr.md), PR). Otherwise the implementer runs it.

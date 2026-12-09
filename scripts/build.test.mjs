@@ -792,3 +792,26 @@ test('explicit builder CLI and init CLI preserve source revision and source-disa
   assert.equal(git(['rev-parse', 'HEAD'], root), revision);
   validatePackage(root);
 });
+
+test('build --check validates a staged build and leaves the checkout and its runtime unchanged', async context => {
+  const { root, consumerRoot } = sourceFixture(context);
+  const builder = path.join(root, 'scripts/build.mjs');
+  const before = fs.readdirSync(root).sort();
+  assert.equal(before.includes('build'), false);
+  const checked = execute(process.execPath, [builder, '--check'], consumerRoot);
+  assert.equal(checked.status, 0, checked.stderr);
+  assert.match(checked.stdout, /^Build check passed: [0-9a-f]+ [0-9a-f]+; build\/ unchanged\.$/m);
+  assert.deepEqual(fs.readdirSync(root).sort(), before);
+  assert.equal(execute(process.execPath, [builder], consumerRoot).status, 0);
+  const runtimeBytes = () => fileSet(root, 'build').map(relative => [relative, fs.readFileSync(path.join(root, relative))]);
+  const runtime = runtimeBytes();
+  fs.rmSync(path.join(root, 'scripts/parse-input.mjs'));
+  const failed = execute(process.execPath, [builder, '--check'], consumerRoot);
+  assert.equal(failed.status, 1, failed.stderr);
+  assert.match(failed.stderr, /^Build check failed; build\/ unchanged\. /m);
+  assert.deepEqual(runtimeBytes(), runtime);
+  validatePackage(root);
+  for (const args of [['--check', '--check'], ['--build']]) {
+    assert.equal(execute(process.execPath, [builder, ...args], consumerRoot).status, 2);
+  }
+});

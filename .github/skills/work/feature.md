@@ -35,8 +35,8 @@ fixes). If unsure, escalate one level.
 ### 2.2 MANDATORY exploration dispatch (Medium + Full)
 
 Before `[Review Confirm]`, dispatch `work-architect-explorer` (and
-`work-impact-tracer` for Full) rather than writing anything; the SKILL.md MANDATORY
-table owns this rule.
+`work-impact-tracer` for Full) rather than writing anything outside
+`tmp/work/<item-id>/`; the SKILL.md MANDATORY table owns this rule.
 
 Why this rule exists: jumping to "code the obvious surface" without first mapping the
 architecture is the #1 failure mode of the main agent. The subagents return DI seams,

@@ -1,5 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { runtimeFiles, bootstrapFiles, runtimePath, hash, identity, safePath, readBytes, writeBytes,
@@ -111,10 +112,31 @@ export async function build({ sourceRoot = fileURLToPath(new URL('../', import.m
   }
 }
 
+// Stages and validates the build in a temporary directory, then removes it: the source checkout and
+// its active runtime stay as they are, so a session that runs from that runtime is not disturbed.
+export async function checkBuild({ sourceRoot = fileURLToPath(new URL('../', import.meta.url)) } = {}) {
+  // The builder refuses linked ancestors, and a temporary directory can sit under one (macOS /var).
+  const temporary = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'toolkit-build-check-')));
+  try {
+    return (await stageBuild({ sourceRoot, stagingParent: temporary })).manifest;
+  } finally {
+    fs.rmSync(temporary, { recursive: true, force: true });
+  }
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
-  if (process.argv.length !== 2) {
-    console.error('Usage: node scripts/build.mjs');
+  const check = process.argv.length === 3 && process.argv[2] === '--check';
+  if (process.argv.length !== 2 && !check) {
+    console.error('Usage: node scripts/build.mjs [--check]');
     process.exitCode = 2;
+  } else if (check) {
+    try {
+      const manifest = await checkBuild();
+      console.log(`Build check passed: ${manifest.sourceCommit} ${manifest.inputsHash}; build/ unchanged.`);
+    } catch (error) {
+      console.error(`Build check failed; build/ unchanged. ${error.message}`);
+      process.exitCode = 1;
+    }
   } else {
     const mount = fileURLToPath(new URL('../', import.meta.url));
     let previous;
