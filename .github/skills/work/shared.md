@@ -93,8 +93,9 @@ The implementer reports its outcome in an `overall:` field.
 
 **On `complete` and on `partial` only — MANDATORY: closure validation before user
 acknowledgement.** Read [closure-validation.md](./closure-validation.md) and
-follow it; it owns the dispatch inputs, which section files to read, the
-auto-bounce / surface-to-user gate, and the bound on fix rounds. The
+follow it; it owns the dispatch inputs and sends you on to `steps/closure-gate.md`
+for which section files to read, the auto-bounce / surface-to-user gate, and the
+bound on fix rounds. The
 `blocked` branch does not trigger closure validation — there is nothing finished
 to validate; resolve the question and re-dispatch the implementer instead.
 

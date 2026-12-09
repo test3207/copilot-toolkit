@@ -14,7 +14,7 @@ last implementer round, once closure validation leaves no fix round to start. A
 fix round after a run makes that run stale, however small its change: run it again
 before the PR step. If it fails, STOP and Surface to user with the failing tests and
 the runner's summary. A re-dispatch the user asks for to fix it is a fix round
-(`closure-validation.md`, Fix rounds are bounded). A failure the user accepts (for
+(`closure-gate.md`, Fix rounds are bounded). A failure the user accepts (for
 example, one that also fails on the target branch) stands as the last run of that
 tree, and the PR description lists it. When the user authorized the run to continue
 without questions, treat the failure as a finding the user asked to fix: a fix round
@@ -60,6 +60,9 @@ After user acknowledges the implementation summary:
 
 1. Tracked-item link (provider `prDescriptionLink(itemId)`)
 2. Feature gating info (if repo has `feature-gating`)
-3. If PR size >= 200 lines: Recording URL (ask user)
+3. Recording URL, only when the registry's `pr-template` or the registry entry itself
+   asks for one, under the conditions it states (for example a minimum PR size): ask
+   the user for it. When the user authorized the run to continue without questions,
+   write in the description that the recording is still missing
 4. Closure findings and main-agent test failures that were accepted rather than
-   fixed (closure-validation.md fix-round cap, Test above)
+   fixed (closure-gate.md fix-round cap, Test above)
