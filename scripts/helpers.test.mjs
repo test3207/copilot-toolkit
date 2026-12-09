@@ -1248,3 +1248,77 @@ test('pr-review-worktree resolve-paths reads reviewed-repo entries from the work
   assert.equal(invalid.status, 1);
   assert.match(invalid.stderr, /--entries must be a JSON array of strings/);
 });
+
+test('pr-review-assemble lint flags relative links only outside inline code and fenced code blocks', (context) => {
+  const workspace = fs.mkdtempSync(path.join(os.tmpdir(), 'pr-review-rel-'));
+  context.after(() => fs.rmSync(workspace, { recursive: true, force: true }));
+  const out = path.join(workspace, 'pr-review', 'r', '1');
+  fs.mkdirSync(out, { recursive: true });
+  const lint = (text, patterns = []) => {
+    fs.writeFileSync(path.join(out, 'pr-comment.md'), text.join('\n'));
+    const args = patterns.length ? ['--patterns', 'patterns.json'] : [];
+    fs.writeFileSync(path.join(workspace, 'patterns.json'), JSON.stringify(patterns));
+    const result = run('pr-review-assemble.mjs', ['lint', '--repo', 'r', '--pr-id', '1', ...args], workspace);
+    return { status: result.status, report: JSON.parse(result.stdout) };
+  };
+  const inCode = [
+    'Reworded by hand before: `[text](path)` and ``[b](b.md) with a ` inside``.',
+    '```md',
+    '[c](c.md) in a backtick fence',
+    '```',
+    '~~~',
+    '[d](d.md) in a tilde fence',
+    '~~~',
+    '````',
+    '```',
+    '[e](e.md) still in the fence: a shorter run does not close it',
+    '````',
+    'A span can wrap: `node run.mjs [w](w.md)',
+    'continued` on the next line of its paragraph.',
+    'An escaped backslash leaves the backtick live: \\\\`[x](x.md)`.',
+    'Absolute targets pass: [f](https://example.com/f), [g](#g) and [h](mailto:h@example.com).',
+  ];
+  assert.deepEqual(lint(inCode), { status: 0, report: { clean: true, relativeLinks: [], autoLinks: [] } });
+
+  const { status, report } = lint([
+    ...inCode,
+    '',
+    'A link after a span is real: `x` [i](scripts/i.mjs)',
+    '',
+    'A lone backtick ` is literal when nothing closes it, so [j](j.md) is a link.',
+    '',
+    '[`code` as link text](k.md) is a link too.',
+    'Escaped backticks are literal: \\`[m](m.md)\\`.',
+    '- A list item with a lone ` backtick',
+    '- [p](p.md): a span does not run into the next item `',
+    '## A heading with a lone ` backtick',
+    '[q](q.md) after the heading, with another `',
+    '| a ` cell | [r](r.md) | another ` cell |',
+    'A stray ` above a break',
+    '***',
+    '[s](s.md) below it, with a stray `',
+    '1. An ordered item with a lone `',
+    '2. [t](t.md) in the next item `',
+    '',
+    'Prose with a lone `',
+    '> [u](u.md) in a quote `',
+    '1. ```bash',
+    '   [z](z.md) in a fence opened on a list item',
+    '   ```',
+    '[v](v.md) after that fence is prose',
+    '- ```js',
+    '  const unclosed = true;',
+    '',
+    '- [n](n.md) in the next item: the open fence ended with its item',
+    '```',
+    '[l](l.md) in a fence that never closes',
+  ]);
+  assert.equal(status, 3);
+  assert.deepEqual(report.relativeLinks.map(({ line }) => line), [17, 19, 21, 22, 24, 26, 27, 30, 32, 35, 39, 43]);
+  assert.equal(report.relativeLinks[3].text, 'Escaped backticks are literal: \\`[m](m.md)\\`.');
+
+  // The auto-link check reads the same code-free text.
+  const issue = [{ pattern: '(?<!\\w)#\\d+', autoLinksTo: 'issue', safeReplacement: '[N]' }];
+  const autoLinks = lint(['Escaped backticks do not hide \\`#21\\`.', '', 'A wrapped span `x #22', 'y` hides it.'], issue).report.autoLinks;
+  assert.deepEqual(autoLinks.map(({ lines }) => lines), [[1]]);
+});
