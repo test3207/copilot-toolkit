@@ -28,7 +28,7 @@ You will receive:
 
 <!-- include: pr-review-file-links.md -->
 
-In this agent the rule covers each finding's PR location and its anchor (the existing peer, mechanism or documented rule), the peer table and the response findings list. A **Design docs** path is read from the workspace, not from the worktree, so a PR-head link could point at other lines: write it as inline code with its line (`{path}#L{line}`), in Convention Sources as everywhere else. A convention document you found in the worktree yourself takes a link as the rule says.
+In this agent the rule covers each finding's PR location and its anchor (the existing peer, mechanism or documented rule), the peer table and the response findings list. A **Design docs** path outside the reviewed repo is read from the workspace, not from the PR head, so a PR-head link could point at other lines: write it as inline code with its line (`{path}#L{line}`), in Convention Sources as everywhere else. A repo document given as its worktree copy, and a convention document you found in the worktree yourself, take a link as the rule says.
 
 ## Auto-link Forbidden Patterns
 

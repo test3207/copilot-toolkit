@@ -34,7 +34,7 @@ When NOT to use it:
 | Item | Value |
 | ---- | ----- |
 | Tool name | `pr-review` |
-| Tool version | `v3.15.0` |
+| Tool version | `v3.16.0` |
 | Working dir | `pr-review/{repo}/{prId}/sections/*.md` per-section files; `pr-review/{repo}/{prId}/review.md` is the terminal-concat artifact; the persisted diff is `pr-review/{repo}/{prId}/diff.txt`. All OUTPUT lives under `pr-review/`, which the skill self-ignores via a generated `pr-review/.gitignore` (`*`) on first run -- portable, needs no consumer root `.gitignore` or sync. The PR source branch is checked out into an isolated, SEARCHABLE worktree at a new leaf `pr-review-worktree/{repo}/{prId}/<UTC yyyyMMddHHmmss>-<4 hex>/` per run (Step 3, via `scripts/pr-review-worktree.mjs`) -- a SEPARATE, NON-ignored tree so workspace search tools reach it directly. Deleting it is best effort: a leftover that cannot be deleted is hidden by a leaf `.gitignore`, and a later setup deletes it (the same PR's next review at once, any review after 24 hours). Reviews never mutate the user's working tree and reviews of different PRs run in parallel. Every git call runs against `{repoContext.path}` (`git -C`), so the reviewed repo may be the workspace root (plugin mode) or a submodule (L2 mode). |
 | Providers | [providers/ado.md](./providers/ado.md), [providers/github.md](./providers/github.md). Add a new file under `providers/` for new hosts, plus its credential probe in `scripts/preflight.mjs`; no workflow edits required. |
 | Subagents | `.github/agents/pr-logic-reviewer.agent.md` (7a) · `.github/agents/pr-impact-analyzer.agent.md` (7b) · `.github/agents/pr-quality-checker.agent.md` (7c) · `.github/agents/pr-design-reviewer.agent.md` (7d) · `.github/agents/pr-finding-validator.agent.md` (7e). When the toolkit runs as an installed plugin, agent names carry the plugin prefix, for example `copilot-toolkit:pr-logic-reviewer`. |
@@ -145,7 +145,7 @@ When posting review comments to PR:
    ---
    ```
 
-   - `<model_name>`: state your exact model name as defined in your system instructions. Do not guess.
+   - `(<model_name>)`: the `model` value of `comment-meta.json`, in parentheses; when `model` is empty the assembler leaves the parentheses out as well. What to write there, also when your system instructions name no model, is in [reference.md](./reference.md#pr-comment-artifact-template).
    - `<tool_name>`: the **Tool name** value from the Quick Reference table above. Use exactly that string.
    - `<tool_version>`: the **Tool version** value from the Quick Reference table above. Use exactly that string -- do not substitute a different version.
 4. **Post the full assembled body** ([workflow.md](./workflow.md) Anti-Summarization Rule; its structure is in [reference.md](./reference.md#pr-comment-artifact-template)).

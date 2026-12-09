@@ -59,7 +59,9 @@ GitHub PRs have three comment surfaces — the script fetches ALL of them into o
 
 ### Filtering
 
-- Ignore comments authored by bots: `author.login` ends with `[bot]` (e.g. `github-actions[bot]`, `dependabot[bot]`).
+- Every entry carries its author as `user.login` and `user.type`. A bot account has `user.type` `Bot`, whether or not its login ends with `[bot]`.
+- Keep all review feedback: every `reviews` and `reviewComments` entry, whoever wrote it. An automated reviewer is a reviewer: GitHub's Copilot review writes its summary as `copilot-pull-request-reviewer[bot]` and its file comments as `Copilot`, both `Bot`, and both count as earlier feedback the review should not repeat.
+- In `issueComments`, ignore a bot account's status reports (`user.type` `Bot`: CI results, coverage, deploy previews, dependency notices from `github-actions[bot]`, `dependabot[bot]` and the like). Keep a bot's conversation comment that is review feedback, such as another AI reviewer's comment, or this tool's own `## AI Code Review` comment posted through the issue-comment fallback under a bot token.
 - File-anchored comments expose `path`, `line`, and `original_line` fields.
 - Review states: `APPROVED`, `CHANGES_REQUESTED`, `COMMENTED`. A `DISMISSED` review is invalidated by a subsequent push.
 
