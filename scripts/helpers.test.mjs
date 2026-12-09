@@ -1434,6 +1434,7 @@ test('lint-links and pr-review-assemble lint find the same links outside code, f
   add('`scripts/planned.mjs`');
   add('<div title="<!--">[attr](missing-attr.md) #35</div> -->', 'attr', true);
   add('[safe](https://example.com "<!--") [title](missing-title.md) #36 -->', 'title', true);
+  add('[safe](https://example.com/x<!--y) [untitled](missing-untitled.md) #40 -->', 'untitled', true);
   for (const short of ['<!-->', '<!--->']) {
     add(`${short} [short](missing-short.md) #37`, 'short', true);
     add(`Inline ${short} [inline](missing-inline.md) #38`, 'inline', true);
@@ -1703,10 +1704,13 @@ test('get-threads --digest keeps who said what, cuts an earlier AI Code Review t
     reviews: [
       { user: user('author'), state: 'COMMENTED', body: '', submitted_at: '2026-01-01T10:30:00Z' },
       { user: user('peer'), state: 'APPROVED', body: '', submitted_at: '2026-01-01T13:00:00Z' },
+      { user: user('peer'), state: 'COMMENTED', submitted_at: '2026-01-01T14:00:00Z',
+        body: `Before<!-- ${'x'.repeat(DIGEST_BODY_LIMIT)} --> after \`<!-- inline -->\`.\n\n~~~html\n<!-- fenced -->\n~~~` },
     ],
   });
   const has = (block) => assert.ok(digest.includes(block), `missing:\n${block}\n--- in:\n${digest}`);
-  has('## Reviews\n\n- peer, APPROVED, 2026-01-01 13:00\n\n## File comment threads');
+  has(['## Reviews', '', '- peer, APPROVED, 2026-01-01 13:00', '- peer, COMMENTED, 2026-01-01 14:00:',
+    '  Before after `<!-- inline -->`.', '', '  ~~~html', '  <!-- fenced -->', '  ~~~', '', '## File comment threads'].join('\n'));
   has(['- a.mjs:3', '  - Copilot (bot), 2026-01-01 10:00:', '    See the doc.', '  - author, 2026-01-01 11:00:', `    ${reply.split('\n')[0]}`, '',
     '    ```md', '    ## AI Code Review', '', '', '    <details>', '    ```', '', '        return "<strong>[v](v.md)</strong>";', '', '    > ```html', '    > <b>[q](q.md)</b>', '    > ```'].join('\n'));
   has(['- b.md (file comment)', '  - author, 2026-01-01 12:00:', '    Earlier AI Code Review (GitHub Copilot (m) | pr-review v9), verdict: Approve with Comments.',

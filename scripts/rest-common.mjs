@@ -65,7 +65,7 @@ const VERDICT = /\*\*Verdict:\s*([^*]+?)\s*\*\*/;
 // what it says.
 function maskCode(text) {
   const lines = text.split('\n');
-  const { prose, fenceStart } = scanMarkdown(lines);
+  const { prose, fenceStart } = scanMarkdown(lines, { maskComments: false });
   const code = [];
   const hold = (run) => `\u0000${code.push(run) - 1}\u0000`;
   const masked = lines.map((line, i) => {

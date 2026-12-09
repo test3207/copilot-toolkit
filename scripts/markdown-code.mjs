@@ -21,7 +21,7 @@
 //     setext underline, thematic break or table row is a block of one line; GitHub splits a table
 //     row at each unescaped pipe before it reads code spans, so each cell is read alone.
 //   - An inline comment needs a closer in its block or cell. Only a comment that opens an HTML
-//     block can run to EOF. Comment markers in code, HTML attributes and link titles are literal.
+//     block can run to EOF. Comment markers in code, HTML attributes, link destinations and titles are literal.
 //   Not read: indented code blocks, a fence inside a block quote, the blocks inside a quote or inside an
 //   HTML block that ends at a blank line (<details>), table rows without a leading pipe, a fence opened
 //   on a later line of a list item that never closes, and an HTML block in a list item that runs past
@@ -29,7 +29,8 @@
 //
 // scanMarkdown(lines), for the lines of one document (a trailing \r on a line is fine), returns
 //   prose       '' for each fenced block line, fences included. Elsewhere, HTML comments and code
-//               spans are replaced with spaces, preserving offsets and line breaks.
+//               spans are replaced with spaces, preserving offsets and line breaks. With the
+//               option maskComments: false, comments are left as written and only code is masked.
 //   fenceStart  for each line, the index of the opening fence of the fenced block that holds it, or -1.
 //   blocks      the { first, last } line ranges of the prose blocks, in order. Fenced blocks, and
 //               blank lines outside an HTML block that ends at a marker, belong to none.
@@ -48,9 +49,10 @@ const blockQuote = /^\s*>/;
 const listItem = /^\s*(?:[-*+]|\d+[.)])\s/;
 // The GFM HTML blocks that can interrupt a paragraph: types 1 to 5, each with the marker that ends
 // it, and type 6. Any other tag, such as <br> or <version>, and an autolink are inline.
+const commentBlock = /^\s*<!--/;
 const rawHtmlBlocks = [
   [/^\s*<(?:script|pre|style)(?:[\s>]|$)/i, /<\/(?:script|pre|style)>/i],
-  [/^\s*<!--/, /-->/],
+  [commentBlock, /-->/],
   [/^\s*<\?/, /\?>/],
   [/^\s*<!\[CDATA\[/, /\]\]>/],
   [/^\s*<![A-Z]/, />/],
@@ -75,10 +77,10 @@ function closingRun(text, from, length, unclosed) {
 }
 
 const htmlTag = /<[A-Za-z][A-Za-z0-9-]*(?:\s+[A-Za-z_:][\w.:-]*(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'=<>`]+))?)*\s*\/?>/y;
-const titledDestination = /\]\(\s*(?:<[^>\n]*>|(?:[^\s()\\]|\\.|\([^()]*\))*)\s+(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\((?:\\.|[^()\\])*\))\s*\)/y;
+const linkDestination = /\]\(\s*(?:<[^>\n]*>|(?:[^\s()\\]|\\.|\([^()]*\))*)(?:\s+(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\((?:\\.|[^()\\])*\)))?\s*\)/y;
 const mask = (text) => text.replace(/[^\r\n]/g, ' ');
 
-function scanInline(text, blockComment = false) {
+function scanInline(text, maskComments, blockComment = false) {
   let out = '';
   let i = 0;
   const unclosed = new Set();
@@ -87,13 +89,14 @@ function scanInline(text, blockComment = false) {
       const close = text.indexOf('-->', i + 2);
       if (close !== -1 || blockComment) {
         const end = close === -1 ? text.length : close + 3;
-        out += mask(text.slice(i, end));
+        const comment = text.slice(i, end);
+        out += maskComments ? mask(comment) : comment;
         i = end;
         blockComment = false;
         continue;
       }
     }
-    const token = text[i] === '<' ? htmlTag : text[i] === ']' ? titledDestination : null;
+    const token = text[i] === '<' ? htmlTag : text[i] === ']' ? linkDestination : null;
     if (token) {
       token.lastIndex = i;
       const literal = token.exec(text);
@@ -116,14 +119,14 @@ function scanInline(text, blockComment = false) {
   return out;
 }
 
-function endBlock(block, lines, prose, blocks) {
+function endBlock(block, lines, prose, blocks, maskComments) {
   if (!block) return;
   blocks.push(block);
   const { first, last } = block;
   const text = lines.slice(first, last + 1).join('\n');
   const scanned = first === last && tableRow.test(text)
-    ? text.split(/(?<!\\)\|/).map((cell) => scanInline(cell)).join('|')
-    : scanInline(text, /^\s*<!--/.test(text));
+    ? text.split(/(?<!\\)\|/).map((cell) => scanInline(cell, maskComments)).join('|')
+    : scanInline(text, maskComments, commentBlock.test(text));
   scanned.split('\n').forEach((value, k) => { prose[first + k] = value; });
 }
 
@@ -140,7 +143,7 @@ function addFenceLine(fence, line, index, prose, fenceStart) {
   return fence;
 }
 
-export function scanMarkdown(lines) {
+export function scanMarkdown(lines, { maskComments = true } = {}) {
   const prose = [...lines];
   const fenceStart = lines.map(() => -1);
   const blocks = [];
@@ -150,7 +153,7 @@ export function scanMarkdown(lines) {
   // The end marker of the raw HTML block (types 1 to 5) being read, or null.
   let rawEnd = null;
   const flush = () => {
-    endBlock(block, lines, prose, blocks);
+    endBlock(block, lines, prose, blocks, maskComments);
     block = rawEnd = null;
   };
   lines.forEach((line, index) => {

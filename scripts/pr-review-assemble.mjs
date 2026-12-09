@@ -187,19 +187,19 @@ if (command === 'lint') {
   const lines = readFileSync(file, 'utf8').split(/\r\n|\r|\n/);
 
   // Both checks skip fenced code blocks, inline code spans and HTML comments.
-  const outsideCode = scanMarkdown(lines).prose;
+  const visibleProse = scanMarkdown(lines).prose;
 
   // Check 1: any markdown link whose target is not an absolute URL / anchor is a workspace-relative
   // path -- forbidden in the posted comment (it would 404 or leak a local path).
   const relRe = /\]\((?!https?:|mailto:|#)/;
   const relativeLinks = [];
-  outsideCode.forEach((ln, i) => { if (relRe.test(ln)) relativeLinks.push({ line: i + 1, text: lines[i].trim() }); });
+  visibleProse.forEach((ln, i) => { if (relRe.test(ln)) relativeLinks.push({ line: i + 1, text: lines[i].trim() }); });
 
   // Check 2: each provider forbiddenAutoLinkPatterns entry (regex that a host would auto-link), matched
   // against the text a host would auto-link: also not inside a Markdown link or a URL. Those are the
   // providers' safe replacements, and a file permalink embeds the head commit SHA, so matching whole
   // lines fails every review that links a file.
-  const visible = outsideCode.map((ln) => ln
+  const visible = visibleProse.map((ln) => ln
     .replace(/!?\[[^\]]*\]\([^)\s]*(?:\s+"[^"]*")?\)/g, ' ')
     .replace(/<(?:https?|mailto):[^>\s]*>/g, ' ')
     .replace(/\bhttps?:\/\/[^\s)>\]]+/g, ' '));

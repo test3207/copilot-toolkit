@@ -137,8 +137,8 @@ function checkLinkTarget(file, lineNumber, target) {
   else if (!runtimeLinkResolves(file, rel)) report(file, lineNumber, `${target} (not in the built runtime)`);
 }
 
-// A link can wrap, so links are matched per block, in its prose: code spans there are blanked in
-// place, so offsets still map to line numbers.
+// A link can wrap, so links are matched per block, in its prose: code spans and HTML comments are
+// blanked in place, so offsets still map to line numbers.
 function checkBlock(file, first, prose, allowed) {
   const lineAt = (offset) => first + (prose.slice(0, offset).match(/\n/g)?.length ?? 0);
   const linksIn = (text, offset) => {
