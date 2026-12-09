@@ -2,8 +2,10 @@
 
 Read this when both closure validators have returned (`closure-validation.md`
 dispatched them). It says which section files to read, how to act on each finding,
-and how many fix rounds an item may take. `{outputDir}` below is the `outputDir`
-input both validators were given.
+and how many fix rounds an item may take. `{outputDir}` and `{repo-path}` below are
+the inputs of those names both validators were given. Every re-run of the
+validators, after a fix round or with a corrected input, goes through
+`closure-validation.md` again: snapshot diff first, then its Inputs table.
 
 ## Reading the results
 

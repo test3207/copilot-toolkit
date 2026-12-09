@@ -53,6 +53,7 @@ The workflow expects these registry fields per entry. Provider files MAY add pro
 | `incident-source` | no | optional path to a consumer-owned incident-fetch instruction file (see [Incident-source plugin slot](#incident-source-plugin-slot)) |
 | `publish-design` | no | `true` posts the confirmed implementation spec to the tracked item via `addComment` (`shared.md` Implement step 1); default `false` keeps it local |
 | `reviewers` | no | who reviews the PRs `/work` opens, in the PR host's terms; `steps/pr.md` PR step requests them on that host. A request stated in prose counts too |
+| `pr-template` | no | path to the repo's PR description template, which the `steps/pr.md` PR step fills. A repo that wants a recording URL on its PRs asks for one here or in prose in the entry, with its conditions (for example "PRs of 200+ lines link a recording"); `steps/pr.md` Required info asks only then |
 
 ADO-specific registry fields (`ado-wi`, `area-path`, `default-parent-wi`, etc.) live in `providers/ado.md`'s Registry section. GitHub-specific fields likewise in `providers/github.md`.
 
