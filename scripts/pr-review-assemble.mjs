@@ -228,7 +228,11 @@ if (command === 'lint') {
   // Both checks read only the text a host renders as Markdown: fenced code blocks and inline code
   // spans show as literal code, so a link or an auto-link pattern inside them is not one.
   let fence = null;
+  let itemColumn = 0;
   const outsideCode = blankCodeSpansByParagraph(lines.map((ln) => {
+    // A fence opened on a list item's first line ends with that item: at the first non-blank line
+    // indented less than the item's content, closed or not.
+    if (fence && itemColumn && ln.trim() && /^\s*/.exec(ln)[0].length < itemColumn) fence = null;
     if (fence) {
       // A closing fence is a run of the same character, at least as long, followed by blanks only.
       const closer = /^\s*(`{3,}|~{3,})\s*$/.exec(ln);
@@ -237,8 +241,8 @@ if (command === 'lint') {
     }
     // A fence may open on a list item's first line (- ```js). A backtick fence's info string cannot
     // hold a backtick, so ```x``` on one line is inline code.
-    const opener = /^\s*(?:(?:[-*+]|\d+[.)])\s+)?(`{3,}(?=[^`]*$)|~{3,})/.exec(ln);
-    if (opener) { fence = opener[1]; return ''; }
+    const opener = /^(?:(\s*(?:[-*+]|\d+[.)])\s+)|\s*)(`{3,}(?=[^`]*$)|~{3,})/.exec(ln);
+    if (opener) { fence = opener[2]; itemColumn = opener[1] ? opener[1].length : 0; return ''; }
     return ln;
   }));
 
