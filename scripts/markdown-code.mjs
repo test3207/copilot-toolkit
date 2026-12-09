@@ -1,9 +1,8 @@
 // markdown-code.mjs -- where a Markdown document holds code: fenced code blocks and inline code spans.
 //
-// pr-review-assemble.mjs lint (Step 9.1b) and lint-links.mjs skip code when they look for links, and
-// both read it here, so a fix to how fences, code spans or blocks are read lands in both gates at once.
-// lint-recipes.mjs still reads fences on its own (shell fences only); moving it here would change
-// which blocks that gate scans.
+// Three gates read code here: pr-review-assemble.mjs lint (Step 9.1b) and lint-links.mjs skip it when
+// they look for links, and lint-recipes.mjs checks the shell fences. A fix to how fences, code spans or
+// blocks are read lands in all three gates at once.
 //
 // It follows CommonMark and GFM line by line, without parsing containers:
 //   - A fence is a run of three or more backticks or tildes, at any indent or right after a list
@@ -33,6 +32,11 @@
 //   fenceStart  for each line, the index of the opening fence of the fenced block that holds it, or -1.
 //   blocks      the { first, last } line ranges of the prose blocks, in order. Fenced blocks, and
 //               blank lines outside an HTML block that ends at a marker, belong to none.
+//   fences      the { start, last, info, closed } of the fenced blocks, in order. start is the index of
+//               the opening fence line, last the index of the last line the fence holds: its closing
+//               fence, the last line before its list item ended it, or the document's last line. info
+//               is the opening line after the fence run, trimmed, with no escape or entity decoded.
+//               closed is true only when a closing fence ended it.
 
 const fenceOpener = /^(?:(\s*(?:[-*+]|\d+[.)])\s+)|\s*)(`{3,}(?=[^`]*$)|~{3,})/;
 const fenceCloser = /^\s*(`{3,}|~{3,})\s*$/;
@@ -92,6 +96,7 @@ export function scanMarkdown(lines) {
   const prose = [...lines];
   const fenceStart = lines.map(() => -1);
   const blocks = [];
+  const fences = [];
   let fence = null;
   let block = null;
   // The end marker of the raw HTML block (types 1 to 5) being read, or null.
@@ -111,14 +116,20 @@ export function scanMarkdown(lines) {
     if (fence) {
       fenceStart[index] = fence.start;
       prose[index] = '';
+      fence.record.last = index;
       const closer = fenceCloser.exec(line);
-      if (closer && closer[1][0] === fence.run[0] && closer[1].length >= fence.run.length) fence = null;
+      if (closer && closer[1][0] === fence.run[0] && closer[1].length >= fence.run.length) {
+        fence.record.closed = true;
+        fence = null;
+      }
       return;
     }
     const opener = fenceOpener.exec(line);
     if (opener) {
       endBlock();
-      fence = { run: opener[2], start: index, itemColumn: column(opener[1] ?? '') };
+      const record = { start: index, last: index, info: line.slice(opener[0].length).trim(), closed: false };
+      fences.push(record);
+      fence = { run: opener[2], start: index, itemColumn: column(opener[1] ?? ''), record };
       fenceStart[index] = index;
       prose[index] = '';
       return;
@@ -140,5 +151,5 @@ export function scanMarkdown(lines) {
       blankCodeSpans(lines.slice(first, last + 1).join('\n')).split('\n').forEach((text, k) => { prose[first + k] = text; });
     }
   }
-  return { prose, fenceStart, blocks };
+  return { prose, fenceStart, blocks, fences };
 }

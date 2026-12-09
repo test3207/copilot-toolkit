@@ -7,8 +7,13 @@
 // (git --no-pager ..., gh ...) stay inline. Scanned ONLY in recipe files (see isRecipeFile
 // below) so usage-example blocks in documentation outside recipe scope never trip.
 //
+// Fences are read by markdown-code.mjs, the reader the link gates share; its header lists the
+// fence rules and what it does not read. A fence is checked when the first word of its info
+// string is a shell language.
+//
 // Opt out an intentional inline block with an HTML comment on the line immediately
-// above the opening fence:  <!-- lint-recipes: allow <reason> -->
+// above the opening fence (for a fence on a list item, above the item's line):
+//   <!-- lint-recipes: allow <reason> -->
 //
 // Usage:
 //   node lint-recipes.mjs [<path> ...]      (no path = this toolkit's own recipes, regardless of cwd:
@@ -21,6 +26,7 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseCli, UsageError } from './cli-args.mjs';
+import { scanMarkdown } from './markdown-code.mjs';
 
 const RECIPE_LANGS = new Set(['pwsh', 'powershell', 'bash', 'sh', 'shell']);
 
@@ -99,10 +105,6 @@ function classifyBlock(bodyLines) {
   return '';
 }
 
-// A simpler fence reader than markdown-code.mjs (which the link gates share): backtick fences with a
-// language only. A fix to how fences are read may be due here too.
-const FENCE_OPEN = /^\s*```+\s*([A-Za-z0-9_-]+)\s*$/;
-const FENCE_CLOSE = /^\s*```+\s*$/;
 const ALLOW_MARKER = /<!--\s*lint-recipes:\s*allow\b/i;
 
 let violations = 0;
@@ -111,28 +113,16 @@ for (const p of paths) walk(p, files);
 
 for (const file of files) {
   if (!isRecipeFile(file)) continue;
-  const lines = readFileSync(file, 'utf8').split(/\r?\n/);
-  let i = 0;
-  while (i < lines.length) {
-    const m = FENCE_OPEN.exec(lines[i]);
-    if (m && RECIPE_LANGS.has(m[1].toLowerCase())) {
-      const openLine = i + 1;
-      // Opt-out marker must be on the line IMMEDIATELY above the opening fence (strictly adjacent).
-      const exempt = i > 0 && ALLOW_MARKER.test(lines[i - 1]);
-      const body = [];
-      let k = i + 1;
-      while (k < lines.length && !FENCE_CLOSE.test(lines[k])) { body.push(lines[k]); k++; }
-      if (!exempt) {
-        const reason = classifyBlock(body);
-        if (reason) {
-          console.log(`${file}:${openLine}: ${reason} -- move glue to scripts/<name>.mjs (tool-dev rule) or add <!-- lint-recipes: allow <reason> --> above the fence`);
-          violations++;
-        }
-      }
-      i = k + 1;
-      continue;
+  const lines = readFileSync(file, 'utf8').split(/\r\n|\r|\n/);
+  for (const { start, last, info, closed } of scanMarkdown(lines).fences) {
+    if (!RECIPE_LANGS.has(info.split(/\s+/)[0].toLowerCase())) continue;
+    // Opt-out marker must be on the line IMMEDIATELY above the opening fence (strictly adjacent).
+    if (start > 0 && ALLOW_MARKER.test(lines[start - 1])) continue;
+    const reason = classifyBlock(lines.slice(start + 1, closed ? last : last + 1));
+    if (reason) {
+      console.log(`${file}:${start + 1}: ${reason} -- move glue to scripts/<name>.mjs (tool-dev rule) or add <!-- lint-recipes: allow <reason> --> above the fence`);
+      violations++;
     }
-    i++;
   }
 }
 
