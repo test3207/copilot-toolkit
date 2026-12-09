@@ -1382,6 +1382,12 @@ test('lint-links and pr-review-assemble lint find the same links outside code, f
     '',
     'A stray ` before [p](missing-p.md), on the line above an HTML block',
     '<details> `',
+    '',
+    'A span `[q](nowhere-q.md)',
+    '<https://example.com>` wraps onto a line that starts with an autolink.',
+    '',
+    'A span `[r](nowhere-r.md)',
+    '<!x>` wraps too: only <! and an uppercase letter starts an HTML block.',
   ];
   const expected = [[1, 'a'], [3, 'b'], [4, 'c'], [9, 'd'], [12, 'e'], [16, 'f'], [20, 'g'], [24, 'h'], [27, 'i'], [34, 'k'],
     [42, 'm'], [47, 'n'], [52, 'o'], [54, 'p']];
@@ -1400,4 +1406,21 @@ test('lint-links and pr-review-assemble lint find the same links outside code, f
     assert.equal(lint.status, 3, lint.stderr);
     assert.deepEqual(JSON.parse(lint.stdout).relativeLinks.map(({ line }) => line), expected.map(([line]) => line));
   }
+});
+
+test('scanMarkdown gives each fenced line its opening fence and each prose block its line range', async () => {
+  const { scanMarkdown } = await import('./markdown-code.mjs');
+  assert.deepEqual(scanMarkdown([
+    'A span `a',
+    'b` wraps, \\`c` is literal.',
+    '<!-- a comment `x -->',
+    '- ```js',
+    '  code',
+    '```',
+    'still code: the unindented fence ended the item and opened a fence of its own',
+  ]), {
+    prose: ['A span   ', '   wraps, \\`c` is literal.', '<!-- a comment `x -->', '', '', '', ''],
+    fenceStart: [-1, -1, -1, 3, 3, 5, 5],
+    blocks: [{ first: 0, last: 1 }, { first: 2, last: 2 }],
+  });
 });

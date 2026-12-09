@@ -99,6 +99,8 @@ function classifyBlock(bodyLines) {
   return '';
 }
 
+// A simpler fence reader than markdown-code.mjs (which the link gates share): backtick fences with a
+// language only. A fix to how fences are read may be due here too.
 const FENCE_OPEN = /^\s*```+\s*([A-Za-z0-9_-]+)\s*$/;
 const FENCE_CLOSE = /^\s*```+\s*$/;
 const ALLOW_MARKER = /<!--\s*lint-recipes:\s*allow\b/i;

@@ -2,6 +2,8 @@
 //
 // pr-review-assemble.mjs lint (Step 9.1b) and lint-links.mjs skip code when they look for links, and
 // both read it here, so a fix to how fences, code spans or blocks are read lands in both gates at once.
+// lint-recipes.mjs still reads fences on its own (shell fences only); moving it here would change
+// which blocks that gate scans.
 //
 // It follows CommonMark and GFM line by line, without parsing containers:
 //   - A fence is a run of three or more backticks or tildes, at any indent or right after a list
@@ -45,7 +47,7 @@ const rawHtmlBlocks = [
   [/^\s*<!--/, /-->/],
   [/^\s*<\?/, /\?>/],
   [/^\s*<!\[CDATA\[/, /\]\]>/],
-  [/^\s*<![a-z]/i, />/],
+  [/^\s*<![A-Z]/, />/],
 ];
 const htmlBlockTags = 'address|article|aside|base|basefont|blockquote|body|caption|center|col|colgroup|dd|details|dialog|dir|div|dl|dt|fieldset|figcaption|figure|footer|form|frame|frameset|h[1-6]|head|header|hr|html|iframe|legend|li|link|main|menu|menuitem|nav|noframes|ol|optgroup|option|p|param|section|source|summary|table|tbody|td|tfoot|th|thead|title|tr|track|ul';
 const htmlBlock = new RegExp(String.raw`^\s*<\/?(?:${htmlBlockTags})(?:[\s>]|\/>|$)`, 'i');
@@ -53,11 +55,23 @@ const rawHtmlEnd = (line) => rawHtmlBlocks.find(([start]) => start.test(line))?.
 // The column a run of leading blanks reaches, with tab stops of four.
 const column = (blanks) => [...blanks].reduce((at, ch) => (ch === '\t' ? at + 4 - (at % 4) : at + 1), 0);
 
+// The index of the first backtick run of exactly length at or after from, or -1. A length with no such
+// run after one position has none after any later position either, so unclosed remembers it.
+function closingRun(text, from, length, unclosed) {
+  if (unclosed.has(length)) return -1;
+  const runs = /`+/g;
+  runs.lastIndex = from;
+  for (let run = runs.exec(text); run; run = runs.exec(text)) {
+    if (run[0].length === length) return run.index;
+  }
+  unclosed.add(length);
+  return -1;
+}
+
 // Blank each code span in text, keeping line breaks.
 function blankCodeSpans(text) {
   let out = '';
   let i = 0;
-  // A run length with no closing run after one position has none after any later position either.
   const unclosed = new Set();
   while (i < text.length) {
     if (text[i] === '\\') { out += text.slice(i, i + 2); i += 2; continue; }
@@ -65,15 +79,7 @@ function blankCodeSpans(text) {
     let end = i;
     while (text[end] === '`') end++;
     const length = end - i;
-    let close = -1;
-    if (!unclosed.has(length)) {
-      const runs = /`+/g;
-      runs.lastIndex = end;
-      for (let run = runs.exec(text); run; run = runs.exec(text)) {
-        if (run[0].length === length) { close = run.index; break; }
-      }
-      if (close === -1) unclosed.add(length);
-    }
+    const close = closingRun(text, end, length, unclosed);
     if (close === -1) { out += text.slice(i, end); i = end; continue; }
     out += text.slice(i, close + length).replace(/[^\r\n]/g, ' ');
     i = close + length;
