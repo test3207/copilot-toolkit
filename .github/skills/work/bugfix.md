@@ -6,7 +6,7 @@ Gather Info → Root Cause Analysis → [Confirm RCA] → Fix Design → [Confir
 
 Two confirmation points: root cause and fix design.
 
-After fix design confirmed, read `shared.md` for Feature Gating → Implement → Test → PR steps.
+After fix design confirmed, read `shared.md` for Feature Gating → Implement; it sends you on to `steps/pr.md` for Test → PR.
 
 ---
 
@@ -19,7 +19,7 @@ Steps:
 1. Provider `getItem(id)` if a tracked-item id is available — returns `{ title, body, type, comments[], attachments[] }`. Extract repro / symptom / scope info from those fields.
 2. **Incident-source (optional)** — IF registry declares `incident-source: <path>`, load that file now and follow its instructions to fetch incident context. The file is consumer-owned; the workflow body is incident-system-agnostic.
 3. Read source code — locate related code from error message / blade / component name
-4. Kusto query — if time / session info available and the registry names a Kusto source, query logs with `scripts/kusto-rest.mjs` (see [Kusto Query Templates](#kusto-query-templates) below)
+4. Kusto query — if time / session info available and the registry names a Kusto source, query logs with `scripts/kusto-rest.mjs` (read [steps/kusto.md](./steps/kusto.md) first)
 5. Local debugging — guide user to reproduce when info insufficient
 
 ---
@@ -34,8 +34,9 @@ Steps:
 | Standard | Symptom + repro but root cause not obvious from one read | `work-rca-tracer` |
 | Deep | Cross-layer / data-corruption / race condition / regression of unknown origin | `work-rca-tracer` **+** `work-impact-tracer` in parallel |
 
-When unsure, escalate one level. For a depth the request fixes, see SKILL.md,
-Classification is sticky.
+When unsure, escalate one level. Record the depth under the rules in
+[rules/analysis.md](./rules/analysis.md) (read it now; it covers a depth the request
+fixes).
 
 ### 2.2 MANDATORY tracer dispatch (Standard + Deep)
 
@@ -60,7 +61,7 @@ Pass to tracer:
 5. **Impact assessment** — affected users, severity, when introduced (if cheaply found)
 
 At Standard and Deep depth, each artifact above follows the subagent-fidelity rule in
-SKILL.md: cite the tracer section that supports it (a code-location-chain frame, a
+`rules/analysis.md`: cite the tracer section that supports it (a code-location-chain frame, a
 ranked hypothesis), or mark it `main-agent addition`.
 
 ### 2.4 RCA confirmation
@@ -88,7 +89,7 @@ before designing the fix.**
 <!-- include: work-publish-design-confirm.md -->
 
 At Standard and Deep depth, each artifact above follows the subagent-fidelity rule in
-SKILL.md, citing the impact-tracer return. The regression risk table (§3.1.3) is the
+`rules/analysis.md`, citing the impact-tracer return. The regression risk table (§3.1.3) is the
 most dangerous artifact to populate from memory — under context pressure the
 main agent systematically underestimates blast radius. If §3.2 has already
 dispatched the tracer, every regression-table row should cite a tracer row.
@@ -115,27 +116,3 @@ for cross-layer fixes. The tracer enumerates real callers; you do not.
 ### 3.3 Confirmation
 
 **Wait for explicit user confirmation before implementing.**
-
----
-
-## Kusto Query Templates
-
-Resolve in this order (first hit wins):
-
-1. **Registry `## Kusto Sources` section** (preferred, repo-scoped, multi-source supported) — a table with columns `Source | Cluster | Database | Query Map | Semantics`. Pick the source matching the symptom, then load its `Query Map` file (`.github/prompts/workflows/kusto/<file>.md`). Subagent / on-demand load — does not cost main-agent ctx upfront.
-2. **Registry `kusto` flat field** (legacy single-source repos) — `cluster`, `db` and `filter`; use them directly.
-3. **Repo-local map** — `<repo-path>/.github/prompts/monitor-query-map.md` if the submodule maintains its own templates. The cluster and database still come from the registry.
-
-**Running a query.** Write the KQL to `tmp/work/<item-id>/query.kql` with a file tool, then run
-`node "{toolkit-root}/scripts/kusto-rest.mjs" query --cluster <cluster> --db <database> --query-file tmp/work/<item-id>/query.kql`.
-It prints `{ columns, rowCount, truncated, rows }` with at most 200 rows (`--max-rows <n>` up to 10000);
-when `truncated` is true, narrow the query rather than raising the cap. To learn a source's shape, run
-`show tables --cluster <cluster> --db <database>`, `show table-schema ... --table <name>`, `show functions ...`
-or `show databases --cluster <cluster>`. The script is read-only: it refuses a control command (KQL that
-starts with `.`). Use only clusters the registry names. It signs in through `az` with the cluster URL as
-the token audience: exit 3 means `az` is not signed in; exit 4 with HTTP 401 means the token was refused
-(`az login` to the cluster's tenant), HTTP 403 means signed in but not authorized on that cluster or
-database, and "did not complete" means the query hit a limit and its rows would be incomplete: narrow it. Without a cluster in the registry there is no Kusto step; say so and continue with the other
-inputs.
-
-**Important: read the source's `Semantics` note before drawing conclusions.** Some sources (e.g. `synthetic-runner`) are internal probe results, NOT real user traffic — do not use their row counts to estimate user impact.

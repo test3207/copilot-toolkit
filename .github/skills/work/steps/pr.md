@@ -1,0 +1,65 @@
+# Test and PR
+
+Read after the Implement steps of `shared.md` (or the inline edit of a Light change), for
+both Feature and Bug workflows.
+
+## Test
+
+The implementer's returned `Suggested Manual Test Cases` is what the user runs
+locally. The main agent relays it. **Required coverage**: happy paths +
+user-impacting error scenarios + edge cases identified in design phase.
+
+The spec's **Main-agent test run** proves the tree you commit, so run it after the
+last implementer round, once closure validation leaves no fix round to start. A
+fix round after a run makes that run stale, however small its change: run it again
+before the PR step. If it fails, STOP and Surface to user with the failing tests and
+the runner's summary. A re-dispatch the user asks for to fix it is a fix round
+(`closure-validation.md`, Fix rounds are bounded). A failure the user accepts (for
+example, one that also fails on the target branch) stands as the last run of that
+tree, and the PR description lists it. When the user authorized the run to continue
+without questions, treat the failure as a finding the user asked to fix: a fix round
+while the cap allows, then accept it and list it, as the cap's unattended default does.
+
+---
+
+## PR
+
+After user acknowledges the implementation summary:
+
+- IF the spec names a **Main-agent test run** and its last run on the tree you are
+  about to stage neither passed nor was accepted, run it now (Test above).
+- IF the spec gives the build to the main agent, run it now, before staging, with
+  no subagent running, and only when nothing else uses that runtime (no other
+  session or chat reads `{toolkit-root}`). When you cannot tell, ask the user. When
+  something does, do not run it: tell the user the runtime still holds the old
+  build. If the build fails (non-zero exit), STOP and Surface to user with the
+  first 30 lines.
+- Generate commit message: when the registry entry states a commit convention (a
+  field or prose, for example `<tool>: <imperative>`), the subject follows it;
+  otherwise `<type>: <description>` with type feat, fix, refactor, docs, test or
+  chore. Append `<provider.commitMessageSuffix(itemId)>` either way: ADO provider
+  yields `(WI-12345)`; GitHub provider yields `(#42)`.
+- PR title (`<title>` below): when the registry entry states a PR title convention
+  (a field or prose), follow it; otherwise use the commit subject, suffix included,
+  since a squash merge can take the title as its commit subject.
+- Stage + commit + push from the main agent (implementer left a clean diff).
+- Create PR (write the description to `tmp/work/<item-id>/pr-description.md` first)
+  - For ADO: `node "{toolkit-root}/scripts/ado-rest.mjs" create-pr --org <ado-repo.org> --project <ado-repo.project> --repo-guid <repo-guid> --source <feature-branch> --target <branch> --title="<title>" --body-file tmp/work/<item-id>/pr-description.md` prints `{ id, url }`. Keep the `=` in `--title=`: the script rejects a separate value that starts with `-`. Use `repo-guid` from the registry (not the repo name) and `branch` as the target. ADO caps the description at 4000 characters; the script refuses a longer file rather than truncating it.
+  - For GitHub: `gh pr create --repo <github-owner>/<github-repo> --base <branch> --head <feature-branch> --title "<title>" --body-file tmp/work/<item-id>/pr-description.md`; PR body includes `provider.prDescriptionLink(itemId)` (e.g. `Closes #42` for auto-close).
+- **Tracked-item linking**: call provider `linkPR(itemId, prUrl)`. The ADO provider adds an artifact link when the repo and the item share an org, and otherwise falls back to manual cross-paste. GitHub provider relies on the `Closes #<id>` line already in the PR body — no extra call.
+- **Review request**: when the registry entry names reviewers (a `reviewers` field, or prose such as "request a Copilot review"), request them once the PR exists, on the PR's host:
+  - For ADO: `ado-rest.mjs` has no reviewer operation (ADO adds a reviewer by identity id, and finding that id needs an identity lookup the toolkit does not run). Name the reviewers in your report and ask the user to add them on the PR page (the `url` that `create-pr` printed). ADO adds the reviewers a branch policy requires by itself.
+  - For GitHub: `gh pr edit <pr-number> --repo <github-owner>/<github-repo> --add-reviewer "<reviewer>[,<reviewer>...]"`, where a reviewer is a login, an `<org>/<team>` slug, or `@copilot` for a Copilot code review. Keep the quotes: PowerShell reads an unquoted `@copilot` as splatting a variable. A Copilot request does not show in the REST `requested_reviewers` list; the PR timeline shows it.
+
+  If a request fails, tell the user which reviewers are still missing and continue: the PR stands.
+- **PR Description**:
+  - IF registry has `pr-template`: read template, copy verbatim, fill placeholders
+  - IF no `pr-template`: write a clear description with summary, changes, test info
+
+**Required info** (if applicable):
+
+1. Tracked-item link (provider `prDescriptionLink(itemId)`)
+2. Feature gating info (if repo has `feature-gating`)
+3. If PR size >= 200 lines: Recording URL (ask user)
+4. Closure findings and main-agent test failures that were accepted rather than
+   fixed (closure-validation.md fix-round cap, Test above)
