@@ -1573,14 +1573,25 @@ test('lint-recipes reads shell fences with markdown-code.mjs', (context) => {
     fs.writeFileSync(recipe, lines.join(eol));
     const result = run('lint-recipes.mjs', [github]);
     assert.equal(result.status, 1, result.stdout + result.stderr);
-    const flagged = new Map(result.stdout.trim().split(/\r?\n/).map((out) => {
+    const flagged = result.stdout.trim().split(/\r?\n/).map((out) => {
       assert.ok(out.startsWith(`${recipe}:`), out);
       const [, line, reason] = /^:(\d+): (.+?) -- /.exec(out.slice(recipe.length));
       return [Number(line), reason];
-    }));
-    assert.deepEqual([...flagged.keys()], [7, 16, 21, 33, 44, 48, 53, 71, 76, 81, 103]);
-    // The fence its list item ended holds only its own lines.
-    assert.equal(flagged.get(53), 'multi-step inline shell (2 statements)');
+    });
+    assert.deepEqual(flagged, [
+      [7, 'inline shell with pipe / command chaining'],
+      [16, 'multi-step inline shell (2 statements)'],
+      [21, 'multi-step inline shell (2 statements)'],
+      [33, 'multi-step inline shell (2 statements)'],
+      [44, 'multi-step inline shell (2 statements)'],
+      [48, 'multi-step inline shell (2 statements)'],
+      // The fence its list item ended holds only its own lines.
+      [53, 'multi-step inline shell (2 statements)'],
+      [71, 'multi-step inline shell (2 statements)'],
+      [76, 'multi-step inline shell (2 statements)'],
+      [81, 'multi-step inline shell (2 statements)'],
+      [103, 'multi-step inline shell (2 statements)'],
+    ]);
   }
 
   const clean = path.join(workspace, 'clean', '.github');
