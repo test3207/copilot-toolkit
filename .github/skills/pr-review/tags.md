@@ -111,15 +111,17 @@ Otherwise the finding is non-blocking (Approve / Approve with Comments per
 
 | Validator verdict | Effect on the Action Item tags |
 | ----------------- | ------------------------------ |
-| `confirmed` | keep tags as-is |
-| `upgraded` | recompute Severity / Kind at the higher level the validator sets |
-| `theoretical` | keep tags; note "triggerable only via unusual input" in the description (no tag change) |
-| `refuted` | drop from Action Items, or demote to `[Nit]`; state the resolving fact |
-| `unverifiable` | add Confidence `[needs-confirm]`; keep Severity / Kind |
+| `confirmed` | keep Severity / Kind; drop a reviewer's `[needs-confirm]` |
+| `upgraded` | recompute Severity / Kind at the higher level the validator sets; drop a reviewer's `[needs-confirm]` |
+| `theoretical` | keep Severity / Kind; drop a reviewer's `[needs-confirm]`; note "triggerable only via unusual input" in the description |
+| `refuted` | drop from Action Items, or demote to `[Nit]` without `[needs-confirm]`; state the resolving fact |
+| `unverifiable` | add (or keep) Confidence `[needs-confirm]`; keep Severity / Kind unless the validator also raises them. A finding that is also theoretical takes this verdict and carries the theoretical note too. |
 
-A `[needs-confirm]` that a reviewer set stays only under `unverifiable`: every
-other verdict settled the precondition, so the tag is dropped. The validator
-lists that drop under its `Tag changes`.
+Only `unverifiable` keeps `[needs-confirm]`: while a deciding precondition is
+still class ii the validator's verdict is `unverifiable` (with any Severity /
+Kind raise beside it), so every other verdict means the precondition was
+settled. The validator lists every tag change, a `[needs-confirm]` it adds or
+drops included, under its `Tag changes`.
 
 ## Rendering rules
 

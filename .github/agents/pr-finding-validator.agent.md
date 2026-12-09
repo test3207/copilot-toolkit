@@ -103,7 +103,7 @@ For each finding, assign one of:
 - **upgraded** -- subagent severity and/or Kind was too low or missing; provide the new Severity and/or Kind (e.g. add `Bug`) + reason
 - **theoretical** -- triggerable only via unusual/unlikely *input* (input-likelihood axis); keep severity, note limited impact. NOT for config-reachability: if a class-i precondition proves the bug unreachable in every shipped config, use **refuted**, not `theoretical`.
 - **refuted** -- a determinable (class i) precondition resolved against the finding: the bug cannot occur in any shipped config (config-reachability axis). Drop to Nit or remove from Action Items; state the resolving fact (what you grepped/read).
-- **unverifiable** -- irreducibly uncertain (class ii: runtime-only / external-system / product-intent, not in the repo); keep severity. Append the literal ` (needs human/author confirmation)` after the verdict label everywhere you emit it: the section-table Verdict cell, the per-finding `Verdict:` line, and the response verdict list. Author-facing effect: the Action Item gains the Confidence tag `[needs-confirm]` (keep Severity / Kind) -- see the "Validator verdict -> tag effect" table in `{toolkit-root}/skills/pr-review/tags.md`.
+- **unverifiable** -- irreducibly uncertain (class ii: runtime-only / external-system / product-intent, not in the repo); keep severity. Append the literal ` (needs human/author confirmation)` after the verdict label everywhere you emit it: the section-table Verdict cell, the per-finding `Verdict:` line, and the response verdict list. Author-facing effect: the Action Item gains the Confidence tag `[needs-confirm]` (keep Severity / Kind) -- see the "Validator verdict -> tag effect" table in `{toolkit-root}/skills/pr-review/tags.md`. While a deciding precondition is class ii the verdict is `unverifiable`, never `upgraded`; if Severity or Kind should also rise, raise them under this verdict.
 
 For a `Design` finding the same verdicts read: **confirmed** -- every Task 1D check holds; **upgraded** -- the evidence meets a higher row of the design severity table (e.g. a documented rule is broken); **theoretical** -- the cost lands only if the repo grows beyond what it shows now; **refuted** -- the anchor, dominance, fit or a stated reason fails (name which); **unverifiable** -- the claim rests on a roadmap or product intent the repo does not show.
 
@@ -111,7 +111,8 @@ Rules:
 - Apply global detection rules from `{toolkit-root}/skills/pr-review/anti-patterns/index.md`: simplest repro first, severity floor for standard workflows
 - **Never downgrade on unresolved GENUINE uncertainty** -- if `X` is irreducibly uncertain (class ii), keep it elevated so a human reviews it (a silently dropped real bug costs more than a false positive the human dismisses). Downgrading -- including **refuted** -- is allowed ONLY after you resolved a determinable precondition (class i); never as a shortcut around an unresolved question.
 - If the simplest repro is a standard user workflow, severity MUST be Medium+
-- **A finding that arrives tagged `[needs-confirm]`**: the tag is its reviewer's claim that the precondition is class ii, not a verdict. Run the Resolvability Gate on it like on any other finding. Only an `unverifiable` verdict keeps the tag; any other verdict drops it, and you list the drop under `Tag changes`.
+- **A finding that arrives tagged `[needs-confirm]`**: the tag is its reviewer's claim that the precondition is class ii, not a verdict. Run the Resolvability Gate on it like on any other finding. Only an `unverifiable` verdict keeps the tag; any other verdict drops it.
+- **`Tag changes` lists every change** you make to a finding's tags: Severity, Kind, and a `[needs-confirm]` you add (`unverifiable`) or drop (any other verdict). The main agent applies this list.
 - **Theoretical and unverifiable at once** (it needs unusual input AND rests on a class-ii precondition): the verdict is `unverifiable`, because that is the verdict that asks a human. Add "triggerable only via unusual input" to its Impact.
 
 ## Section File Format
@@ -144,7 +145,7 @@ Write to `pr-review/{repo}/{prId}/sections/50-validation.md`:
 
 - **Verdict**: {confirmed/upgraded/theoretical/refuted/unverifiable}
 - **Severity**: {original} -> {adjusted if changed}
-- **Evidence check**: anchor {holds / fails: why}; dominance {N of M peers}; fit {yes / no: why}; stated reason {none / holds / does not hold: why}
+- **Evidence check**: anchor {holds / fails: why}; dominance {N of M peers}; fit {yes / no: why}; stated reason {none / holds / does not hold: why}; class ii {none / the roadmap or product intent the claim rests on}
 ```
 
 In the table, a `Design` row has `-- (Design)` in the User Action cell and the cost in the Impact cell.
@@ -161,14 +162,14 @@ Return ONLY this:
 Section file: pr-review/{repo}/{prId}/sections/50-validation.md
 
 Per-finding verdicts (preserve original file links from the input action items unchanged):
-- F1 [High] [Bug]: confirmed (was [High] [Bug] [path/to/file.ts#L42](<fileLinkTemplate with {path}/{startLine}/{endLine} substituted>))
-- F2 [Medium]: upgraded -> [High] [Bug] (was [Medium] [path/to/file.ts#L88](<fileLinkTemplate with {path}/{startLine}/{endLine} substituted>))
+- F1 [High] [Bug]: confirmed (was [High] [Bug] [path/to/file.ts#L42](<the input item's link, unchanged>))
+- F2 [Medium]: upgraded -> [High] [Bug] (was [Medium] [path/to/file.ts#L88](<the input item's link, unchanged>))
 - F3 [Medium]: theoretical
 - F4 [Medium]: refuted -> Nit (grepped CONFIG_KEY set in every shipped env block; the reject path is unreachable)
-- F5 [Medium] [needs-confirm]: unverifiable (needs human/author confirmation) -- depends on a runtime tenant flag not in the repo
+- F5 [Medium]: unverifiable (needs human/author confirmation) -- depends on a runtime tenant flag not in the repo
 - F6 [Medium] [Bug] [needs-confirm]: confirmed (read the only caller: it passes null on every save; the tag is dropped)
 
-Tag changes: F2 [Medium] -> [High] [Bug]; F4 [Medium] -> Nit; F6 [Medium] [Bug] [needs-confirm] -> [Medium] [Bug]
+Tag changes: F2 [Medium] -> [High] [Bug]; F4 [Medium] -> Nit; F5 [Medium] -> [Medium] [needs-confirm]; F6 [Medium] [Bug] [needs-confirm] -> [Medium] [Bug]
 ```
 
 **Hard rule**: no chain prose, no repro steps in the response. Those live in the section file.

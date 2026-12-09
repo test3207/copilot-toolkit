@@ -28,7 +28,7 @@ You will receive:
 
 <!-- include: pr-review-file-links.md -->
 
-In this agent the rule covers each finding's PR location and its anchor (the existing peer, mechanism or documented rule), the peer table and the response findings list.
+In this agent the rule covers each finding's PR location and its anchor (the existing peer, mechanism or documented rule), the peer table and the response findings list. A **Design docs** path is relative to the workspace root: for a document inside the reviewed repo, build the link from its repo-relative path (the part after the repo's own folder) as the rule above says; write a document outside the reviewed repo as inline code, in Convention Sources as everywhere else.
 
 ## Auto-link Forbidden Patterns
 
