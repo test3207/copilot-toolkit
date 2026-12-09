@@ -17,7 +17,7 @@ You will receive:
 - **Intent**: the problem the PR solves and the expected behavior. The main agent leaves the PR's own solution out of it: you read the solution at Task 3.
 - **Change Type**: Config / UI / Signature / Logic / API
 - **Changed files**: the list is `pr-review/{repo}/{prId}/changed-files.txt` (one path per line); the patch is `pr-review/{repo}/{prId}/diff.txt`
-- **Design docs**: the repo's convention documents, as paths the main agent resolved from the `design-docs` field: a document of the reviewed repo is given as its copy in the worktree (the PR head), any other as a path relative to the workspace root. Read each as given, even outside your search bounds: it is a convention document, not source under review. `none registered` means: search the fixed locations in the design index below.
+- **Design docs**: the repo's convention documents, as paths the main agent resolved from the `design-docs` field: a document of the reviewed repo is given as its copy in the worktree (the PR head), any other as a path relative to the workspace root. Read each as given, even outside your search bounds: it is a convention document, not source under review. In the section file, cite a repo document by its repo-relative path in a file link and any other by its workspace-relative path, never by the worktree path: the section is posted. `none registered` means: search the fixed locations in the design index below.
 
 ## References (read on demand)
 
@@ -50,7 +50,7 @@ Execute in order. Tasks 1 and 2 form your own view before you study the PR's sol
 
 ### 1. Convention sources
 
-Read the design index. Then read the **Design docs** paths, or with `none registered` search the index's fixed locations in the worktree. A convention document that `changed-files.txt` lists is part of the PR's solution: leave it for Task 3. Note each rule that bears on this change with its `file#line`. If none exists, say so: the peers of Task 2 are then the only yardstick.
+Read the design index. Then read the **Design docs** paths, or with `none registered` search the index's fixed locations in the worktree. A convention document whose repo-relative path `changed-files.txt` lists is part of the PR's solution: leave it for Task 3. Note each rule that bears on this change with its `file#line`. If none exists, say so: the peers of Task 2 are then the only yardstick.
 
 ### 2. Reference sketch
 

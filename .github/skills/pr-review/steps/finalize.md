@@ -8,7 +8,7 @@ The main agent operates ONLY on the compact summaries returned by 7a-7e. Do NOT 
 
 1. **Determine verdict** using [decision.md](../decision.md):
    - Scan ALL findings in the summaries (apply the validator's tag changes)
-   - If ANY finding is Bug at Medium+ with a standard-workflow repro, or Design at High after validation: verdict = "Request Changes", blocking_issues >= 1
+   - If ANY finding is Bug at Medium+ with a standard-workflow repro, or Design at High after validation and without `needs-confirm`: verdict = "Request Changes", blocking_issues >= 1
    - Never derive verdict from overall regression risk -- derive it from the highest-severity individual finding
 2. **Build Action Items** locally from the summaries:
    - Apply Action Items Construction gates (G1-G4) in [decision.md](../decision.md#action-items-construction-anti-padding-rule) to every candidate item; drop items that fail
