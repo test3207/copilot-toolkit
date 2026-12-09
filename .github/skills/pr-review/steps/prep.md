@@ -38,14 +38,14 @@ node "{toolkit-root}/scripts/pr-review-worktree.mjs" setup \
 
 If `providers/{pr-platform}.md` has a `## setupWorktree` section, add the arguments it names (GitHub: `--source-ref pull/{prId}/head`, which also covers a fork PR and a merged PR whose branch was deleted).
 
-The script prints ONE JSON object to stdout -- capture it as `worktreeInfo`:
+The script prints ONE JSON object to stdout -- capture it as `worktreeInfo`. Every path in it uses `/` separators, also on Windows:
 
 | Field | Use |
 | ----- | --- |
 | `worktree` | Absolute path of the searchable worktree (NOT ignored), e.g. `C:/work/app/pr-review-worktree/{repo}/{prId}/20261203081500-3fa2`. The leaf name is unique per run. Forward this value verbatim to subagents -- do NOT reconstruct from `{repo}/{prId}`. |
 | `searchGlob` | Workspace-relative POSIX glob for the allocated leaf, e.g. `pr-review-worktree/{repo}/{prId}/20261203081500-3fa2/**`. Scope searches with it when the search tool takes only a workspace-relative glob; a tool that takes a path gets `worktree` instead. Forward verbatim -- do NOT reconstruct. Reads by absolute path use `worktree`, not this field; the two must not be swapped. This scope is what keeps a search off other reviews' worktrees, so a dropped glob mixes another PR's code into the findings. |
-| `outDir` | `pr-review/{repo}/{prId}` (self-ignored) -- holds `diff.txt`, `changed-files.txt`, sections. |
-| `diffFile` | Full-patch path for Step 7 subagents. |
+| `outDir` | Absolute path of `pr-review/{repo}/{prId}` (self-ignored) -- holds `diff.txt`, `changed-files.txt`, sections. |
+| `diffFile` | Absolute path of `pr-review/{repo}/{prId}/diff.txt`, the full patch for Step 7 subagents. |
 | `changedFiles` / `additions` / `deletions` | Change-size signal for Step 4. |
 | `submoduleBumps` | `[{ path, from, to, commits? }]` gitlink pointer bumps (empty for most PRs; `commits` present only when submodule enrichment resolved the range). |
 | `enrichment` | `{ submodules, configSource, submoduleUpdate, setup, hint? }` -- what the opt-in enrichment did. If `hint` is present (plugin mode, nothing configured), surface it ONCE, non-blocking. |
@@ -62,7 +62,7 @@ Exit codes: `0` = ok; `1` = bad arguments; `2` = git setup failure (worktree una
 Step 3's script already computed and persisted the change set -- no extra `git` needed. Read from `worktreeInfo`:
 
 - Changed-file list: `pr-review/{repo}/{prId}/changed-files.txt` (count = `worktreeInfo.changedFiles`).
-- Full patch for Step 7 subagents: `worktreeInfo.diffFile` (`pr-review/{repo}/{prId}/diff.txt`) -- the Step 7 dispatch template references this exact path.
+- Full patch for Step 7 subagents: `pr-review/{repo}/{prId}/diff.txt` (`worktreeInfo.diffFile` is its absolute path) -- the Step 7 dispatches name it by this workspace-relative path.
 - Size: `worktreeInfo.additions` / `worktreeInfo.deletions`.
 - Submodule pointer bumps: `worktreeInfo.submoduleBumps`. If non-empty, note each `{path}: {from}..{to}` in the review. When submodule enrichment is enabled, a bump also carries `commits` (the resolved `from..to` log) -- summarize those instead of the bare pointer, since a lone gitlink bump hides the submodule's real change. Deep diff is opt-in (see `providers/_index.md`).
 

@@ -81,8 +81,10 @@ function parseVerdict(tldr) {
   return m ? m[1].trim() : '';
 }
 
-// Files a run writes after Step 5. Steps 1-4 already wrote this run's raw-pr.json, raw-threads.json,
-// diff.txt, changed-files.txt and worktree-config.json into the same directory, so those stay.
+// Files a run writes after Step 5. What Steps 1-4 write into the same directory (raw-pr.json,
+// raw-threads.json, diff.txt, changed-files.txt, worktree-config.json) stays. In clean mode, or with no
+// registry `worktree` block, raw-threads.json or worktree-config.json is an earlier run's file that
+// nothing reads in this run.
 const LATER_OUTPUTS = ['coding-standards.json', 'design-docs.json', 'review.md', 'pr-comment.md', 'comment-meta.json', 'link-patterns.json'];
 
 if (command === 'init') {
