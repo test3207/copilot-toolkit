@@ -82,6 +82,8 @@ function parseVerdict(tldr) {
 
 // Blank each inline code span in text, keeping newlines. A backtick run opens a span unless a backslash
 // escapes it, and the span closes at the next run of the same length; a run with no closer is literal.
+// scripts/lint-links.mjs reads code spans and paragraphs the same way (codeSpan, blockStart): keep the
+// two in step.
 function blankCodeSpans(text) {
   let out = '';
   let i = 0;
@@ -101,18 +103,20 @@ function blankCodeSpans(text) {
 }
 
 // A code span can wrap onto the next line of its paragraph, so blank spans per paragraph: a blank line,
-// or a line that starts a list item, heading, table row, quote or HTML tag, starts a new one. A heading
-// is one line, so the line after it starts a new one too.
+// or a line that starts a list item, quote or HTML tag, starts a new one. A heading, setext underline or
+// thematic break is a block of one line. A table row is one too, and its cells are read one by one, as
+// GitHub splits a row at each unescaped pipe before it reads code spans.
 function blankCodeSpansByParagraph(lines) {
   const out = [];
   let paragraph = [];
   const flush = () => { if (paragraph.length) out.push(...blankCodeSpans(paragraph.join('\n')).split('\n')); paragraph = []; };
   for (const ln of lines) {
     if (!ln.trim()) { flush(); out.push(ln); continue; }
-    const heading = /^\s*#{1,6}(?:\s|$)/.test(ln);
-    if (heading || /^\s*(?:[-*+]\s|\d+[.)]\s|[|><])/.test(ln)) flush();
+    if (/^\s*\|/.test(ln)) { flush(); out.push(ln.split(/(?<!\\)\|/).map(blankCodeSpans).join('|')); continue; }
+    const single = /^\s*(?:#{1,6}(?:\s|$)|=+\s*$|-+\s*$|([-*_])(?:\s*\1){2,}\s*$)/.test(ln);
+    if (single || /^\s*(?:[-*+]\s|\d+[.)]\s|[><])/.test(ln)) flush();
     paragraph.push(ln);
-    if (heading) flush();
+    if (single) flush();
   }
   flush();
   return out;

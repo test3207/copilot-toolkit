@@ -1254,9 +1254,11 @@ test('pr-review-assemble lint flags relative links only outside inline code and 
   context.after(() => fs.rmSync(workspace, { recursive: true, force: true }));
   const out = path.join(workspace, 'pr-review', 'r', '1');
   fs.mkdirSync(out, { recursive: true });
-  const lint = (text) => {
+  const lint = (text, patterns = []) => {
     fs.writeFileSync(path.join(out, 'pr-comment.md'), text.join('\n'));
-    const result = run('pr-review-assemble.mjs', ['lint', '--repo', 'r', '--pr-id', '1'], workspace);
+    const args = patterns.length ? ['--patterns', 'patterns.json'] : [];
+    fs.writeFileSync(path.join(workspace, 'patterns.json'), JSON.stringify(patterns));
+    const result = run('pr-review-assemble.mjs', ['lint', '--repo', 'r', '--pr-id', '1', ...args], workspace);
     return { status: result.status, report: JSON.parse(result.stdout) };
   };
   const inCode = [
@@ -1291,10 +1293,24 @@ test('pr-review-assemble lint flags relative links only outside inline code and 
     '- [p](p.md): a span does not run into the next item `',
     '## A heading with a lone ` backtick',
     '[q](q.md) after the heading, with another `',
+    '| a ` cell | [r](r.md) | another ` cell |',
+    'A stray ` above a break',
+    '***',
+    '[s](s.md) below it, with a stray `',
+    '1. An ordered item with a lone `',
+    '2. [t](t.md) in the next item `',
+    '',
+    'Prose with a lone `',
+    '> [u](u.md) in a quote `',
     '```',
     '[l](l.md) in a fence that never closes',
   ]);
   assert.equal(status, 3);
-  assert.deepEqual(report.relativeLinks.map(({ line }) => line), [17, 19, 21, 22, 24, 26]);
+  assert.deepEqual(report.relativeLinks.map(({ line }) => line), [17, 19, 21, 22, 24, 26, 27, 30, 32, 35]);
   assert.equal(report.relativeLinks[3].text, 'Escaped backticks are literal: \\`[m](m.md)\\`.');
+
+  // The auto-link check reads the same code-free text.
+  const issue = [{ pattern: '(?<!\\w)#\\d+', autoLinksTo: 'issue', safeReplacement: '[N]' }];
+  const autoLinks = lint(['Escaped backticks do not hide \\`#21\\`.', '', 'A wrapped span `x #22', 'y` hides it.'], issue).report.autoLinks;
+  assert.deepEqual(autoLinks.map(({ lines }) => lines), [[1]]);
 });
