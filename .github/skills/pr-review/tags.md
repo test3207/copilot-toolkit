@@ -59,13 +59,13 @@ relevant one.
 ### Confidence (axis-3) — "how sure are we"
 
 - `needs-confirm` — the finding rests on an irreducibly-uncertain precondition
-  (runtime-only data, external-system behavior, or product / UX intent not in
-  the repo) that the human / author must confirm. The `pr-finding-validator`
-  sets it when its verdict is `unverifiable`. A reviewer (7a-7d) may set it on
-  its own finding after settling what reading and searching the repo can
-  answer. No review agent has a terminal, so a precondition that only running a
-  tool or the code settles is one the repo cannot answer; the finding names it,
-  so the author can check it. A Low / Nit finding never reaches the validator,
+  (runtime-only data, external-system behavior, how a tool behaves when only
+  running it shows that, or product / UX intent not in the repo) that the
+  human / author must confirm; no review agent has a terminal. The
+  `pr-finding-validator` sets it when its verdict is `unverifiable`. A reviewer
+  (7a-7d) may set it on its own finding after settling what reading and
+  searching the repo can answer, and names the open precondition in the
+  finding, so the author can check it. A Low / Nit finding never reaches the validator,
   and the main agent settles no precondition itself (it works from the
   summaries, Step 8), so the reviewer's tag stays; on a Medium+ finding the
   validator's verdict decides (see the verdict table below).

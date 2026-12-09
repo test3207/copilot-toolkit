@@ -1628,13 +1628,17 @@ test('get-threads --digest keeps who said what, cuts an earlier AI Code Review t
   assert.equal(assembled.status, 0, assembled.stderr);
   const aiReview = fs.readFileSync(path.join(workspace, 'pr-review', 'r', '1', 'pr-comment.md'), 'utf8').replace(/\n/g, '\r\n');
   const reply = ['The footer defect is already fixed. Use `parse<A>(value)`, not `parse<B>(value)`; `[x](y.md)` stays.', '',
-    '```md', '## AI Code Review', '<details>', '```'].join('\n');
+    '```md', '## AI Code Review', '', '', '<details>', '```', '', '    return "<strong>[v](v.md)</strong>";'].join('\n');
   const user = (login, type = 'User') => ({ login, type });
   const digest = digestGithubThreads({
-    issueComments: [{ user: user('ci[bot]', 'Bot'), created_at: '2026-01-01T09:00:00Z', body: 'x'.repeat(DIGEST_BODY_LIMIT + 5) }],
+    issueComments: [
+      { user: user('ci[bot]', 'Bot'), created_at: '2026-01-01T09:00:00Z', body: 'x'.repeat(DIGEST_BODY_LIMIT + 5) },
+      // Another tool's heading without this tool's verdict and Action Items: compacted like any comment.
+      { user: user('other'), created_at: '2026-01-01T08:00:00Z', body: `## AI Code Review\n\n${'y'.repeat(DIGEST_BODY_LIMIT)}` },
+    ],
     reviewComments: [
       { id: 2, in_reply_to_id: 1, user: user('author'), created_at: '2026-01-01T11:00:00Z', path: 'a.mjs', line: 3, body: reply },
-      { id: 1, user: user('Copilot', 'Bot'), created_at: '2026-01-01T10:00:00Z', path: 'a.mjs', line: 3, body: 'See [the doc](https://x.test/d).' },
+      { id: 1, user: user('Copilot', 'Bot'), created_at: '2026-01-01T10:00:00Z', path: 'a.mjs', line: 3, body: 'See [the doc](https://x.test/d_(1)).' },
       { id: 3, user: user('author'), created_at: '2026-01-01T12:00:00Z', path: 'b.md', subject_type: 'file', body: aiReview },
     ],
     reviews: [
@@ -1645,10 +1649,11 @@ test('get-threads --digest keeps who said what, cuts an earlier AI Code Review t
   const has = (block) => assert.ok(digest.includes(block), `missing:\n${block}\n--- in:\n${digest}`);
   has('## Reviews\n\n- peer, APPROVED, 2026-01-01 13:00\n\n## File comment threads');
   has(['- a.mjs:3', '  - Copilot (bot), 2026-01-01 10:00:', '    See the doc.', '  - author, 2026-01-01 11:00:', `    ${reply.split('\n')[0]}`, '',
-    '    ```md', '    ## AI Code Review', '    <details>', '    ```'].join('\n'));
+    '    ```md', '    ## AI Code Review', '', '', '    <details>', '    ```', '', '        return "<strong>[v](v.md)</strong>";'].join('\n'));
   has(['- b.md (file comment)', '  - author, 2026-01-01 12:00:', '    Earlier AI Code Review (GitHub Copilot (m) | pr-review v9), verdict: Approve with Comments.',
     '    TL;DR: Fine overall; the `parse<A>(x)` finding is out of scope, as the description says.', '    Action Items:', '',
     '    1 items for author response:', '', '    - [ ] **[Medium]** **[Bug]** a.mjs#L3 -- the kept item.', '', '## Conversation'].join('\n'));
+  has(`- other, 2026-01-01 08:00:\n  ## AI Code Review\n\n  ${'y'.repeat(DIGEST_BODY_LIMIT - 19)} [cut: 19 more characters in raw-threads.json]`);
   assert.doesNotMatch(digest, /https:|drops|<summary|\r/);
   assert.match(digest, /- ci\[bot\] \(bot\), 2026-01-01 09:00:\n {2}x{2000} \[cut: 5 more characters in raw-threads\.json\]\n$/);
 

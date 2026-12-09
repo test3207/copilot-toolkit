@@ -30,7 +30,7 @@ You will receive:
 
 <!-- include: pr-review-file-links.md -->
 
-When echoing a finding from the input list, preserve the original link unchanged.
+When echoing a finding from the input list, preserve the original link unchanged; only a `Corrections` entry (Task 3) may give a finding a new link.
 
 ## Auto-link Forbidden Patterns
 
@@ -116,7 +116,7 @@ Rules:
 - If the simplest repro is a standard user workflow, severity MUST be Medium+
 - **A finding that arrives tagged `[needs-confirm]`**: the tag is its reviewer's claim that the precondition is class ii, not a verdict. Run the Resolvability Gate on it like on any other finding; your verdict then decides the tag, per the tags.md table.
 - **`Tag changes` lists every tag change your verdicts make** (Severity, Kind and `[needs-confirm]`, per the tags.md table). The main agent applies this list without reading your section file.
-- **`Corrections` carries every wrong fact you found in a finding you keep, whatever its verdict** (a wrong line, name, count or cause): that finding's one-line description, rewritten with the fact fixed. The main agent puts it in place of the item's text, so write it whole; it adds the notes of the tags.md table (unusual input, the resolving fact) itself. A wrong fact that refutes or lowers the finding also decides its verdict.
+- **`Corrections` carries every wrong fact you found in a finding you keep, whatever its verdict** (a wrong line, name, count or cause): that finding's file link and one-line description, rewritten with the fact fixed (a new link, built from the templates, only when the line was wrong). The main agent puts it in place of the item's link and text, so write both whole; it adds the notes of the tags.md table (unusual input, the resolving fact) itself. A wrong fact that refutes or lowers the finding also decides its verdict.
 - **Theoretical and unverifiable at once** (it needs unusual input AND rests on a class-ii precondition): the verdict is `unverifiable`, because that is the verdict that asks a human. Add "triggerable only via unusual input" to its Impact and after the verdict label in the response verdict list.
 
 ## Section File Format
@@ -174,7 +174,7 @@ Per-finding verdicts (preserve original file links from the input action items u
 - F6 [Medium] [Bug] [needs-confirm]: confirmed (read the only caller: it passes null on every save; the tag is dropped)
 
 Tag changes: F2 [Medium] -> [High] [Bug]; F4 [Medium] -> Nit; F5 [Medium] -> [Medium] [needs-confirm]; F6 [Medium] [Bug] [needs-confirm] -> [Medium] [Bug]
-Corrections: F1 -- {F1's one-line description with the wrong fact fixed} (or: none)
+Corrections: F1 [path/to/file.ts#L44](<the input item's link, or a new one when its line was wrong>) -- {F1's one-line description with the wrong fact fixed} (or: none)
 ```
 
 **Hard rule**: no chain prose, no repro steps in the response. Those live in the section file.
