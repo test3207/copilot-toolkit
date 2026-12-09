@@ -113,8 +113,9 @@ const expectedFragments = ['closure-validator-gate.md', 'closure-validator-input
   'work-explorer-dispatch-inputs.md', 'work-publish-design-confirm.md',
 ].map(name => `.github/fragments/${name}`);
 const runtimeOutput = relative => `build/${relative.replace(/^\.github\//, '')}`;
-// The build writes a fragment's text in place of each `<!-- include: <name> -->` line, which keeps its own ending.
-const expandSource = bytes => Buffer.from(bytes.toString('utf8').replace(/^<!-- include: ([a-z0-9-]+\.md) -->(\r?\n|\r?$)/gm,
+// The build writes a fragment's text in place of each `<!-- include: <name> -->` line, source note and all,
+// and the line keeps its own ending.
+const expandSource = bytes => Buffer.from(bytes.toString('utf8').replace(/^<!-- include: ([a-z0-9-]+\.md) -->(?: [^\r\n]+)?(\r?\n|\r?$)/gm,
   (line, name, ending) => fs.readFileSync(path.join(sourceRoot, '.github/fragments', name), 'utf8').replace(/\r?\n$/, '') + ending));
 
 function temporaryDirectory(context) {
@@ -248,7 +249,7 @@ test('minimal runtime rejects source fallback and executes without authoring fil
   }
   for (const name of ['work', 'pr-review', 'dep-audit', 'tool-dev', 'onboard-repo']) {
     const entry = fs.readFileSync(path.join(candidate.root, 'build/skills', name, 'SKILL.md'), 'utf8');
-    if (name !== 'dep-audit') assert.match(entry, /\(1\) the directory two levels above this skill's own directory, when it contains `scripts\/`/);
+    if (name !== 'dep-audit') assert.match(entry, /first of these candidates that contains both `skills\/` and `scripts\/`/);
     assert.doesNotMatch(entry, /^user-invocable: false$/m);
     assert.doesNotMatch(entry, /Test-Path '\.copilot-toolkit\/\.github'|else \{ '\.github' \}/);
   }
@@ -327,6 +328,11 @@ test('fragments are written in place of include lines, and a bad include or unus
   assert.throws(() => expandIncludes('a.md', Buffer.from('<!-- include: missing.md -->\n'), fragments), /Unknown fragment missing\.md in a\.md/);
   const nested = new Map([['outer.md', Buffer.from('<!-- include: shared.md -->\n')]]);
   assert.throws(() => expandIncludes('a.md', Buffer.from('<!-- include: outer.md -->\n'), nested), /Fragment outer\.md includes another fragment/);
+  // Text after the marker is a note for a reader of the unbuilt source; the build drops it with the line.
+  assert.equal(expandIncludes('a.md', Buffer.from('<!-- include: shared.md --> Source only: STOP.\r\nAfter.\r\n'), fragments).toString(),
+    'Shared line one.\r\nShared line two.\r\nAfter.\r\n');
+  assert.throws(() => expandIncludes('a.md', Buffer.from('<!-- include: shared.md --> <!-- include: shared.md -->\n'), fragments),
+    /Malformed include in a\.md/);
 
   // Each reader that cannot follow a pointer carries the shared text: dropping one include line
   // from one file must fail here, since the expected-set test only mirrors what the source says.
@@ -357,6 +363,16 @@ test('fragments are written in place of include lines, and a bad include or unus
   for (const [name, outputs] of Object.entries(readers)) {
     const text = fs.readFileSync(path.join(sourceRoot, '.github/fragments', name), 'utf8').replace(/\r?\n$/, '');
     for (const output of outputs) assert.ok(fs.readFileSync(path.join(candidate.root, output), 'utf8').includes(text), `${output} lacks ${name}`);
+  }
+  // Step 0 is read before the runtime is located, so an unbuilt source copy must still STOP: each
+  // entry skill's include line carries the fragment's init remedy as a source note, which does not ship.
+  const resolution = fs.readFileSync(path.join(sourceRoot, '.github/fragments/toolkit-root-resolution.md'), 'utf8');
+  const remedy = resolution.match(/tell the user to run .+? from its root\)/)[0];
+  for (const output of readers['toolkit-root-resolution.md']) {
+    const source = fs.readFileSync(path.join(sourceRoot, '.github', output.slice('build/'.length)), 'utf8');
+    const note = source.match(/^<!-- include: toolkit-root-resolution\.md --> (.+?)\r?$/m)?.[1];
+    assert.ok(note?.includes('STOP') && note.includes(remedy), `${output}: source include lacks the not-built STOP`);
+    assert.ok(!fs.readFileSync(path.join(candidate.root, output), 'utf8').includes(note), `${output} ships the source note`);
   }
 
   // A generated entry is accepted only on a Markdown runtime file, and only as generated: true.

@@ -96,7 +96,9 @@ PRs welcome. Every PR that touches `.github/skills/`, `.github/agents/`,
    list it in `fragmentFiles` in `scripts/build.mjs`, and include it. A fragment holds no relative
    link (it lands in files in different directories) and includes no other fragment; the build
    fails on an unknown, nested or unused fragment, and provenance marks each file it wrote one
-   into as `generated`.
+   into as `generated`. Text after the marker on the include line is a note for a reader of the
+   unbuilt source, and the build drops it with the line: a skill's Step 0 include carries the
+   not-built STOP there, since that source copy is what a checkout without a build would load.
 
 CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs the three gates, the build
 (`node scripts/build.mjs`) and the tests (`node --test install/init.test.mjs scripts/build.test.mjs scripts/preflight.test.mjs scripts/helpers.test.mjs`)

@@ -8,7 +8,8 @@ import { runtimeFiles, bootstrapFiles, runtimePath, hash, identity, safePath, re
 const buildInputs = ['scripts/build.mjs'];
 // Text that more than one shipped file must carry in full lives once here. A shipped Markdown file
 // names a fragment on a line of its own, `<!-- include: <name>.md -->`, and the build writes the
-// fragment's text in place of that line. Fragments do not ship and cannot include each other.
+// fragment's text in place of that line. Text after the marker on the same line is a note for a
+// reader of the unbuilt source, and goes with the line. Fragments do not ship and cannot include each other.
 export const fragmentFiles = ['closure-validator-gate.md', 'closure-validator-inputs.md', 'closure-validator-refuted-note.md',
   'closure-validator-summary-counts.md', 'coding-standards-paths.md', 'pr-review-agent-inputs.md', 'pr-review-auto-links.md', 'pr-review-file-links.md',
   'pr-review-tag-allowlist.md', 'terminal-safety-rules.md', 'toolkit-root-input.md', 'toolkit-root-resolution.md',
@@ -28,7 +29,7 @@ export function expandIncludes(relative, bytes, fragments, used = new Set()) {
   if (!text.includes('<!-- include:')) return bytes;
   const lines = text.split('\n').map(line => {
     if (!line.includes('<!-- include:')) return line;
-    const name = line.match(/^<!-- include: ([a-z0-9-]+\.md) -->\r?$/)?.[1];
+    const name = line.match(/^<!-- include: ([a-z0-9-]+\.md) -->(?: (?:(?!<!-- include:)[^\r])+)?\r?$/)?.[1];
     if (!name) throw new Error(`Malformed include in ${relative}: ${line.trim()}`);
     const fragment = fragments.get(name);
     if (!fragment) throw new Error(`Unknown fragment ${name} in ${relative}`);
