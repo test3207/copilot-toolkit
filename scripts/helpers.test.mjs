@@ -1271,22 +1271,28 @@ test('pr-review-assemble lint flags relative links only outside inline code and 
     '```',
     '[e](e.md) still in the fence: a shorter run does not close it',
     '````',
+    'A span can wrap: `node run.mjs [w](w.md)',
+    'continued` on the next line of its paragraph.',
+    'An escaped backslash leaves the backtick live: \\\\`[x](x.md)`.',
     'Absolute targets pass: [f](https://example.com/f), [g](#g) and [h](mailto:h@example.com).',
   ];
   assert.deepEqual(lint(inCode), { status: 0, report: { clean: true, relativeLinks: [], autoLinks: [] } });
 
   const { status, report } = lint([
     ...inCode,
+    '',
     'A link after a span is real: `x` [i](scripts/i.mjs)',
-    'A lone backtick ` is literal text, so [j](j.md) renders as a link.',
-    '  [`code` as link text](k.md) is a link too.',
+    '',
+    'A lone backtick ` is literal when nothing closes it, so [j](j.md) is a link.',
+    '',
+    '[`code` as link text](k.md) is a link too.',
+    'Escaped backticks are literal: \\`[m](m.md)\\`.',
+    '- A list item with a lone ` backtick',
+    '- [p](p.md): a span does not run into the next item `',
     '```',
     '[l](l.md) in a fence that never closes',
   ]);
   assert.equal(status, 3);
-  assert.deepEqual(report.relativeLinks, [
-    { line: 13, text: 'A link after a span is real: `x` [i](scripts/i.mjs)' },
-    { line: 14, text: 'A lone backtick ` is literal text, so [j](j.md) renders as a link.' },
-    { line: 15, text: '[`code` as link text](k.md) is a link too.' },
-  ]);
+  assert.deepEqual(report.relativeLinks.map(({ line }) => line), [17, 19, 21, 22, 24]);
+  assert.equal(report.relativeLinks[3].text, 'Escaped backticks are literal: \\`[m](m.md)\\`.');
 });

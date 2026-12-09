@@ -80,6 +80,41 @@ function parseVerdict(tldr) {
   return m ? m[1].trim() : '';
 }
 
+// Blank each inline code span in text, keeping newlines. A backtick run opens a span unless a backslash
+// escapes it, and the span closes at the next run of the same length; a run with no closer is literal.
+function blankCodeSpans(text) {
+  let out = '';
+  let i = 0;
+  while (i < text.length) {
+    if (text[i] === '\\') { out += text.slice(i, i + 2); i += 2; continue; }
+    if (text[i] !== '`') { out += text[i++]; continue; }
+    const run = /^`+/.exec(text.slice(i))[0];
+    let close = -1;
+    for (const m of text.slice(i + run.length).matchAll(/`+/g)) {
+      if (m[0].length === run.length) { close = i + run.length + m.index; break; }
+    }
+    if (close === -1) { out += run; i += run.length; continue; }
+    out += text.slice(i, close + run.length).replace(/[^\r\n]/g, ' ');
+    i = close + run.length;
+  }
+  return out;
+}
+
+// A code span can wrap onto the next line of its paragraph, so blank spans per paragraph: a blank line,
+// or a line that starts a list item, heading, table row, quote or HTML tag, starts a new one.
+function blankCodeSpansByParagraph(lines) {
+  const out = [];
+  let paragraph = [];
+  const flush = () => { if (paragraph.length) out.push(...blankCodeSpans(paragraph.join('\n')).split('\n')); paragraph = []; };
+  for (const ln of lines) {
+    if (!ln.trim()) { flush(); out.push(ln); continue; }
+    if (/^\s*(?:[-*+]\s|\d+[.)]\s|#{1,6}\s|[|><])/.test(ln)) flush();
+    paragraph.push(ln);
+  }
+  flush();
+  return out;
+}
+
 // Files a run writes after Step 5. Steps 1-4 already wrote this run's raw-pr.json, raw-threads.json,
 // diff.txt, changed-files.txt and worktree-config.json into the same directory, so those stay.
 const LATER_OUTPUTS = ['coding-standards.json', 'design-docs.json', 'review.md', 'pr-comment.md', 'comment-meta.json', 'link-patterns.json'];
@@ -186,7 +221,7 @@ if (command === 'lint') {
   // Both checks read only the text a host renders as Markdown: fenced code blocks and inline code
   // spans show as literal code, so a link or an auto-link pattern inside them is not one.
   let fence = null;
-  const outsideCode = lines.map((ln) => {
+  const outsideCode = blankCodeSpansByParagraph(lines.map((ln) => {
     if (fence) {
       // A closing fence is a run of the same character, at least as long, followed by blanks only.
       const closer = /^\s*(`{3,}|~{3,})\s*$/.exec(ln);
@@ -196,9 +231,8 @@ if (command === 'lint') {
     // A backtick fence's info string cannot hold a backtick, so ```x``` on one line is inline code.
     const opener = /^\s*(`{3,}(?=[^`]*$)|~{3,})/.exec(ln);
     if (opener) { fence = opener[1]; return ''; }
-    // A code span closes on a backtick run of the same length; shorter runs inside it are content.
-    return ln.replace(/(?<!`)(`+)(?!`)[\s\S]*?(?<!`)\1(?!`)/g, ' ');
-  });
+    return ln;
+  }));
 
   // Check 1: any markdown link whose target is not an absolute URL / anchor is a workspace-relative
   // path -- forbidden in the posted comment (it would 404 or leak a local path).
