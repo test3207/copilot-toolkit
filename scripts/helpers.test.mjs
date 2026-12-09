@@ -1048,6 +1048,37 @@ test('pr-review-assemble lint matches auto-link patterns only in text a host wou
   ]);
 });
 
+test('pr-review-assemble comment folds the design section between intent and validation', (context) => {
+  const workspace = fs.mkdtempSync(path.join(os.tmpdir(), 'pr-review-comment-'));
+  context.after(() => fs.rmSync(workspace, { recursive: true, force: true }));
+  const sections = path.join(workspace, 'pr-review', 'r', '1', 'sections');
+  fs.mkdirSync(sections, { recursive: true });
+  for (const [file, text] of [
+    ['05-tldr.md', '## TL;DR\n\n**Verdict: Request Changes**\n'],
+    ['10-intent.md', '## Intent & Approach\n\nIntent body.\n'],
+    ['15-design.md', '## Design Review\n\nDesign body.\n'],
+    ['20-logic.md', '## Logic Analysis\n\nLogic body.\n'],
+    ['50-validation.md', '## Finding Validation\n\nValidation body.\n'],
+  ]) fs.writeFileSync(path.join(sections, file), text);
+  const meta = (value) => {
+    fs.writeFileSync(path.join(workspace, 'meta.json'), JSON.stringify(value));
+    const result = run('pr-review-assemble.mjs', ['comment', '--repo', 'r', '--pr-id', '1', '--meta', 'meta.json'], workspace);
+    assert.equal(result.status, 0, result.stderr);
+    return { report: JSON.parse(result.stdout), body: fs.readFileSync(path.join(workspace, 'pr-review', 'r', '1', 'pr-comment.md'), 'utf8') };
+  };
+
+  const folded = meta({ model: 'm', version: 'v0' });
+  assert.deepEqual(folded.report.collapsed, ['intent', 'design', 'validation']);
+  assert.match(folded.body, /<summary><strong>Design Review — pre-validation; Action Items carry the validated verdicts<\/strong><\/summary>\n\nDesign body\./);
+  assert.ok(folded.body.indexOf('Intent body.') < folded.body.indexOf('Design body.'));
+  assert.ok(folded.body.indexOf('Design body.') < folded.body.indexOf('Validation body.'));
+  assert.ok(!folded.body.includes('## Design Review'));
+  assert.ok(!folded.body.includes('Logic body.'));
+
+  const flat = meta({ model: 'm', version: 'v0', collapse: ['intent', 'validation'] });
+  assert.match(flat.body, /## Design Review\n\nDesign body\./);
+});
+
 test('ado-rest and kusto-rest ask az for a token from the temporary directory with telemetry off', async (context) => {
   const childProcess = (await import('node:child_process')).default;
   const { syncBuiltinESMExports } = await import('node:module');

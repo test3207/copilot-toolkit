@@ -30,7 +30,7 @@ Ask the user for:
 
 | Item | Value |
 | ---- | ----- |
-| Skill version | `v1.3` (skill conversion of onboard-repo tool v2.0; own `/onboard-repo` entry in v1.1; no MCP in v1.2; `coding-standards` written from the tech stack in v1.3) |
+| Skill version | `v1.4` (skill conversion of onboard-repo tool v2.0; own `/onboard-repo` entry in v1.1; no MCP in v1.2; `coding-standards` written from the tech stack in v1.3; `design-docs` written from the repo's design documents in v1.4) |
 | Providers | [providers/ado.md](./providers/ado.md), [providers/github.md](./providers/github.md), [providers/generic-git.md](./providers/generic-git.md). Add a new file under `providers/` for new hosts; no workflow edits required. |
 | Subagents | None — all steps sequential / deterministic. |
 | Hand-off | Step 7 dispatches [`distill-submodule-rules`](../distill-submodule-rules/SKILL.md) to surface the submodule's own Copilot rules in the host workspace. |
@@ -89,6 +89,8 @@ Create `.github/prompts/workflows/registry/<repoName>.md` with:
    ```
 
    Write `coding-standards` as paths ([coding-standards SKILL.md](../coding-standards/SKILL.md) defines the field), keeping the literal `{toolkit-root}`: `common.md` as shown; then the language file in the same directory for each language of the tech stack the toolkit ships one for (`typescript.md` for TypeScript or JavaScript, `csharp.md` for C#); then `repos/<repoName>/.github/copilot-instructions.md` if the submodule has that file, and `repos/<repoName>/.github/instructions/*.instructions.md` if it has that directory. The user can add the repo's other standards files later.
+
+   If the submodule has architecture, decision-record, contributing or testing-guide documents, add a `design-docs` row after `coding-standards`, with paths in the same form (for example `repos/<repoName>/ARCHITECTURE.md`, `repos/<repoName>/docs/adr/*.md`, `repos/<repoName>/CONTRIBUTING.md`). `/pr-review` gives them to its design reviewer as the repo's conventions. Omit the row when there are none: `/pr-review` then looks in fixed locations itself.
 
 2. **Provider block**: insert the table rows from the provider's **registryTemplate** section verbatim (with substituted values).
 

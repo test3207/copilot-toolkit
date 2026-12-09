@@ -19,7 +19,7 @@
 //
 // --meta json:     { "model": "...", "tool": "pr-review", "version": "vX.Y.Z",
 //                    "verdict": "Approve with Comments",    // optional; else parsed from 05-tldr.md's **Verdict: ...**
-//                    "collapse": ["intent","validation"], // optional; omit = collapse ALL present curated sections; [] = render flat (no <details>)
+//                    "collapse": ["intent","design","validation"], // optional; omit = collapse ALL present curated sections; [] = render flat (no <details>)
 //                    "wrap": true }                          // optional; outer whole-comment <details open> (one togglable block per review round); default true
 // --patterns json: [ { "pattern": "<regex>", "autoLinksTo": "...", "safeReplacement": "..." }, ... ]
 //
@@ -122,10 +122,13 @@ if (command === 'comment') {
   // the raw subagent analyses (20-logic / 30-impact / 40-quality) are deliberately NOT included -- they
   // duplicate the validated findings 2-3x and, being PRE-validation, can contradict the Finding Validation
   // verdicts (e.g. show a claim the validator later refuted). They stay in review.md for local exploration.
+  // 15-design is the one pre-validation section posted: its assessment, sketch and peer comparison appear
+  // nowhere else, so its label points the reader to the Action Items for the validated verdicts.
   // The ICM comment (90-icm.md) is likewise NOT posted -- it stays local-only for manual copy-paste into ICM
   // (contract: reference.md / finalize.md footer / SKILL.md). Do NOT add an 'icm' entry back to this catalog.
   const CATALOG = [
     { key: 'intent', file: '10-intent.md', label: 'Intent & Approach' },
+    { key: 'design', file: '15-design.md', label: 'Design Review — pre-validation; Action Items carry the validated verdicts' },
     { key: 'validation', file: '50-validation.md', label: 'Finding Validation — per-finding verdicts + evidence' },
   ];
   const collapseSet = Array.isArray(m.collapse) ? new Set(m.collapse) : null; // null = collapse every present section

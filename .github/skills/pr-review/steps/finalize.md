@@ -4,21 +4,22 @@ Sourced from [workflow.md](../workflow.md). Step 8 builds the verdict and Action
 
 ## Step 8: Verdict + TL;DR + Action Items + Comments
 
-The main agent operates ONLY on the compact summaries returned by 7a-7d. Do NOT read the section files in this step.
+The main agent operates ONLY on the compact summaries returned by 7a-7e. Do NOT read the section files in this step.
 
 1. **Determine verdict** using [decision.md](../decision.md):
    - Scan ALL findings in the summaries (apply validator severity changes)
-   - If ANY finding is Bug at Medium+ with a standard-workflow repro: verdict = "Request Changes", blocking_issues >= 1
+   - If ANY finding is Bug at Medium+ with a standard-workflow repro, or Design at High after validation: verdict = "Request Changes", blocking_issues >= 1
    - Never derive verdict from overall regression risk -- derive it from the highest-severity individual finding
 2. **Build Action Items** locally from the summaries:
    - Apply Action Items Construction gates (G1-G4) in [decision.md](../decision.md#action-items-construction-anti-padding-rule) to every candidate item; drop items that fail
-   - Sort per [tags.md](../tags.md#sort-order-between-action-items): primary = Severity high→low (High > Medium > Low > Nit); secondary = within the same severity, Bug-kind first.
+   - `Design` findings from 7d go through the same gates and take the same item format as every other finding: they are Action Items, not a separate list.
+   - Sort per [tags.md](../tags.md#sort-order-between-action-items): primary = Severity high→low (High > Medium > Low > Nit); secondary = within the same severity, Bug-kind first, then Design-kind.
    - Each item: checkbox + tags in Severity → Kind → Confidence order (closed set + rendering in [tags.md](../tags.md)) + **absolute PR file URL link** + one-line description.
    - File-reference link format (MANDATORY -- never emit relative paths like `[file.ts](repos/...)`):
      `[<repo-relative path>#L<startLine>(-L<endLine>)](<fileLinkTemplate with {path}/{startLine}/{endLine} substituted>)`
      The subagent summaries already returned links in this format -- copy them verbatim into the Action Items. Do NOT construct URLs yourself; the template comes from the provider file (see `providers/{pr-platform}.md`).
    - Zero items survive -> write `(none)` ([decision.md](../decision.md#action-items-construction-anti-padding-rule)).
-3. Write `pr-review/{repo}/{prId}/sections/05-tldr.md`. See [reference.md](../reference.md#tldr-section-file-template) for template. In clean mode (`priorComments = ignore`, Step 0) it carries the clean-mode line, so the posted comment says the PR's earlier comments were not read.
+3. Write `pr-review/{repo}/{prId}/sections/05-tldr.md`. See [reference.md](../reference.md#tldr-section-file-template) for template. Its Design Fit metric follows the `Design` findings after validation, so it can differ from the 7d `Assessment`: a High left -> Rework suggested; else a Medium left -> Fits with concerns; else Fits. In clean mode (`priorComments = ignore`, Step 0) it carries the clean-mode line, so the posted comment says the PR's earlier comments were not read.
 4. IF this PR fixes an ICM incident -> write `pr-review/{repo}/{prId}/sections/90-icm.md` with the ICM-comment template from [reference.md](../reference.md#icm-comment-section-file-template). Otherwise skip (the section won't be included in the concat).
 5. Build `pr-review/{repo}/{prId}/pr-comment.md`, the verbatim PR-comment body, with the `pr-review-assemble.mjs comment` recipe and the `comment-meta.json` fields in [reference.md](../reference.md#pr-comment-artifact-template). That section owns what the comment shows (always visible, collapsed, not posted) and why.
 6. IF `contextPressure = high` from Step 4: append a Coverage Note inside `05-tldr.md` listing analyzed / sampled / skipped files.

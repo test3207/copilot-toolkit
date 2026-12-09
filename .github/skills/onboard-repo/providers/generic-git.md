@@ -77,7 +77,7 @@ Orchestrator records this as a registry TODO. Suggest in the final report that t
 
 ## registryTemplate
 
-After the generic header (name, path, tech, branch, coding-standards), the provider's block:
+After the generic header (name, path, tech, branch, coding-standards, and design-docs when present), the provider's block:
 
 ```markdown
 | pr-platform | `generic-git` |

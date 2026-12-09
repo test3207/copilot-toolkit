@@ -1,7 +1,7 @@
 # PR Review Action-Item Tag Taxonomy
 
 Single source of truth for the tags `pr-review` puts on author-facing Action
-Items. Every producer (the four `pr-*` subagents) and consumer
+Items. Every producer (the five `pr-*` subagents) and consumer
 ([steps/finalize.md](steps/finalize.md), [steps/analyze.md](steps/analyze.md),
 [decision.md](decision.md), [reference.md](reference.md), [rules.md](rules.md))
 references THIS file — none re-lists the set.
@@ -15,7 +15,7 @@ output-format section and point here for meaning.
 | Dimension | Required? | Count | Closed set (ordered) |
 | --------- | --------- | ----- | -------------------- |
 | **Severity** | required | exactly 1 | `High` > `Medium` > `Low` > `Nit` |
-| **Kind** | optional | 0..N (usually 1) | `Bug` · `Style` · `Perf` · `Security` · `Test` · `Docs` · `A11y` |
+| **Kind** | optional | 0..N (usually 1) | `Bug` · `Design` · `Style` · `Perf` · `Security` · `Test` · `Docs` · `A11y` |
 | **Confidence** | optional | 0..1 | `needs-confirm` |
 
 No tag outside these three sets may appear on an author-facing Action Item.
@@ -37,6 +37,11 @@ INTERNAL axis-1 tiers; the bracket tag here is the author-facing form.
 
 - `Bug` — a functional defect: wrong behavior, regression, or violated
   invariant. Special: drives the verdict (see Verdict mapping).
+- `Design` — the approach is not the right one for this repo: it reinvents an
+  existing mechanism, diverges from an established convention, sits at the wrong
+  layer or abstraction level, or makes the next case costly. Emitted only by
+  `pr-design-reviewer`, always with an anchor in the repo. Special: at High it
+  drives the verdict (see Verdict mapping).
 - `Style` — readability, naming, formatting, idiom.
 - `Perf` — performance / resource cost.
 - `Security` — security / input-trust / secret handling.
@@ -79,7 +84,7 @@ Examples:
 
 1. Primary: Severity, high → low (`High` > `Medium` > `Low` > `Nit`).
 2. Secondary: within the same Severity, an item whose Kind contains `Bug`
-   sorts first.
+   sorts first, then one whose Kind contains `Design`.
 
 ## Verdict mapping (consumed by decision.md / finalize.md)
 
@@ -88,6 +93,12 @@ A finding forces **Request Changes** when ALL hold:
 - Kind contains `Bug`, AND
 - Severity ≥ Medium, AND
 - simplest repro is a standard user workflow (not an edge case), AND
+- it is not demoted by Confidence `needs-confirm` or a validator `refuted`.
+
+A `Design` finding forces **Request Changes** when ALL hold:
+
+- Kind contains `Design`, AND
+- Severity is `High` after validation, AND
 - it is not demoted by Confidence `needs-confirm` or a validator `refuted`.
 
 Otherwise the finding is non-blocking (Approve / Approve with Comments per
@@ -120,11 +131,11 @@ Otherwise the finding is non-blocking (Approve / Approve with Comments per
 
 ## Allowlist (hard rule)
 
-Producers (the four `pr-*` subagents) and the main agent MUST emit only tags
+Producers (the five `pr-*` subagents) and the main agent MUST emit only tags
 from the three closed sets above on findings / Action Items. Any other bracket
 tag is a taxonomy violation.
 
 Each producer carries this line in its output-format section; the build writes
-the same text into all four agent files and here:
+the same text into all five agent files and here:
 
 <!-- include: pr-review-tag-allowlist.md -->

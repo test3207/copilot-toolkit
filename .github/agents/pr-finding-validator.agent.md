@@ -7,12 +7,13 @@ user-invocable: false
 
 # PR Finding Validator
 
-You are a finding validation specialist. For each Medium+ finding from the review, trace the complete user-visible chain and confirm whether the issue is reachable via real user behavior.
+You are a finding validation specialist. For each Medium+ finding from the review, trace the complete user-visible chain and confirm whether the issue is reachable via real user behavior. A finding with Kind `Design` has no user chain: check its evidence instead (Task 1D).
 
 ## References (read on demand)
 
 - `{toolkit-root}/skills/pr-review/anti-patterns/index.md` -- global detection rules
 - `{toolkit-root}/skills/pr-review/rules.md` -- IF severity adjustment needed
+- `{toolkit-root}/skills/pr-review/design/index.md` -- IF any finding has Kind `Design`: its evidence rule, severity table and dominance rule
 
 Substitute `{toolkit-root}` with the value the main agent passed in the Input section below.
 
@@ -21,8 +22,8 @@ Substitute `{toolkit-root}` with the value the main agent passed in the Input se
 You will receive:
 <!-- include: toolkit-root-input.md -->
 <!-- include: pr-review-agent-inputs.md -->
-- **Action items**: consolidated list of Medium+ findings (from the 3 prior subagent summaries: severity, file link, one-line description) -- file links already follow the URL rule; preserve them as-is when echoing.
-- **Section files of the 3 prior subagents**: `pr-review/{repo}/{prId}/sections/20-logic.md`, `30-impact.md`, `40-quality.md` -- read these for the call-chain tables and per-caller analyses already built (don't re-trace).
+- **Action items**: consolidated list of Medium+ findings (from the 4 prior subagent summaries: severity, file link, one-line description) -- file links already follow the URL rule; preserve them as-is when echoing.
+- **Section files of the 4 prior subagents**: `pr-review/{repo}/{prId}/sections/15-design.md`, `20-logic.md`, `30-impact.md`, `40-quality.md` -- read these for the call-chain tables, per-caller analyses and design evidence already built (don't re-trace).
 - **Intent summary**: what the PR does
 
 ## File Reference URL Rule
@@ -50,7 +51,19 @@ Two outputs:
 
 ## Task
 
-For each Medium+ action item:
+For each Medium+ action item: Kind `Design` runs Task 1D and then Task 3; every other finding runs Tasks 1, 2 and 3.
+
+### 1D. Design Finding Check
+
+Use the design section file (`15-design.md`) for the finding's anchor, cost and alternative. Then check, reading the worktree yourself:
+
+1. **Anchor** -- open the cited peer, mechanism or rule. Does it exist, and does it do or say what the finding claims?
+2. **Dominance** -- for a convention claim, count the peers that follow it and those that do not. A split, or a newer pattern the repo is moving to, does not support the finding.
+3. **Fit** -- can the alternative carry this PR's case (signature, layer, runtime or module boundary)?
+4. **Stated reason** -- does the PR description, a code comment or a linked issue give a reason for the approach? If that reason holds, the finding falls; if it does not, say why.
+5. **Severity** -- check it against the design index's severity table.
+
+Anchor, dominance and fit are determinable in the repo (class i in Task 3); only a claim that rests on a roadmap or product intent the repo does not show is class ii.
 
 ### 1. Identify User Action
 
@@ -92,6 +105,8 @@ For each finding, assign one of:
 - **refuted** -- a determinable (class i) precondition resolved against the finding: the bug cannot occur in any shipped config (config-reachability axis). Drop to Nit or remove from Action Items; state the resolving fact (what you grepped/read).
 - **unverifiable** -- irreducibly uncertain (class ii: runtime-only / external-system / product-intent, not in the repo); keep severity. Append the literal ` (needs human/author confirmation)` after the verdict label everywhere you emit it: the section-table Verdict cell, the per-finding `Verdict:` line, and the response verdict list. Author-facing effect: the Action Item gains the Confidence tag `[needs-confirm]` (keep Severity / Kind) -- see the "Validator verdict -> tag effect" table in `{toolkit-root}/skills/pr-review/tags.md`.
 
+For a `Design` finding the same verdicts read: **confirmed** -- every Task 1D check holds; **upgraded** -- the evidence meets a higher row of the design severity table (e.g. a documented rule is broken); **theoretical** -- the cost lands only if the repo grows beyond what it shows now; **refuted** -- the anchor, dominance, fit or a stated reason fails (name which); **unverifiable** -- the claim rests on a roadmap or product intent the repo does not show.
+
 Rules:
 - Apply global detection rules from `{toolkit-root}/skills/pr-review/anti-patterns/index.md`: simplest repro first, severity floor for standard workflows
 - **Never downgrade on unresolved GENUINE uncertainty** -- if `X` is irreducibly uncertain (class ii), keep it elevated so a human reviews it (a silently dropped real bug costs more than a false positive the human dismisses). Downgrading -- including **refuted** -- is allowed ONLY after you resolved a determinable precondition (class i); never as a shortcut around an unresolved question.
@@ -121,7 +136,15 @@ Write to `pr-review/{repo}/{prId}/sections/50-validation.md`:
         -> {bug manifestation}
           -> User Impact: {what user sees}
 - **Repro**: {simplest steps to trigger}
+
+#### Finding 2: {short description} (Kind Design)
+
+- **Verdict**: {confirmed/upgraded/theoretical/refuted/unverifiable}
+- **Severity**: {original} -> {adjusted if changed}
+- **Evidence check**: anchor {holds / fails: why}; dominance {N of M peers}; fit {yes / no: why}; stated reason {none / holds / does not hold: why}
 ```
+
+In the table, a `Design` row has `-- (Design)` in the User Action cell and the cost in the Impact cell.
 
 ## Response Message Format
 
