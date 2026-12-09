@@ -227,10 +227,13 @@ function readJson(p) {
 
 // `/` separators, `.` and `..` segments folded, no trailing `/`; "" and "." both mean the workspace root.
 function normEntry(p) {
-  const slashed = p.trim().replace(/\\/g, '/');
-  // posix.normalize folds the leading `//` of a Windows UNC path (`//server/share/...`) into one `/`.
-  const n = posix.normalize(slashed);
-  const s = (slashed.startsWith('//') && !n.startsWith('//') ? '/' : '') + n.replace(/\/+$/, '');
+  const trimmed = p.trim();
+  // An absolute path is normalized natively, so `..` cannot climb past a drive or UNC share root.
+  if (isAbsolute(trimmed)) {
+    const full = resolve(trimmed).replace(/\\/g, '/');
+    return full.length > parse(full).root.length ? full.replace(/\/+$/, '') : full;
+  }
+  const s = posix.normalize(trimmed.replace(/\\/g, '/')).replace(/\/+$/, '');
   return s === '' ? '.' : s;
 }
 
