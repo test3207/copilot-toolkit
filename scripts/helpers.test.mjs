@@ -1435,6 +1435,15 @@ test('lint-links and pr-review-assemble lint find the same links outside code, f
   add('<div title="<!--">[attr](missing-attr.md) #35</div> -->', 'attr', true);
   add('[safe](https://example.com "<!--") [title](missing-title.md) #36 -->', 'title', true);
   add('[safe](https://example.com/x<!--y) [untitled](missing-untitled.md) #40 -->', 'untitled', true);
+  add('Text ](https://example.com/<!--) [hidden](missing.md) #41 -->');
+  add('\\[escaped](https://example.com/<!--) [hidden](missing.md) #42 -->');
+  add('`[` <!-- [ --> ](https://example.com/`) [in code](missing.md) #43`');
+  add('[closed] ](https://example.com/<!--) [hidden](missing.md) #44 -->');
+  add('| [ | ](https://example.com/<!--) [hidden](missing.md) #45 --> |');
+  add('[previous block');
+  add('');
+  add('](https://example.com/<!--) [hidden](missing.md) #46 -->');
+  add('[outer [inner] label](https://example.com/<!--) [nested](missing-nested.md) #47 -->', 'nested', true);
   for (const short of ['<!-->', '<!--->']) {
     add(`${short} [short](missing-short.md) #37`, 'short', true);
     add(`Inline ${short} [inline](missing-inline.md) #38`, 'inline', true);

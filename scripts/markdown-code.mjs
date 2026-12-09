@@ -83,6 +83,7 @@ const mask = (text) => text.replace(/[^\r\n]/g, ' ');
 function scanInline(text, maskComments, blockComment = false) {
   let out = '';
   let i = 0;
+  let openLabels = 0;
   const unclosed = new Set();
   while (i < text.length) {
     if (text.startsWith('<!--', i)) {
@@ -96,7 +97,12 @@ function scanInline(text, maskComments, blockComment = false) {
         continue;
       }
     }
-    const token = text[i] === '<' ? htmlTag : text[i] === ']' ? linkDestination : null;
+    let token = text[i] === '<' ? htmlTag : null;
+    if (text[i] === '[') openLabels++;
+    if (text[i] === ']' && openLabels > 0) {
+      openLabels--;
+      token = linkDestination;
+    }
     if (token) {
       token.lastIndex = i;
       const literal = token.exec(text);
