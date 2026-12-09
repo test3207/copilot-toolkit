@@ -62,7 +62,7 @@ Are there other places that need the same fix?
 
 #### Purpose B: Find Reuse Opportunities (DRY)
 
-Should this code be consolidated?
+Should this code be consolidated? This purpose covers code that duplicates other code. An existing mechanism that does the same job with different code (a helper, a framework feature, a seam, a test fixture) is `pr-design-reviewer`'s check, which runs in parallel with you; do not report it here.
 
 1. Semantic search (or a broader text search) for similar logic
 2. Text search for duplicate code blocks

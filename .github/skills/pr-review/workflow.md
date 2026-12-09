@@ -20,10 +20,11 @@ Section files (natural sort gives final `review.md` order):
 | `sections/00-header.md` | main agent | Step 5 |
 | `sections/05-tldr.md` | main agent | Step 8 (TL;DR + Action Items) |
 | `sections/10-intent.md` | main agent | Step 6 |
+| `sections/15-design.md` | pr-design-reviewer | Step 7d |
 | `sections/20-logic.md` | pr-logic-reviewer | Step 7a |
 | `sections/30-impact.md` | pr-impact-analyzer | Step 7b |
 | `sections/40-quality.md` | pr-quality-checker | Step 7c |
-| `sections/50-validation.md` | pr-finding-validator | Step 7d (conditional) |
+| `sections/50-validation.md` | pr-finding-validator | Step 7e (conditional) |
 | `sections/90-icm.md` | main agent | Step 8 (only if PR fixes ICM) |
 
 Output artifacts (NOT inside `sections/`, so they don't get re-included by the concat):
@@ -50,8 +51,8 @@ Workflow is split into three step files to keep this orchestrator under budget. 
 | File | Steps | Read when |
 | ---- | ----- | --------- |
 | [steps/prep.md](steps/prep.md) | 0–5: resolve provider, PR info, threads, isolated worktree, diff, section dir + header | Before Step 0. |
-| [steps/analyze.md](steps/analyze.md) | 6–7: intent + parallel subagent dispatch (7a/b/c) + conditional 7d validator | After Step 5 completes. |
-| [steps/finalize.md](steps/finalize.md) | 8–9: verdict + Action Items + assemble + post + remove worktree | After Step 7 (or 7d) completes. |
+| [steps/analyze.md](steps/analyze.md) | 6–7: intent + parallel subagent dispatch (7a/b/c/d) + conditional 7e validator | After Step 5 completes. |
+| [steps/finalize.md](steps/finalize.md) | 8–9: verdict + Action Items + assemble + post + remove worktree | After Step 7 (or 7e) completes. |
 
 Cross-file references: subagent prompts (in `.github/agents/pr-*.md`) call out "Step 9.1b hard gate" by name only -- they do not read the workflow files. The file-link safe-replacement table they need is in `providers/{pr-platform}.md`, not here.
 
@@ -81,12 +82,13 @@ Do NOT:
   v
 6:   Intent analysis -> write 10-intent.md + anti-pattern trigger scan (main agent, no source reads)
   v
-7:   Parallel subagent dispatch (x3)
+7:   Parallel subagent dispatch (x4)
      7a -> writes 20-logic.md, returns compact summary
      7b -> writes 30-impact.md, returns compact summary
      7c -> writes 40-quality.md, returns compact summary
+     7d -> writes 15-design.md, returns compact summary
   v
-7d:  IF Medium+ findings: dispatch validator -> writes 50-validation.md, returns verdicts (conditional)
+7e:  IF Medium+ findings: dispatch validator -> writes 50-validation.md, returns verdicts (conditional)
   v
 8:   Main agent builds verdict + Action Items from SUMMARIES only
      -> writes 05-tldr.md, 90-icm.md (conditional), pr-comment.md

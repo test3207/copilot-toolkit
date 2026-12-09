@@ -13,6 +13,7 @@ import { initialize } from '../install/init.mjs';
 
 const sourceRoot = fileURLToPath(new URL('../', import.meta.url));
 const expectedRuntime = `
+.github/agents/pr-design-reviewer.agent.md
 .github/agents/pr-finding-validator.agent.md
 .github/agents/pr-impact-analyzer.agent.md
 .github/agents/pr-logic-reviewer.agent.md
@@ -42,6 +43,8 @@ const expectedRuntime = `
 .github/skills/pr-review/anti-patterns/lang/typescript-react.md
 .github/skills/pr-review/anti-patterns/semantic.md
 .github/skills/pr-review/decision.md
+.github/skills/pr-review/design/catalog.md
+.github/skills/pr-review/design/index.md
 .github/skills/pr-review/providers/_index.md
 .github/skills/pr-review/providers/ado.md
 .github/skills/pr-review/providers/github.md
@@ -329,7 +332,7 @@ test('fragments are written in place of include lines, and a bad include or unus
   // from one file must fail here, since the expected-set test only mirrors what the source says.
   const temporary = temporaryDirectory(context);
   const candidate = await stageBuild({ sourceRoot, stagingParent: temporary });
-  const prReviewAgents = ['pr-logic-reviewer', 'pr-impact-analyzer', 'pr-quality-checker', 'pr-finding-validator']
+  const prReviewAgents = ['pr-logic-reviewer', 'pr-impact-analyzer', 'pr-quality-checker', 'pr-design-reviewer', 'pr-finding-validator']
     .map(name => `build/agents/${name}.agent.md`);
   const closureValidators = ['work-closure-direction-validator', 'work-closure-detail-validator']
     .map(name => `build/agents/${name}.agent.md`);

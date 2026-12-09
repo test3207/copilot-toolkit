@@ -11,6 +11,7 @@ const skills = {
     'SKILL.md', 'workflow.md', 'reference.md', 'rules.md', 'tags.md', 'decision.md',
     'steps/prep.md', 'steps/analyze.md', 'steps/finalize.md',
     'providers/_index.md', 'providers/ado.md', 'providers/github.md',
+    'design/index.md', 'design/catalog.md',
     'anti-patterns/index.md', 'anti-patterns/async-types.md', 'anti-patterns/control-flow.md',
     'anti-patterns/semantic.md', 'anti-patterns/dataflow.md', 'anti-patterns/lang/typescript-react.md',
   ],
@@ -21,7 +22,7 @@ const skills = {
 };
 
 export const runtimeFiles = [
-  ...['pr-finding-validator', 'pr-impact-analyzer', 'pr-logic-reviewer',
+  ...['pr-design-reviewer', 'pr-finding-validator', 'pr-impact-analyzer', 'pr-logic-reviewer',
     'pr-quality-checker', 'work-architect-explorer', 'work-closure-detail-validator',
     'work-closure-direction-validator', 'work-impact-tracer', 'work-implementer',
     'work-rca-tracer'].map(name => `.github/agents/${name}.agent.md`),

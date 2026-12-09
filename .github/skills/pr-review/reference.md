@@ -32,6 +32,7 @@ Write to `pr-review/{repo}/{prId}/sections/05-tldr.md`:
 | Lines Changed | {ins} / {del} |
 | Logic Complexity | Low / Medium / High |
 | Test Coverage | OK / Gap / N/A |
+| Design Fit | Fits / Fits with concerns / Rework suggested |
 | Blocking Issues | {count or 0} |
 
 {If priorComments = ignore (clean mode), add this line: "> Clean mode: earlier PR comments were not read, so this review may repeat feedback already given."}
@@ -41,6 +42,7 @@ Write to `pr-review/{repo}/{prId}/sections/05-tldr.md`:
 {count} items for author response (tags per tags.md — Severity -> Kind -> Confidence):
 
 - [ ] **[High]** **[Bug]** [file.ts#L42](<fileLinkTemplate with {path}/{startLine}/{endLine} substituted>) -- Description.
+- [ ] **[Medium]** **[Design]** [file.ts#L60](<fileLinkTemplate ...>) -- Divergence, its anchor, and its cost.
 - [ ] **[Medium]** [file.ts#L88](<fileLinkTemplate ...>) -- Description.
 - [ ] **[Low]** **[Style]** [file.ts#L15](<fileLinkTemplate ...>) -- Description.
 
@@ -67,7 +69,7 @@ Write to `pr-review/{repo}/{prId}/sections/90-icm.md` ONLY if the PR fixes an IC
 
 Write to `pr-review/{repo}/{prId}/pr-comment.md` (NOT inside `sections/` -- lives one level up so the `review.md` concat in workflow Step 9.1 does not pull it in twice). The `pr-review-assemble.mjs comment` sub-command pulls in the section bodies ([workflow.md](workflow.md) Anti-Summarization Rule).
 
-**Collapsible curated comment (since v3.6.0)**: the posted comment is one togglable block per review round. Always-visible = AI header + `## AI Code Review` title + TL;DR (verdict, metrics, validator-curated Action Items). The curated detail sections — Intent and Finding Validation — are each emitted as a nested `<details>` block, collapsed by default, so the reader opens only what they need. The whole comment is wrapped in an outer `<details open>` (default-expanded; click the summary to collapse the entire round — this is what keeps a multi-round PR readable). The raw subagent analyses `20-logic` / `30-impact` / `40-quality` are **NOT** posted — they duplicate each validated finding 2-3x and, being pre-validation, can contradict the Finding Validation verdicts (e.g. show a claim the validator later refuted); they stay in `review.md` for local exploration (`cat pr-review/{repo}/{prId}/review.md`).
+**Collapsible curated comment (since v3.6.0)**: the posted comment is one togglable block per review round. Always-visible = AI header + `## AI Code Review` title + TL;DR (verdict, metrics, validator-curated Action Items). The curated detail sections — Intent, Design Review and Finding Validation — are each emitted as a nested `<details>` block, collapsed by default, so the reader opens only what they need. The whole comment is wrapped in an outer `<details open>` (default-expanded; click the summary to collapse the entire round — this is what keeps a multi-round PR readable). Design Review (`15-design`) is posted although it is pre-validation: its assessment, reference sketch and peer comparison have no other place in the comment, and its block label says the Action Items carry the validated verdicts. The raw subagent analyses `20-logic` / `30-impact` / `40-quality` are **NOT** posted — they duplicate each validated finding 2-3x and, being pre-validation, can contradict the Finding Validation verdicts (e.g. show a claim the validator later refuted); they stay in `review.md` for local exploration (`cat pr-review/{repo}/{prId}/review.md`).
 
 Write the review metadata to a JSON file with a file-writing tool (avoids shell-quoting the model name), then build the curated comment:
 
@@ -76,7 +78,7 @@ node "{toolkit-root}/scripts/pr-review-assemble.mjs" comment --repo {repo} --pr-
   --meta pr-review/{repo}/{prId}/comment-meta.json
 ```
 
-`comment-meta.json` = `{ "model": "<exact model name from system instructions>", "tool": "<Tool name from SKILL.md Quick Reference, default pr-review>", "version": "<Tool version from SKILL.md Quick Reference>", "verdict": "<optional; else parsed from 05-tldr.md's **Verdict: ...** line>", "wrap": <bool>, "collapse": [<section keys>] }`. Take `wrap` / `collapse` from the resolved provider's `commentCapabilities` section (defaults when the provider omits it: `wrap` true, `collapse` omitted = collapse every present curated section; the curated section keys are `intent` and `validation`). ICM (`90-icm.md`) is NOT posted either -- it stays local-only in `review.md` for manual copy-paste into ICM.
+`comment-meta.json` = `{ "model": "<exact model name from system instructions>", "tool": "<Tool name from SKILL.md Quick Reference, default pr-review>", "version": "<Tool version from SKILL.md Quick Reference>", "verdict": "<optional; else parsed from 05-tldr.md's **Verdict: ...** line>", "wrap": <bool>, "collapse": [<section keys>] }`. Take `wrap` / `collapse` from the resolved provider's `commentCapabilities` section (defaults when the provider omits it: `wrap` true, `collapse` omitted = collapse every present curated section; the curated section keys are `intent`, `design` and `validation`). ICM (`90-icm.md`) is NOT posted either -- it stays local-only in `review.md` for manual copy-paste into ICM.
 **Model name**: state your exact model name as defined in your system instructions. Do not guess.
 **Tool name** + **Tool version**: from the Quick Reference table in [SKILL.md](./SKILL.md).
 

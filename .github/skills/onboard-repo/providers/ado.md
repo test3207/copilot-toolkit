@@ -86,7 +86,7 @@ If neither is supplied, return `value = "TODO"` and prompt user to fill the regi
 
 ## registryTemplate
 
-After the generic header (name, path, tech, branch, coding-standards), the provider's block:
+After the generic header (name, path, tech, branch, coding-standards, and design-docs when present), the provider's block:
 
 ```markdown
 | pr-platform | `ado` |

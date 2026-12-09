@@ -12,6 +12,8 @@ Loaded by the **main agent in workflow Step 8** when assembling TL;DR, Action It
 | Any Bug (potential) at Medium+ on a standard user workflow | Request Changes |
 | Multiple Medium issues | Request Changes (non-blocking) |
 | Any High severity issue | Request Changes |
+| Any validated `Design` finding at High | Request Changes |
+| `Design` findings at Medium, any number (they do not count toward "Multiple Medium issues") | Approve with Comments |
 | Missing corner case handling | Request Changes |
 
 ## Verdict Escalation Rule
@@ -31,9 +33,16 @@ IF any finding is classified as Bug (potential) or Bug (confirmed)
   AND simplest repro is a standard user workflow (not an edge case)
 THEN verdict = "Request Changes"
      blocking_issues >= 1
+
+IF any finding has Kind Design
+  AND severity = High after validation (not refuted, not needs-confirm)
+THEN verdict = "Request Changes"
+     blocking_issues >= 1
 ```
 
-> The author-facing tag this verdict keys off (Kind `Bug` + Severity) and its rendering are defined in [tags.md](tags.md). This file owns the verdict thresholds; tags.md owns the tag set.
+A `Design` finding has no user-workflow repro; its High tier already requires a documented rule broken, a second mechanism for one job, a defect left open for other callers, or a dependency cycle, each anchored in the repo and checked by the validator. A `Design` finding at Medium never forces Request Changes on its own.
+
+> The author-facing tag this verdict keys off (Kind `Bug` or `Design` + Severity) and its rendering are defined in [tags.md](tags.md). This file owns the verdict thresholds; tags.md owns the tag set.
 
 **Common anti-pattern (worked example):**
 
@@ -57,6 +66,8 @@ Run every candidate item through these gates. If it fails any gate, drop it.
 | **G3: Purpose vs. incidental effect** | If claiming a symbol/branch is now redundant, did you re-read its **declared purpose** (comment, condition, callers) -- not just the side effect this PR removed? | Redundancy claim is based only on the side effect this PR happened to remove. Always grep the symbol and read its primary use site first. |
 | **G4: Asymmetric cost** | Is acting on this item cheaper than ignoring it? | Speculative concern (e.g. "consider renaming for future readers") with no concrete confusion observed. |
 
-**Smell**: items beginning with "Confirm...", "Verify...", "Consider..." usually fail G1 or G4. Rewrite as a concrete defect ("X breaks scenario Y") or delete.
+**`Design` items**: G1 reads "is there a concrete divergence in *this diff* from something the repo already has?" A `Design` item passes it when its one-line description names the anchor (the existing peer, mechanism or rule) and the cost; `pr-design-reviewer` already dropped the candidates that lacked either. G2 counts a follow-up change as author-fixable. G4 applies unchanged.
+
+**Smell**: items beginning with "Confirm...", "Verify...", "Consider..." usually fail G1 or G4. Rewrite as a concrete defect ("X breaks scenario Y") or, for a `Design` item, as a concrete divergence ("X re-implements Y at path#L; each new case now needs Z") -- or delete.
 
 **If zero items survive**: write `(none)`.
