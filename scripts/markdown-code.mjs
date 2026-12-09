@@ -8,16 +8,17 @@
 //     marker (- ```js). A backtick fence's info string cannot hold a backtick, so ```x``` on one line
 //     is inline code. The fence closes at a run of the same character, at least as long, with only
 //     blanks around it. A fence opened on a list item's first line also ends with that item: at the
-//     first non-blank line indented less than the item's content. A fence that never closes runs to
-//     the end.
+//     first non-blank line indented less than the item's content (a tab stops every four columns).
+//     A fence that never closes runs to the end.
 //   - A code span opens at a backtick run that no backslash escapes and closes at the next run of the
 //     same length; a run with no closer is literal. Inside a span, backslashes are literal.
 //   - A span can wrap within its block. A blank line (also > alone, in a quote) or a fence ends a
 //     block. A list item or an HTML block that can interrupt a paragraph (<details>, </div>, <!--, but
 //     not <br> or an autolink) begins a new block, and so does a block quote line unless the block
-//     began with one. An ATX heading, setext underline, thematic break or table row is a block of one
-//     line; GitHub splits a table row at each unescaped pipe before it reads code spans, so each cell
-//     is read alone.
+//     began with one. An HTML block that ends at a marker (<pre>, <script>, <style>, <!--, <?, <!X,
+//     <![CDATA[) runs to the line that holds it, blank and fence lines included. An ATX heading,
+//     setext underline, thematic break or table row is a block of one line; GitHub splits a table
+//     row at each unescaped pipe before it reads code spans, so each cell is read alone.
 //   Not read: indented code blocks, a fence inside a block quote, the blocks inside a quote, table rows
 //   without a leading pipe, and a fence opened on a later line of a list item that never closes.
 //
@@ -26,8 +27,8 @@
 //               code span, a space for each character but a line break. Offsets and line numbers
 //               still match the source.
 //   fenceStart  for each line, the index of the opening fence of the fenced block that holds it, or -1.
-//   blocks      the { first, last } line ranges of the prose blocks, in order. Blank lines and fenced
-//               blocks belong to none.
+//   blocks      the { first, last } line ranges of the prose blocks, in order. Fenced blocks, and
+//               blank lines outside an HTML block that ends at a marker, belong to none.
 
 const fenceOpener = /^(?:(\s*(?:[-*+]|\d+[.)])\s+)|\s*)(`{3,}(?=[^`]*$)|~{3,})/;
 const fenceCloser = /^\s*(`{3,}|~{3,})\s*$/;
@@ -36,10 +37,20 @@ const tableRow = /^\s*\|/;
 const oneLineBlock = /^\s*(?:#{1,6}(?:\s|$)|=+\s*$|-+\s*$|([-*_])(?:\s*\1){2,}\s*$)/;
 const blockQuote = /^\s*>/;
 const listItem = /^\s*(?:[-*+]|\d+[.)])\s/;
-// The GFM HTML blocks that can interrupt a paragraph (types 1 to 6). Any other tag, such as <br> or
-// <version>, and an autolink are inline.
+// The GFM HTML blocks that can interrupt a paragraph: types 1 to 5, each with the marker that ends
+// it, and type 6. Any other tag, such as <br> or <version>, and an autolink are inline.
+const rawHtmlBlocks = [
+  [/^\s*<(?:script|pre|style)(?:[\s>]|$)/i, /<\/(?:script|pre|style)>/i],
+  [/^\s*<!--/, /-->/],
+  [/^\s*<\?/, /\?>/],
+  [/^\s*<!\[CDATA\[/, /\]\]>/],
+  [/^\s*<![a-z]/i, />/],
+];
 const htmlBlockTags = 'address|article|aside|base|basefont|blockquote|body|caption|center|col|colgroup|dd|details|dialog|dir|div|dl|dt|fieldset|figcaption|figure|footer|form|frame|frameset|h[1-6]|head|header|hr|html|iframe|legend|li|link|main|menu|menuitem|nav|noframes|ol|optgroup|option|p|param|section|source|summary|table|tbody|td|tfoot|th|thead|title|tr|track|ul';
-const htmlBlockStart = new RegExp(String.raw`^\s*<(?:(?:script|pre|style)(?:[\s>]|$)|!(?:--|\[CDATA\[|[a-z])|\?|\/?(?:${htmlBlockTags})(?:[\s>]|\/>|$))`, 'i');
+const htmlBlock = new RegExp(String.raw`^\s*<\/?(?:${htmlBlockTags})(?:[\s>]|\/>|$)`, 'i');
+const rawHtmlEnd = (line) => rawHtmlBlocks.find(([start]) => start.test(line))?.[1] ?? null;
+// The column a run of leading blanks reaches, with tab stops of four.
+const column = (blanks) => [...blanks].reduce((at, ch) => (ch === '\t' ? at + 4 - (at % 4) : at + 1), 0);
 
 // Blank each code span in text, keeping line breaks.
 function blankCodeSpans(text) {
@@ -75,12 +86,20 @@ export function scanMarkdown(lines) {
   const blocks = [];
   let fence = null;
   let block = null;
+  // The end marker of the raw HTML block (types 1 to 5) being read, or null.
+  let rawEnd = null;
   const endBlock = () => {
     if (block) blocks.push(block);
     block = null;
+    rawEnd = null;
   };
   lines.forEach((line, index) => {
-    if (fence?.itemColumn && line.trim() && /^\s*/.exec(line)[0].length < fence.itemColumn) fence = null;
+    if (rawEnd) {
+      block.last = index;
+      if (rawEnd.test(line)) endBlock();
+      return;
+    }
+    if (fence?.itemColumn && line.trim() && column(/^\s*/.exec(line)[0]) < fence.itemColumn) fence = null;
     if (fence) {
       fenceStart[index] = fence.start;
       prose[index] = '';
@@ -91,18 +110,19 @@ export function scanMarkdown(lines) {
     const opener = fenceOpener.exec(line);
     if (opener) {
       endBlock();
-      fence = { run: opener[2], start: index, itemColumn: opener[1]?.length ?? 0 };
+      fence = { run: opener[2], start: index, itemColumn: column(opener[1] ?? '') };
       fenceStart[index] = index;
       prose[index] = '';
       return;
     }
     if (blankLine.test(line)) { endBlock(); return; }
     const oneLine = tableRow.test(line) || oneLineBlock.test(line);
-    const continues = block && !oneLine
-      && (blockQuote.test(line) ? blockQuote.test(lines[block.first]) : !listItem.test(line) && !htmlBlockStart.test(line));
+    const htmlEnd = rawHtmlEnd(line);
+    const continues = block && !oneLine && !htmlEnd
+      && (blockQuote.test(line) ? blockQuote.test(lines[block.first]) : !listItem.test(line) && !htmlBlock.test(line));
     if (continues) block.last = index;
-    else { endBlock(); block = { first: index, last: index }; }
-    if (oneLine) endBlock();
+    else { endBlock(); block = { first: index, last: index }; rawEnd = htmlEnd; }
+    if (oneLine || rawEnd?.test(line)) endBlock();
   });
   endBlock();
   for (const { first, last } of blocks) {

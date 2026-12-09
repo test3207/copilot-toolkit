@@ -1364,8 +1364,27 @@ test('lint-links and pr-review-assemble lint find the same links outside code, f
     '',
     'A span `[l](nowhere-l.md)',
     '<version>` wraps onto a line that starts with an inline tag.',
+    '',
+    '- ```js',
+    '\tconst tab = "a ` in code, indented past the item\'s content by a tab";',
+    '  ```',
+    '[m](missing-m.md) after the closed fence `',
+    '',
+    '<pre>',
+    'a lone ` in raw HTML',
+    '</pre>',
+    '[n](missing-n.md) after the HTML block `',
+    '',
+    '<!--',
+    '```',
+    '-->',
+    '[o](missing-o.md) after a comment that holds a fence line',
+    '',
+    'A stray ` before [p](missing-p.md), on the line above an HTML block',
+    '<details> `',
   ];
-  const expected = [[1, 'a'], [3, 'b'], [4, 'c'], [9, 'd'], [12, 'e'], [16, 'f'], [20, 'g'], [24, 'h'], [27, 'i'], [34, 'k']];
+  const expected = [[1, 'a'], [3, 'b'], [4, 'c'], [9, 'd'], [12, 'e'], [16, 'f'], [20, 'g'], [24, 'h'], [27, 'i'], [34, 'k'],
+    [42, 'm'], [47, 'n'], [52, 'o'], [54, 'p']];
 
   const doc = path.join(workspace, 'doc.md');
   fs.writeFileSync(doc, lines.join('\n'));
