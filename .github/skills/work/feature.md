@@ -28,8 +28,9 @@ After confirmation, run §3 Estimate & Split below, then read `shared.md` for Fe
 | Signature / shared helper | new shared function, new field on shared model | Medium | `work-architect-explorer` |
 | Logic / cross-component | flag-gated branch, new flow, refactor across files | **Full** | `work-architect-explorer` **+** `work-impact-tracer` in parallel |
 
-Record the classification before doing anything else. If unsure, escalate one level.
-For a depth the request fixes, see SKILL.md, Classification is sticky.
+Record the classification before doing anything else, under the rules in
+[rules/analysis.md](./rules/analysis.md) (read it now; it covers a depth the request
+fixes). If unsure, escalate one level.
 
 ### 2.2 MANDATORY exploration dispatch (Medium + Full)
 
@@ -74,7 +75,7 @@ After subagents return, the main agent assembles and presents these.
 <!-- include: work-publish-design-confirm.md -->
 
 At Medium and Full depth, each artifact above follows the subagent-fidelity rule in
-SKILL.md: cite the subagent section that supports it, or mark it `main-agent addition`.
+`rules/analysis.md`: cite the subagent section that supports it, or mark it `main-agent addition`.
 
 ### 2.4 Confirmation
 

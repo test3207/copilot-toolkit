@@ -8,7 +8,7 @@ Loaded by the main `/work` agent at Step 0 after registry resolution. Picks the 
 
 1. Read registry `<repo>.md` for the `issue-tracker` field. If absent, default to `ado`.
 2. Load `{toolkit-root}/skills/work/providers/<issue-tracker>.md` once per session (where `{toolkit-root}` is the toolkit runtime directory SKILL.md Step 0 resolved).
-3. All subsequent operations in `feature.md` / `bugfix.md` / `shared.md` resolve via the loaded provider.
+3. All subsequent operations in `feature.md` / `bugfix.md` / `shared.md` / `steps/pr.md` resolve via the loaded provider.
 
 If the field value has no matching file: STOP and surface the error to the user (do NOT silently fall back).
 
@@ -23,9 +23,9 @@ Every provider MUST implement all eight operations. Provider files render each a
 | `createItem` | `{ type, title, body, parentId? }` | `{ id, url }` | `feature.md` Step 1 (no-WI branch); `shared.md` Feature Gating (lifecycle item) |
 | `addChildren` | `parentId`, `[{ title, body }]` | `[id, ...]` | `feature.md` Step 3 Split |
 | `addComment` | item id, body | void | status updates; `shared.md` Implement step 1 (publishing the design, markdown) |
-| `linkPR` | item id, PR url | void | `shared.md` PR step |
-| `commitMessageSuffix` | item id | suffix string appended to commit subject | `shared.md` PR step |
-| `prDescriptionLink` | item id | markdown line for PR description | `shared.md` PR step |
+| `linkPR` | item id, PR url | void | `steps/pr.md` PR step |
+| `commitMessageSuffix` | item id | suffix string appended to commit subject | `steps/pr.md` PR step |
+| `prDescriptionLink` | item id | markdown line for PR description | `steps/pr.md` PR step |
 
 ### Type vocabulary
 
@@ -52,7 +52,7 @@ The workflow expects these registry fields per entry. Provider files MAY add pro
 | `issue-tracker` | no | `ado` \| `github` \| custom; default `ado` |
 | `incident-source` | no | optional path to a consumer-owned incident-fetch instruction file (see [Incident-source plugin slot](#incident-source-plugin-slot)) |
 | `publish-design` | no | `true` posts the confirmed implementation spec to the tracked item via `addComment` (`shared.md` Implement step 1); default `false` keeps it local |
-| `reviewers` | no | who reviews the PRs `/work` opens, in the PR host's terms; `shared.md` PR step requests them on that host. A request stated in prose counts too |
+| `reviewers` | no | who reviews the PRs `/work` opens, in the PR host's terms; `steps/pr.md` PR step requests them on that host. A request stated in prose counts too |
 
 ADO-specific registry fields (`ado-wi`, `area-path`, `default-parent-wi`, etc.) live in `providers/ado.md`'s Registry section. GitHub-specific fields likewise in `providers/github.md`.
 

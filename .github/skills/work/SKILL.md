@@ -25,13 +25,13 @@ When NOT to use it:
 - `toolkit-root` — the toolkit runtime directory resolved in Step 0. The skill threads this value to every subagent so each one can locate its `{toolkit-root}/skills/work/...` references at runtime.
 - `itemId` — numeric tracker id, OR `null` when no id was given.
 - `repo` — repo name as it appears in the consumer's `.github/prompts/workflows/registry/index.md` (resolved from the item area-path / labels, or from cwd when `itemId` is null).
-- Registry metadata for that repo: `path`, `build`, `frameworks`, `coding-standards`, `feature-gating`, `kusto`, `issue-tracker` (default `ado`), `incident-source` (optional), `publish-design` (optional, default `false`; `true` posts the confirmed design to the tracked item, see [shared.md](./shared.md) Implement step 1), `reviewers` (optional; requested on the PR, see [shared.md](./shared.md) PR).
+- Registry metadata for that repo: `path`, `build`, `frameworks`, `coding-standards`, `feature-gating`, `kusto`, `issue-tracker` (default `ado`), `incident-source` (optional), `publish-design` (optional, default `false`; `true` posts the confirmed design to the tracked item, see [shared.md](./shared.md) Implement step 1), `reviewers` (optional; requested on the PR, see `steps/pr.md` PR).
 
 ## Quick Reference
 
 | Item | Value |
 | ---- | ----- |
-| Skill version | `v1.11` (skill conversion of work tool v2.x; closure validators shipped in v1.1; own `/work` entry in v1.2; ADO over REST in v1.3; harness-neutral tool wording in v1.4; spec under `tmp/work` and opt-in design publication in v1.5; shipped terminal rules for `work-implementer` in v1.6; `coding-standards` entries are paths in v1.7; `task` routing, Estimate & Split in the phase table, the registry commit convention, the self-hosting build handoff and fixed `Terminal rules` values in v1.8; one bound on fix rounds, auto-bounce and user decision together, in v1.9; one `toolkit-root` test and a not-built STOP in the source copy in v1.10; the main-agent test run on the final tree, the standards read in the implementer summary, the PR title rule, the registry review request and a depth the request fixes in v1.11) |
+| Skill version | `v1.11.1` (skill conversion of work tool v2.x; closure validators shipped in v1.1; own `/work` entry in v1.2; ADO over REST in v1.3; harness-neutral tool wording in v1.4; spec under `tmp/work` and opt-in design publication in v1.5; shipped terminal rules for `work-implementer` in v1.6; `coding-standards` entries are paths in v1.7; `task` routing, Estimate & Split in the phase table, the registry commit convention, the self-hosting build handoff and fixed `Terminal rules` values in v1.8; one bound on fix rounds, auto-bounce and user decision together, in v1.9; one `toolkit-root` test and a not-built STOP in the source copy in v1.10; the main-agent test run on the final tree, the standards read in the implementer summary, the PR title rule, the registry review request and a depth the request fixes in v1.11; the same text split into `rules/analysis.md`, `steps/spec-template.md` and `steps/pr.md` to fit the line budget in v1.11.1) |
 | Working dir | `tmp/work/{itemId}/` holds every working file of an item: `spec.md`, the implementation spec (main agent writes, `work-implementer` and the closure validators read, fix-round notes accumulate in it), the closure sections `50-direction.md` + `51-detail.md` (validators write, main agent reads), the working-tree snapshots and `diff.txt` that record what the implementer changed, and request bodies such as `pr-description.md`. `tmp/work/` self-ignores: before the first write under it, create `tmp/work/.gitignore` containing `*` if it is missing, so none of these files is ever committed and the consumer needs no root `.gitignore` entry. The record that outlives the session is the tracked item: with `publish-design: true` the confirmed design is posted there. |
 | Providers | [providers/ado.md](./providers/ado.md), [providers/github.md](./providers/github.md). Add a new file under `providers/` for new hosts; no workflow edits required. |
 | Subagents | `.github/agents/work-architect-explorer.agent.md` (Analyze · Medium/Full) · `.github/agents/work-impact-tracer.agent.md` (Analyze Full · RCA Deep) · `.github/agents/work-rca-tracer.agent.md` (RCA Standard/Deep) · `.github/agents/work-implementer.agent.md` (post-confirm Implement) · `.github/agents/work-closure-direction-validator.agent.md` + `.github/agents/work-closure-detail-validator.agent.md` (post-implement closure, parallel). When the toolkit runs as an installed plugin, agent names carry the plugin prefix, for example `copilot-toolkit:work-implementer`. |
@@ -89,54 +89,16 @@ above**: its trigger is `work-implementer` returning `overall: complete` or
 `overall: partial`, not a file-write call. [shared.md](./shared.md) Implement step 3
 owns it, and [closure-validation.md](./closure-validation.md) holds the contract.
 
-### Classification is sticky
+### Depth changes and subagent fidelity
 
-Once a phase's depth is recorded (feature.md §2.1 / bugfix.md §2.1), it MUST NOT
-be silently downgraded to skip the corresponding subagent dispatch:
-
-- Medium → Light, Standard → Light, Full → Medium, Deep → Standard: each requires
-  an **explicit user-visible note** of the form "downgrading <phase> from <X> to
-  <Y> because <reason>" plus **explicit user agreement** before proceeding.
-- "It turns out to be simpler than I first thought" is the most common rationalisation
-  for an unsafe downgrade. Under context pressure, what looks simple to the main
-  agent is usually a missed seam the subagent would have found.
-- Upgrading (Light → Medium, Medium → Full, etc.) is always free and does not
-  require permission — escalate without asking. Past a depth the request fixes,
-  name the reason (next bullet).
-- **A depth the request fixes** (the user, or a caller that started this run, says
-  for example "at Medium"; Medium and Standard, Full and Deep are the same level in
-  the two tables) is the recorded depth, whatever §2.1 gives: an outside
-  instruction overrides the table, in either direction, except that it cannot make
-  Light a change §2.1 rates above Light (Light skips the spec, the implementer and
-  closure validation; that stays a downgrade under the rule above). Where the two
-  differ, say so in one line at the classification and again at the confirm gate
-  ("§2.1 gives Full; running at Medium as the request fixes"). The rules above then
-  apply to the fixed depth; an upgrade past it names a reason the request could not
-  have weighed, and "§2.1 gives more" is not one.
-
-Self-check: if your next planned action is "inline edit because actually this is
-Light", and the recorded classification is not Light, **STOP** and either dispatch
-the subagent the recorded depth requires, or surface the downgrade request to the
-user with reason.
-
-### Subagent fidelity
-
-<!-- layer 4 (toolkit #24): assembled artifacts cite the subagent that supports them. This section owns the rule; the phase files point here. -->
-
-At any depth that dispatched subagents (Medium / Full / Standard / Deep), each
-artifact the main agent presents at a confirm gate must either (a) cite a specific
-section of a subagent's return that supports it (e.g. `architect-explorer
-§Touch-points row 2`, `rca-tracer §Call-chain frame 3`, `impact-tracer §Regression
-row 4`), or (b) be explicitly marked `main-agent addition: <reason>` when you add a
-point the subagent did not raise. Silent divergence between subagent findings and
-your assembled artifacts is the #1 way a design or an RCA drifts back to your own
-guess about the codebase. If you cannot cite a subagent source for a point, you have
-not yet earned the right to assert it: re-dispatch with a narrower question, or ask
-the user.
+How a recorded depth may change (downgrades, a depth the request fixes) and how
+each confirm-gate artifact cites its subagent source are owned by
+`rules/analysis.md`, which feature.md §2.1 and bugfix.md §2.1 read before recording
+the depth.
 
 ## Rules
 
-- Skill body and all files in this directory are HOST-AGNOSTIC. Any tracker-specific recipe (URL format, fetch / create / link, commit-message suffix) belongs in `providers/<name>.md`, never in `feature.md` / `bugfix.md` / `shared.md` / `anti-patterns/`.
+- Skill body and all files in this directory are HOST-AGNOSTIC. Any tracker-specific recipe (URL format, fetch / create / link, commit-message suffix) belongs in `providers/<name>.md`, never in `feature.md` / `bugfix.md` / `shared.md` / `steps/` / `rules/` / `anti-patterns/`.
 - Subagents under `{toolkit-root}/agents/work-*.md` read this skill's files via `{toolkit-root}/skills/work/...` paths (where `{toolkit-root}` is the path Step 0 resolved). When moving files inside this skill, update the subagent path refs.
 - This skill declares no `tools`; the session's tool policy applies.
 - The workflow body never names a specific incident system (ICM / OpsGenie / etc.). Consumers wire one in via the optional `incident-source` registry field; the bugfix workflow loads that consumer-owned file when present.
@@ -145,7 +107,8 @@ the user.
 
 - [feature.md](./feature.md) — Feature workflow: Understand → Analyze & Design → [Review Confirm] → Estimate & Split.
 - [bugfix.md](./bugfix.md) — Bug workflow: Gather → RCA → [Confirm RCA] → Fix Design → [Confirm Fix].
-- [shared.md](./shared.md) — Feature Gating Decision → spec template → Implement dispatch → Test → PR.
+- [shared.md](./shared.md) — Feature Gating Decision → spec (template in `steps/spec-template.md`) → Implement dispatch; Test → PR in `steps/pr.md`.
+- `rules/analysis.md` — depth changes and subagent fidelity; read at feature.md / bugfix.md §2.1.
 - [closure-validation.md](./closure-validation.md) — post-implement closure validation: dispatch inputs, section-file reads, auto-bounce / surface-to-user gate, the bound on fix rounds.
 - [providers/_index.md](./providers/_index.md) — issue-tracker provider contract (8 ops + registry shape + incident-source plugin slot).
 - [anti-patterns/design.md](./anti-patterns/design.md) — design anti-patterns (DAP-01..08); subagent-loaded only, main agent never reads.

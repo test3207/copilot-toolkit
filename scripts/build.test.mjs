@@ -67,8 +67,11 @@ const expectedRuntime = `
 .github/skills/work/providers/_index.md
 .github/skills/work/providers/ado.md
 .github/skills/work/providers/github.md
+.github/skills/work/rules/analysis.md
 .github/skills/work/rules/terminal-safety.md
 .github/skills/work/shared.md
+.github/skills/work/steps/pr.md
+.github/skills/work/steps/spec-template.md
 LICENSE
 plugin.json
 scripts/add-submodule.mjs

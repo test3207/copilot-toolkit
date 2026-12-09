@@ -81,7 +81,7 @@ Write the body to a file under `tmp/work/<item-id>/` first (a spec is the file i
 
 ### `linkPR(itemId, prUrl)`
 
-GitHub auto-links by writing `Closes #<itemId>` (or `Refs #<itemId>` for non-closing link) in the PR body. The `gh pr create` call in `shared.md` PR step takes the body from `--body-file` — include the line in that file.
+GitHub auto-links by writing `Closes #<itemId>` (or `Refs #<itemId>` for non-closing link) in the PR body. The `gh pr create` call in the `steps/pr.md` PR step takes the body from `--body-file` — include the line in that file.
 
 `prDescriptionLink` below carries the literal text; provider does NOT need a separate API call.
 

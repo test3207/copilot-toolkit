@@ -34,8 +34,9 @@ Steps:
 | Standard | Symptom + repro but root cause not obvious from one read | `work-rca-tracer` |
 | Deep | Cross-layer / data-corruption / race condition / regression of unknown origin | `work-rca-tracer` **+** `work-impact-tracer` in parallel |
 
-When unsure, escalate one level. For a depth the request fixes, see SKILL.md,
-Classification is sticky.
+When unsure, escalate one level. Record the depth under the rules in
+[rules/analysis.md](./rules/analysis.md) (read it now; it covers a depth the request
+fixes).
 
 ### 2.2 MANDATORY tracer dispatch (Standard + Deep)
 
@@ -60,7 +61,7 @@ Pass to tracer:
 5. **Impact assessment** — affected users, severity, when introduced (if cheaply found)
 
 At Standard and Deep depth, each artifact above follows the subagent-fidelity rule in
-SKILL.md: cite the tracer section that supports it (a code-location-chain frame, a
+`rules/analysis.md`: cite the tracer section that supports it (a code-location-chain frame, a
 ranked hypothesis), or mark it `main-agent addition`.
 
 ### 2.4 RCA confirmation
@@ -88,7 +89,7 @@ before designing the fix.**
 <!-- include: work-publish-design-confirm.md -->
 
 At Standard and Deep depth, each artifact above follows the subagent-fidelity rule in
-SKILL.md, citing the impact-tracer return. The regression risk table (§3.1.3) is the
+`rules/analysis.md`, citing the impact-tracer return. The regression risk table (§3.1.3) is the
 most dangerous artifact to populate from memory — under context pressure the
 main agent systematically underestimates blast radius. If §3.2 has already
 dispatched the tracer, every regression-table row should cite a tracer row.
