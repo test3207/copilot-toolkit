@@ -81,7 +81,7 @@ https://{org}.visualstudio.com/{project}/_git/{repoNameForLinks}/pullrequest/{pr
 Substitution rules:
 
 - `{org}`, `{project}` — from registry; `{repoNameForLinks}`, `{prId}` — from `prInfo`. The workflow Step 5 substitutes these BEFORE passing the template to subagents.
-- `{path}` — repo-relative, MUST start with `/`. URL-encode spaces (`%20`) and `#`; slashes stay literal.
+- `{path}` — repo-relative, no leading `/`: the template already writes `path=/{path}`, the leading `/` ADO needs. URL-encode spaces (`%20`) and `#`; slashes stay literal.
 - `{startLine}` — 1-based.
 - `{endLine}` — 1-based. For a single-line ref, set `{endLine}` equal to `{startLine}`.
 - `type=2` — right (new) side of the diff. `lineStyle=plain` — avoid sticky column highlighting.

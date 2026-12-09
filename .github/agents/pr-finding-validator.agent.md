@@ -57,7 +57,7 @@ For each Medium+ action item: Kind `Design` runs Task 1D and then Task 3; every 
 
 Use the design section file (`15-design.md`) for the finding's anchor, cost and alternative. Then check, reading the worktree yourself:
 
-1. **Anchor** -- open the cited peer, mechanism or rule. Does it exist, and does it do or say what the finding claims?
+1. **Anchor** -- open the cited peer, mechanism or rule. Does it exist, and does it do or say what the finding claims? An anchor in inline code is a Design docs path relative to the workspace root: read it as given, not in the worktree.
 2. **Dominance** -- for a convention claim, count the peers that follow it and those that do not. A split, or a newer pattern the repo is moving to, does not support the finding.
 3. **Fit** -- can the alternative carry this PR's case (signature, layer, runtime or module boundary)?
 4. **Stated reason** -- does the PR description, a code comment or a linked issue give a reason for the approach? If that reason holds, the finding falls; if it does not, say why.

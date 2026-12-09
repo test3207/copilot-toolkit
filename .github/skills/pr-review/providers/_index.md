@@ -60,7 +60,7 @@ Optional sections (use when applicable):
 Each of the two templates (`fileLinkTemplate`, `repoFileLinkTemplate`) MUST:
 
 1. Be a single line.
-2. Contain `{path}` (repo-relative, leading `/` if the host requires it).
+2. Contain `{path}` (repo-relative, no leading `/`; a host that needs one writes it in the template, as ADO's `path=/{path}` does).
 3. Contain `{startLine}`.
 4. Either contain `{endLine}` OR document how to omit it for single-line refs.
 5. Resolve to an absolute URL when substituted.

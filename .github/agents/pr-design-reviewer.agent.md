@@ -97,7 +97,7 @@ Write to `pr-review/{repo}/{prId}/sections/15-design.md`:
 - **Check**: DSN-{NN} (or "sketch divergence")
 - **Severity**: {High / Medium / Low}
 - **Where**: [{path}#L{line}](<link>)
-- **Anchor**: [{path}#L{line}](<link>) -- {what the existing peer, mechanism or rule shows}
+- **Anchor**: {a link, or inline code for a Design docs path} -- {what the existing peer, mechanism or rule shows}
 - **Cost**: {the concrete cost of keeping the PR's approach}
 - **Alternative**: {the shape of the alternative and why it fits this case}
 - **Timing**: fix in this PR / follow-up -- {why}
