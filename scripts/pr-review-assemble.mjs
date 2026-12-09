@@ -183,18 +183,10 @@ if (command === 'lint') {
   if (!existsSync(file)) fail(1, `pr-comment.md not found: ${file} (build it first)`);
   const lines = readFileSync(file, 'utf8').split('\n');
 
-  // Check 1: any markdown link whose target is not an absolute URL / anchor is a workspace-relative
-  // path -- forbidden in the posted comment (it would 404 or leak a local path).
-  const relRe = /\]\((?!https?:|mailto:|#)/;
-  const relativeLinks = [];
-  lines.forEach((ln, i) => { if (relRe.test(ln)) relativeLinks.push({ line: i + 1, text: ln.trim() }); });
-
-  // Check 2: each provider forbiddenAutoLinkPatterns entry (regex that a host would auto-link), matched
-  // against the text a host would auto-link: not inside a Markdown link, a URL, an inline code span or
-  // a fenced code block. Those are the providers' safe replacements, and a file permalink embeds the
-  // head commit SHA, so matching whole lines fails every review that links a file.
+  // Both checks read only the text a host renders as Markdown: fenced code blocks and inline code
+  // spans show as literal code, so a link or an auto-link pattern inside them is not one.
   let fence = null;
-  const visible = lines.map((ln) => {
+  const outsideCode = lines.map((ln) => {
     if (fence) {
       // A closing fence is a run of the same character, at least as long, followed by blanks only.
       const closer = /^\s*(`{3,}|~{3,})\s*$/.exec(ln);
@@ -204,13 +196,24 @@ if (command === 'lint') {
     // A backtick fence's info string cannot hold a backtick, so ```x``` on one line is inline code.
     const opener = /^\s*(`{3,}(?=[^`]*$)|~{3,})/.exec(ln);
     if (opener) { fence = opener[1]; return ''; }
-    return ln
-      // A code span closes on a backtick run of the same length; shorter runs inside it are content.
-      .replace(/(?<!`)(`+)(?!`)[\s\S]*?(?<!`)\1(?!`)/g, ' ')
-      .replace(/!?\[[^\]]*\]\([^)\s]*(?:\s+"[^"]*")?\)/g, ' ')
-      .replace(/<(?:https?|mailto):[^>\s]*>/g, ' ')
-      .replace(/\bhttps?:\/\/[^\s)>\]]+/g, ' ');
+    // A code span closes on a backtick run of the same length; shorter runs inside it are content.
+    return ln.replace(/(?<!`)(`+)(?!`)[\s\S]*?(?<!`)\1(?!`)/g, ' ');
   });
+
+  // Check 1: any markdown link whose target is not an absolute URL / anchor is a workspace-relative
+  // path -- forbidden in the posted comment (it would 404 or leak a local path).
+  const relRe = /\]\((?!https?:|mailto:|#)/;
+  const relativeLinks = [];
+  outsideCode.forEach((ln, i) => { if (relRe.test(ln)) relativeLinks.push({ line: i + 1, text: lines[i].trim() }); });
+
+  // Check 2: each provider forbiddenAutoLinkPatterns entry (regex that a host would auto-link), matched
+  // against the text a host would auto-link: also not inside a Markdown link or a URL. Those are the
+  // providers' safe replacements, and a file permalink embeds the head commit SHA, so matching whole
+  // lines fails every review that links a file.
+  const visible = outsideCode.map((ln) => ln
+    .replace(/!?\[[^\]]*\]\([^)\s]*(?:\s+"[^"]*")?\)/g, ' ')
+    .replace(/<(?:https?|mailto):[^>\s]*>/g, ' ')
+    .replace(/\bhttps?:\/\/[^\s)>\]]+/g, ' '));
   const autoLinks = [];
   const patternsPath = arg('--patterns', '');
   if (patternsPath) {

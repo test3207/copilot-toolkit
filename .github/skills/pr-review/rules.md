@@ -6,7 +6,7 @@ Quick reference for PR review criteria, code smells, how to read agent instructi
 
 | Item | Rule | Action if Violated |
 | ---- | ---- | ------------------ |
-| PR Size | < 200 lines (excluding comments) | Recommend group/face-to-face review |
+| PR Size | No generic limit: the review reports files, insertions and deletions as a fact | Recommend a split only when the repo's own PR template or coding standards set a limit the PR exceeds; otherwise the Single Responsibility row decides |
 | PR Title | Clear, concise, describes the change | Request title update |
 | PR Type | Feature / Bug Fix / Refactor / Build / Docs / Test / Other | Request type selection |
 | Single Responsibility | One PR does one thing | Request PR split |
@@ -157,7 +157,7 @@ Moved to the TypeScript/React language pack — see [anti-patterns/lang/typescri
 ## Review Checklist (Before Approving)
 
 ```markdown
-- [ ] PR size appropriate (< 200 lines or group review scheduled)
+- [ ] PR does one thing, and stays within any size limit the repo's own PR template or coding standards set
 - [ ] No high-severity code smells
 - [ ] All corner cases addressed or acknowledged
 - [ ] Error handling present for async operations

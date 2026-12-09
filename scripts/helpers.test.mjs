@@ -1248,3 +1248,45 @@ test('pr-review-worktree resolve-paths reads reviewed-repo entries from the work
   assert.equal(invalid.status, 1);
   assert.match(invalid.stderr, /--entries must be a JSON array of strings/);
 });
+
+test('pr-review-assemble lint flags relative links only outside inline code and fenced code blocks', (context) => {
+  const workspace = fs.mkdtempSync(path.join(os.tmpdir(), 'pr-review-rel-'));
+  context.after(() => fs.rmSync(workspace, { recursive: true, force: true }));
+  const out = path.join(workspace, 'pr-review', 'r', '1');
+  fs.mkdirSync(out, { recursive: true });
+  const lint = (text) => {
+    fs.writeFileSync(path.join(out, 'pr-comment.md'), text.join('\n'));
+    const result = run('pr-review-assemble.mjs', ['lint', '--repo', 'r', '--pr-id', '1'], workspace);
+    return { status: result.status, report: JSON.parse(result.stdout) };
+  };
+  const inCode = [
+    'Reworded by hand before: `[text](path)` and ``[b](b.md) with a ` inside``.',
+    '```md',
+    '[c](c.md) in a backtick fence',
+    '```',
+    '~~~',
+    '[d](d.md) in a tilde fence',
+    '~~~',
+    '````',
+    '```',
+    '[e](e.md) still in the fence: a shorter run does not close it',
+    '````',
+    'Absolute targets pass: [f](https://example.com/f), [g](#g) and [h](mailto:h@example.com).',
+  ];
+  assert.deepEqual(lint(inCode), { status: 0, report: { clean: true, relativeLinks: [], autoLinks: [] } });
+
+  const { status, report } = lint([
+    ...inCode,
+    'A link after a span is real: `x` [i](scripts/i.mjs)',
+    'A lone backtick ` is literal text, so [j](j.md) renders as a link.',
+    '  [`code` as link text](k.md) is a link too.',
+    '```',
+    '[l](l.md) in a fence that never closes',
+  ]);
+  assert.equal(status, 3);
+  assert.deepEqual(report.relativeLinks, [
+    { line: 13, text: 'A link after a span is real: `x` [i](scripts/i.mjs)' },
+    { line: 14, text: 'A lone backtick ` is literal text, so [j](j.md) renders as a link.' },
+    { line: 15, text: '[`code` as link text](k.md) is a link too.' },
+  ]);
+});
