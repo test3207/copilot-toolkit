@@ -115,13 +115,10 @@ Otherwise the finding is non-blocking (Approve / Approve with Comments per
 | `upgraded` | recompute Severity / Kind at the higher level the validator sets; drop a reviewer's `[needs-confirm]` |
 | `theoretical` | keep Severity / Kind; drop a reviewer's `[needs-confirm]`; note "triggerable only via unusual input" in the description |
 | `refuted` | drop from Action Items, or demote to `[Nit]` without `[needs-confirm]`; state the resolving fact |
-| `unverifiable` | add (or keep) Confidence `[needs-confirm]`; keep Severity / Kind unless the validator also raises them. A finding that is also theoretical takes this verdict and carries the theoretical note too. |
+| `unverifiable` | add (or keep) Confidence `[needs-confirm]`; keep Severity / Kind unless the validator raised them; add the "triggerable only via unusual input" note when the verdict line carries it |
 
-Only `unverifiable` keeps `[needs-confirm]`: while a deciding precondition is
-still class ii the validator's verdict is `unverifiable` (with any Severity /
-Kind raise beside it), so every other verdict means the precondition was
-settled. The validator lists every tag change, a `[needs-confirm]` it adds or
-drops included, under its `Tag changes`.
+How the validator picks the verdict is its own Task 3. The main agent applies
+the validator's `Tag changes` list, which carries every tag change above.
 
 ## Rendering rules
 

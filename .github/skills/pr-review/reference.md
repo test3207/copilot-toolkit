@@ -41,7 +41,7 @@ Write to `pr-review/{repo}/{prId}/sections/05-tldr.md`:
 
 {count} items for author response (tags per tags.md — Severity -> Kind -> Confidence):
 
-- [ ] **[High]** **[Bug]** [file.ts#L42](<fileLinkTemplate with {path}/{startLine}/{endLine} substituted>) -- Description.
+- [ ] **[High]** **[Bug]** [file.ts#L42](<the summary's link: fileLinkTemplate, or repoFileLinkTemplate for a file the PR does not change>) -- Description.
 - [ ] **[Medium]** **[Design]** [file.ts#L60](<fileLinkTemplate ...>) -- Divergence, its anchor, and its cost.
 - [ ] **[Medium]** [file.ts#L88](<fileLinkTemplate ...>) -- Description.
 - [ ] **[Low]** **[Style]** [file.ts#L15](<fileLinkTemplate ...>) -- Description.

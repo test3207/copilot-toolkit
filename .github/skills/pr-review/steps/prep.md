@@ -70,7 +70,7 @@ Step 3's script already computed and persisted the change set -- no extra `git` 
 
 **Context budget signal**: If `worktreeInfo.changedFiles` > 30 OR diff lines > 800, set `contextPressure = high`. Step 8 uses it for the Coverage Note; it does not change Step 7.
 
-## Step 5: Create section dir + header + metadata + build fileLinkTemplate
+## Step 5: Create section dir + header + metadata + build the link templates
 
 ```sh
 node "{toolkit-root}/scripts/pr-review-assemble.mjs" init --repo {repo} --pr-id {prId}

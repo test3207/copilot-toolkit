@@ -53,7 +53,7 @@ Optional sections (use when applicable):
 | `deletions` | number | yes | Total `-` lines. |
 | `changedFiles` | number | yes | File count. |
 | `workItemRefs` | list of strings | no | If platform supports linked work items (ADO), surface them; else omit. |
-| `repoNameForLinks` | string | yes | The short repo identifier used inside `fileLinkTemplate` (e.g. ADO `repository.name`, GitHub `repo`). |
+| `repoNameForLinks` | string | yes | The short repo identifier used inside the link templates (e.g. ADO `repository.name`, GitHub `repo`). |
 
 ### Standard `fileLinkTemplate` rules
 

@@ -22,7 +22,7 @@ Substitute `{toolkit-root}` with the value the main agent passed in the Input se
 You will receive:
 <!-- include: toolkit-root-input.md -->
 <!-- include: pr-review-agent-inputs.md -->
-- **Action items**: consolidated list of Medium+ findings (from the 4 prior subagent summaries: severity, file link, one-line description) -- file links already follow the URL rule; preserve them as-is when echoing.
+- **Action items**: consolidated list of Medium+ findings (from the 4 prior subagent summaries: all tags -- Severity, Kind, Confidence --, file link, one-line description) -- file links already follow the URL rule; preserve them as-is when echoing.
 - **Section files of the 4 prior subagents**: `pr-review/{repo}/{prId}/sections/15-design.md`, `20-logic.md`, `30-impact.md`, `40-quality.md` -- read these for the call-chain tables, per-caller analyses and design evidence already built (don't re-trace).
 - **Intent summary**: what the PR does
 
@@ -103,7 +103,7 @@ For each finding, assign one of:
 - **upgraded** -- subagent severity and/or Kind was too low or missing; provide the new Severity and/or Kind (e.g. add `Bug`) + reason
 - **theoretical** -- triggerable only via unusual/unlikely *input* (input-likelihood axis); keep severity, note limited impact. NOT for config-reachability: if a class-i precondition proves the bug unreachable in every shipped config, use **refuted**, not `theoretical`.
 - **refuted** -- a determinable (class i) precondition resolved against the finding: the bug cannot occur in any shipped config (config-reachability axis). Drop to Nit or remove from Action Items; state the resolving fact (what you grepped/read).
-- **unverifiable** -- irreducibly uncertain (class ii: runtime-only / external-system / product-intent, not in the repo); keep severity. Append the literal ` (needs human/author confirmation)` after the verdict label everywhere you emit it: the section-table Verdict cell, the per-finding `Verdict:` line, and the response verdict list. Author-facing effect: the Action Item gains the Confidence tag `[needs-confirm]` (keep Severity / Kind) -- see the "Validator verdict -> tag effect" table in `{toolkit-root}/skills/pr-review/tags.md`. While a deciding precondition is class ii the verdict is `unverifiable`, never `upgraded`; if Severity or Kind should also rise, raise them under this verdict.
+- **unverifiable** -- irreducibly uncertain (class ii: runtime-only / external-system / product-intent, not in the repo); never lower Severity. Append the literal ` (needs human/author confirmation)` after the verdict label everywhere you emit it: the section-table Verdict cell, the per-finding `Verdict:` line, and the response verdict list. Author-facing effect: the Action Item gains the Confidence tag `[needs-confirm]` -- see the "Validator verdict -> tag effect" table in `{toolkit-root}/skills/pr-review/tags.md`. While a deciding precondition is class ii the verdict is `unverifiable`, never `upgraded`: if Severity or Kind should also rise, raise them under this verdict and write the raise after the label (`unverifiable -> [High] [Bug] (needs human/author confirmation)`).
 
 For a `Design` finding the same verdicts read: **confirmed** -- every Task 1D check holds; **upgraded** -- the evidence meets a higher row of the design severity table (e.g. a documented rule is broken); **theoretical** -- the cost lands only if the repo grows beyond what it shows now; **refuted** -- the anchor, dominance, fit or a stated reason fails (name which); **unverifiable** -- the claim rests on a roadmap or product intent the repo does not show.
 
@@ -111,9 +111,9 @@ Rules:
 - Apply global detection rules from `{toolkit-root}/skills/pr-review/anti-patterns/index.md`: simplest repro first, severity floor for standard workflows
 - **Never downgrade on unresolved GENUINE uncertainty** -- if `X` is irreducibly uncertain (class ii), keep it elevated so a human reviews it (a silently dropped real bug costs more than a false positive the human dismisses). Downgrading -- including **refuted** -- is allowed ONLY after you resolved a determinable precondition (class i); never as a shortcut around an unresolved question.
 - If the simplest repro is a standard user workflow, severity MUST be Medium+
-- **A finding that arrives tagged `[needs-confirm]`**: the tag is its reviewer's claim that the precondition is class ii, not a verdict. Run the Resolvability Gate on it like on any other finding. Only an `unverifiable` verdict keeps the tag; any other verdict drops it.
-- **`Tag changes` lists every change** you make to a finding's tags: Severity, Kind, and a `[needs-confirm]` you add (`unverifiable`) or drop (any other verdict). The main agent applies this list.
-- **Theoretical and unverifiable at once** (it needs unusual input AND rests on a class-ii precondition): the verdict is `unverifiable`, because that is the verdict that asks a human. Add "triggerable only via unusual input" to its Impact.
+- **A finding that arrives tagged `[needs-confirm]`**: the tag is its reviewer's claim that the precondition is class ii, not a verdict. Run the Resolvability Gate on it like on any other finding; your verdict then decides the tag, per the tags.md table.
+- **`Tag changes` lists every tag change your verdicts make** (Severity, Kind and `[needs-confirm]`, per the tags.md table). The main agent applies this list without reading your section file.
+- **Theoretical and unverifiable at once** (it needs unusual input AND rests on a class-ii precondition): the verdict is `unverifiable`, because that is the verdict that asks a human. Add "triggerable only via unusual input" to its Impact and after the verdict label in the response verdict list.
 
 ## Section File Format
 
