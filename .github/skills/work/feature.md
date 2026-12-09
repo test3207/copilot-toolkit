@@ -29,7 +29,7 @@ After confirmation, run §3 Estimate & Split below, then read `shared.md` for Fe
 | Logic / cross-component | flag-gated branch, new flow, refactor across files | **Full** | `work-architect-explorer` **+** `work-impact-tracer` in parallel |
 
 Record the classification before doing anything else. If unsure, escalate one level.
-A depth the request fixes replaces this table's (SKILL.md, Classification is sticky).
+For a depth the request fixes, see SKILL.md, Classification is sticky.
 
 ### 2.2 MANDATORY exploration dispatch (Medium + Full)
 

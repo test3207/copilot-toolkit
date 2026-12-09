@@ -104,7 +104,8 @@ be silently downgraded to skip the corresponding subagent dispatch:
   require permission — escalate without asking. Past a depth the request fixes,
   name the reason (next bullet).
 - **A depth the request fixes** (the user, or a caller that started this run, says
-  for example "at Medium") is the recorded depth, whatever §2.1 gives: an outside
+  for example "at Medium"; Medium and Standard, Full and Deep are the same level in
+  the two tables) is the recorded depth, whatever §2.1 gives: an outside
   instruction overrides the table, in either direction, except that it cannot make
   Light a change §2.1 rates above Light (Light skips the spec, the implementer and
   closure validation; that stays a downgrade under the rule above). Where the two

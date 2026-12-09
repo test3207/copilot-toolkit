@@ -168,8 +168,12 @@ user-impacting error scenarios + edge cases identified in design phase.
 The spec's **Main-agent test run** proves the tree you commit, so run it after the
 last implementer round, once closure validation leaves no fix round to start. A
 fix round after a run makes that run stale, however small its change: run it again
-before the PR step. If it fails, STOP and Surface to user with the first 30 lines; a
-re-dispatch the user asks for to fix it is a fix round ([closure-validation.md](./closure-validation.md)).
+before the PR step. If it fails, STOP and Surface to user with the failing tests and
+the runner's summary. A re-dispatch the user asks for to fix it is a fix round
+([closure-validation.md](./closure-validation.md)). A failure the user accepts (for
+example, one that also fails on the target branch) stands as the last run of that
+tree, and the PR description lists it; when the user authorized the run to continue
+without questions, accept it and list it, as the fix-round cap does.
 
 ---
 
@@ -183,8 +187,8 @@ After user acknowledges the implementation summary:
   something does, do not run it: tell the user the runtime still holds the old
   build. If the build fails (non-zero exit), STOP and Surface to user with the
   first 30 lines.
-- IF the spec names a **Main-agent test run** and its last passing run is not on
-  the tree you are about to stage, run it now (Test above).
+- IF the spec names a **Main-agent test run** and its last run on the tree you are
+  about to stage neither passed nor was accepted, run it now (Test above).
 - Generate commit message: when the registry entry states a commit convention (a
   field or prose, for example `<tool>: <imperative>`), the subject follows it;
   otherwise `<type>: <description>` with type feat, fix, refactor, docs, test or
