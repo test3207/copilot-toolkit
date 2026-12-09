@@ -1408,7 +1408,7 @@ test('lint-links and pr-review-assemble lint find the same links outside code, f
   }
 });
 
-test('scanMarkdown gives each fenced line its opening fence and each prose block its line range', async () => {
+test('scanMarkdown gives each fenced line its opening fence, each fence its lines and info string, and each prose block its line range', async () => {
   const { scanMarkdown } = await import('./markdown-code.mjs');
   assert.deepEqual(scanMarkdown([
     'A span `a',
@@ -1422,9 +1422,175 @@ test('scanMarkdown gives each fenced line its opening fence and each prose block
     prose: ['A span   ', '   wraps, \\`c` is literal.', '<!-- a comment `x -->', '', '', '', ''],
     fenceStart: [-1, -1, -1, 3, 3, 5, 5],
     blocks: [{ first: 0, last: 1 }, { first: 2, last: 2 }],
+    fences: [{ start: 3, last: 4, info: 'js', closed: false }, { start: 5, last: 6, info: '', closed: false }],
   });
   // A quote takes in a lazy line and ends at a lone >; <pre> holds its blank line and ends at </pre>.
   const quotesAndHtml = scanMarkdown(['> a `x', 'lazy` b', '', '> c `y', '>', '> d` e', '<pre>', '', '`z', '</pre>', 'f`']);
   assert.deepEqual(quotesAndHtml.blocks, [{ first: 0, last: 1 }, { first: 3, last: 3 }, { first: 5, last: 5 }, { first: 6, last: 9 }, { first: 10, last: 10 }]);
   assert.deepEqual(quotesAndHtml.prose.slice(0, 6), ['> a   ', '      b', '', '> c `y', '>', '> d` e']);
+  // A fence closes at a run of its own character at least as long; info is the raw rest of the opening line, trimmed.
+  assert.deepEqual(scanMarkdown([
+    '~~~bash',
+    'echo a',
+    '~~~',
+    '````markdown',
+    '```sh',
+    'echo b',
+    '```',
+    '````',
+    '```bash title=x\r',
+    'echo c\r',
+    '```\r',
+    '- ```pwsh',
+    '  Write-Output d',
+    '',
+    'after the item',
+    '```sh',
+    'echo e',
+  ]).fences, [
+    { start: 0, last: 2, info: 'bash', closed: true },
+    { start: 3, last: 7, info: 'markdown', closed: true },
+    { start: 8, last: 10, info: 'bash title=x', closed: true },
+    { start: 11, last: 13, info: 'pwsh', closed: false },
+    { start: 15, last: 16, info: 'sh', closed: false },
+  ]);
+});
+
+test('lint-recipes reads shell fences with markdown-code.mjs', (context) => {
+  const workspace = fs.mkdtempSync(path.join(os.tmpdir(), 'toolkit-lint-recipes-'));
+  context.after(() => fs.rmSync(workspace, { recursive: true, force: true }));
+  const lines = [
+    '# Recipe',
+    '',
+    '```bash',
+    'git --no-pager status',
+    '```',
+    '',
+    '```bash',
+    'git --no-pager log | head',
+    '```',
+    '',
+    '```pwsh',
+    'Write-Output one `',
+    '  two',
+    '```',
+    '',
+    '~~~bash',
+    'echo one',
+    'echo two',
+    '~~~',
+    '',
+    '~~~pwsh',
+    'Write-Output one',
+    '```',
+    'Write-Output two',
+    '~~~',
+    '',
+    '````markdown',
+    '```sh',
+    'echo one',
+    'echo two',
+    '```',
+    '````',
+    '```pwsh',
+    'Write-Output one',
+    'Write-Output two',
+    '```',
+    '',
+    '```text',
+    '```sh',
+    'echo one',
+    'echo two',
+    '```',
+    '',
+    '- ```pwsh',
+    '  Write-Output one',
+    '  Write-Output two',
+    '  ```',
+    '1. ```bash',
+    '   echo one',
+    '   echo two',
+    '   ```',
+    '',
+    '- ```bash',
+    '  echo one',
+    '  echo two',
+    '',
+    'echo three ends the item and its fence',
+    '',
+    '<!-- lint-recipes: allow test -->',
+    '```bash',
+    'echo one',
+    'echo two',
+    '```',
+    '<!-- lint-recipes: allow test -->',
+    '- ```pwsh',
+    '  Write-Output one',
+    '  Write-Output two',
+    '  ```',
+    '<!-- lint-recipes: allow test -->',
+    '',
+    '```bash',
+    'echo one',
+    'echo two',
+    '```',
+    '',
+    '```bash title=x',
+    'echo one',
+    'echo two',
+    '```',
+    '',
+    '```PowerShell',
+    'Write-Output one',
+    'Write-Output two',
+    '```',
+    '',
+    '```',
+    'echo one',
+    'echo two',
+    '```',
+    '',
+    '<!--',
+    '```bash',
+    'echo one',
+    'echo two',
+    '```',
+    '-->',
+    '',
+    '> ```bash',
+    '> echo one',
+    '> echo two',
+    '> ```',
+    '',
+    '```sh',
+    'echo one',
+    'echo two',
+  ];
+  const github = path.join(workspace, '.github');
+  const recipe = path.join(github, 'recipe.md');
+  fs.mkdirSync(github);
+  for (const eol of ['\n', '\r\n']) {
+    fs.writeFileSync(recipe, lines.join(eol));
+    const result = run('lint-recipes.mjs', [github]);
+    assert.equal(result.status, 1, result.stdout + result.stderr);
+    const flagged = new Map(result.stdout.trim().split(/\r?\n/).map((out) => {
+      assert.ok(out.startsWith(`${recipe}:`), out);
+      const [, line, reason] = /^:(\d+): (.+?) -- /.exec(out.slice(recipe.length));
+      return [Number(line), reason];
+    }));
+    assert.deepEqual([...flagged.keys()], [7, 16, 21, 33, 44, 48, 53, 71, 76, 81, 103]);
+    // The fence its list item ended holds only its own lines.
+    assert.equal(flagged.get(53), 'multi-step inline shell (2 statements)');
+  }
+
+  const clean = path.join(workspace, 'clean', '.github');
+  fs.mkdirSync(clean, { recursive: true });
+  fs.writeFileSync(path.join(clean, 'recipe.md'), ['```bash', 'git --no-pager status', '```', '', '<!-- lint-recipes: allow test -->', '~~~pwsh', 'Write-Output one', 'Write-Output two', '~~~', ''].join('\n'));
+  const cleanRun = run('lint-recipes.mjs', [clean]);
+  assert.equal(cleanRun.status, 0, cleanRun.stdout + cleanRun.stderr);
+  assert.equal(cleanRun.stdout, '');
+
+  const missing = run('lint-recipes.mjs', [path.join(workspace, 'missing')]);
+  assert.equal(missing.status, 2);
+  assert.match(missing.stderr, /path not found/);
 });
