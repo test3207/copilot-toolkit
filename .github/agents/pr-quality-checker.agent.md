@@ -137,7 +137,7 @@ Return ONLY this:
 
 Section file: pr-review/{repo}/{prId}/sections/40-quality.md
 
-Smell counts: High=0 Medium=2 Low=1 Nit=0 (internal axis-1 smell-tier metric — not Action-Item tags; see tags.md)
+Smell counts: High=0 Medium=2 Low=1 Nit=0 (internal severity counts of the findings below — not Action-Item tags; see tags.md)
 Completeness: ok / incomplete -- {one-line if incomplete}
 DRY: ok / consolidate -- {one-line if consolidate}
 Findings (every severity, Low and Nit included; every link follows the File Reference URL Rule above):
