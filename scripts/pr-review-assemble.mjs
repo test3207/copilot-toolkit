@@ -82,8 +82,8 @@ function parseVerdict(tldr) {
 
 // Blank each inline code span in text, keeping newlines. A backtick run opens a span unless a backslash
 // escapes it, and the span closes at the next run of the same length; a run with no closer is literal.
-// scripts/lint-links.mjs reads code spans and paragraphs the same way (codeSpan, blockStart): keep the
-// two in step.
+// scripts/lint-links.mjs has its own, simpler reading of fences, code spans and paragraphs (codeSpan,
+// blockStart): a Markdown fix to one may be due in the other.
 function blankCodeSpans(text) {
   let out = '';
   let i = 0;
@@ -235,8 +235,9 @@ if (command === 'lint') {
       if (closer && closer[1][0] === fence[0] && closer[1].length >= fence.length) fence = null;
       return '';
     }
-    // A backtick fence's info string cannot hold a backtick, so ```x``` on one line is inline code.
-    const opener = /^\s*(`{3,}(?=[^`]*$)|~{3,})/.exec(ln);
+    // A fence may open on a list item's first line (- ```js). A backtick fence's info string cannot
+    // hold a backtick, so ```x``` on one line is inline code.
+    const opener = /^\s*(?:(?:[-*+]|\d+[.)])\s+)?(`{3,}(?=[^`]*$)|~{3,})/.exec(ln);
     if (opener) { fence = opener[1]; return ''; }
     return ln;
   }));

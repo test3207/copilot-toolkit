@@ -1302,11 +1302,15 @@ test('pr-review-assemble lint flags relative links only outside inline code and 
     '',
     'Prose with a lone `',
     '> [u](u.md) in a quote `',
+    '1. ```bash',
+    '   [z](z.md) in a fence opened on a list item',
+    '   ```',
+    '[v](v.md) after that fence is prose',
     '```',
     '[l](l.md) in a fence that never closes',
   ]);
   assert.equal(status, 3);
-  assert.deepEqual(report.relativeLinks.map(({ line }) => line), [17, 19, 21, 22, 24, 26, 27, 30, 32, 35]);
+  assert.deepEqual(report.relativeLinks.map(({ line }) => line), [17, 19, 21, 22, 24, 26, 27, 30, 32, 35, 39]);
   assert.equal(report.relativeLinks[3].text, 'Escaped backticks are literal: \\`[m](m.md)\\`.');
 
   // The auto-link check reads the same code-free text.
