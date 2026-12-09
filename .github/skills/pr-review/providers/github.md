@@ -50,12 +50,13 @@ Each op below documents a `gh` recipe and a REST recipe. `cli` runs `gh`; `rest`
 | `additions` / `deletions` / `changedFiles` | direct fields. |
 | `workItemRefs` | `closingIssuesReferences[*]` (issues linked via "Fixes #N" in description) — surface as `{owner}/{repo}#{number}` strings. |
 | `repoNameForLinks` | `{owner}/{repo}` (used inside the link templates). |
+| `prRef` | `{owner}/{repo}#{number}`: the qualified form, which the `#N` auto-link gate allows. |
 
 ## getThreads
 
 GitHub PRs have three comment surfaces — the script fetches ALL of them into one file:
 
-`node "{toolkit-root}/scripts/github-rest.mjs" get-threads --owner {github-owner} --repo {github-repo} --pr-id {prId} --out pr-review/{repo}/{prId}/raw-threads.json` (add `--host {github-host}` for GHES) → `{ issueComments: [...], reviewComments: [...], reviews: [...] }`. `issueComments` = general PR conversation ("Add a comment"); `reviewComments` = file-anchored ("Review changes"); `reviews` = each submitted review with its summary `body` and `state` (an empty body is a bare approval or a container for file-anchored comments). getPrInfo's `get-pr` keeps only each review's author and state, so this is the only place review summaries are read, and clean mode skips it.
+`node "{toolkit-root}/scripts/github-rest.mjs" get-threads --owner {github-owner} --repo {github-repo} --pr-id {prId} --out pr-review/{repo}/{prId}/raw-threads.json --digest pr-review/{repo}/{prId}/threads-digest.md` (add `--host {github-host}` for GHES) → `{ issueComments: [...], reviewComments: [...], reviews: [...] }`, and the Markdown digest Step 2 reads: reviews, file-comment threads (replies under their first comment) and conversation comments, each with its author. `issueComments` = general PR conversation ("Add a comment"); `reviewComments` = file-anchored ("Review changes"); `reviews` = each submitted review with its summary `body` and `state` (an empty body is a bare approval or a container for file-anchored comments). getPrInfo's `get-pr` keeps only each review's author and state, so this is the only place review summaries are read, and clean mode skips it.
 
 ### Filtering
 
@@ -128,10 +129,10 @@ GitHub auto-links several bare patterns in posted comments. Subagents must avoid
 
 | Pattern (regex) | Auto-links to | Safe replacement |
 | --- | --- | --- |
-| `(?<!\w)#\d+` | Issue or PR with that number in the same repo | `[N]` for cross-finding refs; `Finding 5` (no `#`) for prose; `{owner}/{repo}#N` for intentional cross-repo issue refs (already an absolute auto-link target — fine); `GH-1234` for plain text mentions |
+| `(?<!\w)#\d+` | Issue or PR with that number in the same repo | `[N]` for cross-finding refs; `Finding 5` (no `#`) for prose; `{owner}/{repo}#N` for intentional cross-repo issue refs (already an absolute auto-link target — fine); `PR 1234` or `issue 1234` (no `#`) for plain text mentions |
 | `@[A-Za-z0-9-]+` | User or team mention (sends a notification) | `@<user>` only when an actual at-mention is intended; otherwise write the name without `@`, or escape as `\@user` |
 | `\b[0-9a-f]{7,40}\b` (bare hex) | Commit in the same repo | Wrap in a Markdown link `[abc1234](https://github.com/.../commit/abc1234567)` or quote as inline code `` `abc1234` `` |
-| `GH-\d+` | Issue/PR (alt syntax for `#N`) | Use sparingly; same rule as `#N`. |
+| `GH-\d+` | Issue/PR (alt syntax for `#N`) | The replacements for `#N`; a plain text mention is `PR 1234` or `issue 1234`. |
 
 Patterns NOT matched by `(?<!\w)#\d+` (safe):
 

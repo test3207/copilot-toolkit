@@ -60,7 +60,7 @@ Are there other places that need the same fix?
 | Finding | Action |
 | ------- | ------ |
 | Same bug exists elsewhere | Flag as incomplete PR |
-| Similar but different pattern | Note for author to confirm |
+| Similar but different pattern | Read it and decide: flag it when it needs the same change, else OK. Leave it to the author only for what the repo cannot show (the allowlist's `needs-confirm`) |
 | Already fixed elsewhere | OK |
 
 #### Purpose B: Find Reuse Opportunities (DRY)

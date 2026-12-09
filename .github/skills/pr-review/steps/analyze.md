@@ -66,10 +66,10 @@ _Why unconditional_:
 
 **Shared subagent prompt template** (fill placeholders per subagent). It carries values only, plus the optional `Run context` line: each agent file says how to use them (link rules, search scope, output paths). Write no other prose into the prompt.
 
-`Run context` holds facts about this run that the other lines cannot carry and that change how a finding reads, in at most three short sentences: a Step 1 override (the PR is already merged or closed), earlier review feedback from Step 2 that the author has already fixed or answered (named briefly), or clean mode (earlier comments were not read). Facts only, never instructions: an agent's tasks, rules and output contract come from its agent file. Omit the line when there is nothing to say.
+`Run context` holds facts about this run that the other lines cannot carry and that change how a finding reads, as one short paragraph on its one line: a Step 1 override (the PR is already merged or closed), the earlier review feedback from Step 2 that the author has already fixed or answered (a few words per point, every round in one list, leaving out what no reviewer would raise again), or clean mode (earlier comments were not read). Facts only, never instructions: an agent's tasks, rules and output contract come from its agent file. Omit the line when there is nothing to say.
 
 ```text
-You are {agentName}. Analyze PR !{prId} for {role}.
+You are {agentName}. Analyze PR {prRef} for {role}.
 
 toolkit-root: {toolkit-root from Step 0}
 prId: {prId}
@@ -102,8 +102,8 @@ Each subagent returns a compact summary message; collect the four. A spilled res
 
 ### 7e: pr-finding-validator (conditional)
 
-1. From the 4 summaries, extract Medium+ findings (severity tag >= Medium) (Severity dimension only — High/Medium in, Low/Nit out; Kind such as Bug does not change this threshold. See [tags.md](../tags.md).)
+1. In the 4 summaries, first drop a `Design` tag from any 7a-7c finding ([tags.md](../tags.md)). Then extract Medium+ findings (severity tag >= Medium) (Severity dimension only — High/Medium in, Low/Nit out; Kind such as Bug does not change this threshold. See [tags.md](../tags.md).)
 2. IF none: skip to Step 8
 3. Dispatch **pr-finding-validator** with: `toolkit-root` + `repo` + `prId` from main agent (so it can locate `pr-review/{repo}/{prId}/sections/`), the Medium+ findings list (each with all its tags -- Severity, Kind, Confidence -- and its original URL link), intent summary, `fileLinkTemplate + repoFileLinkTemplate + forbiddenAutoLinkPatterns` from Step 5, paths to `15-design.md` / `20-logic.md` / `30-impact.md` / `40-quality.md`, the absolute worktree path from Step 3 (forward `worktreeInfo.worktree` verbatim, do NOT reconstruct from `{repo}/{prId}`: the leaf name is unique per run), the search glob from Step 3 (forward `worktreeInfo.searchGlob` verbatim, do NOT reconstruct), and the diff-file path `pr-review/{repo}/{prId}/diff.txt` (the form the Step 7 template uses), plus the `Run context` line when Step 7 sent one
 4. Validator writes `50-validation.md`; returns per-finding verdicts
-5. Apply verdicts to the in-context summaries per the validator's output (its verdict list and its `Tag changes` list) -- the `pr-finding-validator` agent's Task 3 (Verdict) owns the semantics: upgrade where it upgraded; apply **refuted** downgrades where it resolved a determinable precondition (class i); keep genuinely-uncertain findings (class ii) elevated. Do NOT redefine verdict semantics in this dispatch.
+5. Apply verdicts to the in-context summaries per the validator's output (its verdict list, its `Tag changes` list, and its `Corrections` list, whose link and text replace the finding's link and one-line description; apart from the notes the tags.md table adds, change no finding's text by any other route) -- the `pr-finding-validator` agent's Task 3 (Verdict) owns the semantics: upgrade where it upgraded; apply **refuted** downgrades where it resolved a determinable precondition (class i); keep genuinely-uncertain findings (class ii) elevated. Do NOT redefine verdict semantics in this dispatch.

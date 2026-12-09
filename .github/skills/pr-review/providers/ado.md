@@ -53,6 +53,7 @@ An authenticated `az` is **required** for ADO review. Workflow Step 0 runs the p
 | `additions` / `deletions` / `changedFiles` | NOT returned in the PR payload — take them from Step 3's `worktreeInfo` (`additions` / `deletions` / `changedFiles`), which `scripts/pr-review-worktree.mjs setup` computes from the fetched refs. Since getPrInfo (Step 1) runs before the worktree (Step 3), leave these `0` at Step 1 and fill them in from `worktreeInfo` before the Step 5 header. |
 | `workItemRefs` | `workItemRefs[*].id` (only when `includeWorkItemRefs=true`) |
 | `repoNameForLinks` | `repository.name` — the short name, NOT the GUID. The ADO web UI URL requires the name. |
+| `prRef` | `!{pullRequestId}`, ADO's PR mention. |
 
 ### Status check pitfall
 
@@ -60,7 +61,7 @@ Do NOT use `lastMergeCommit` to determine merge status — it is ADO's merge-pre
 
 ## getThreads
 
-`node "{toolkit-root}/scripts/ado-rest.mjs" get-threads --org {org} --project {project} --repo-guid {repo-guid} --pr-id {prId} --out pr-review/{repo}/{prId}/raw-threads.json` — saves the thread array (already unwrapped from `.value`).
+`node "{toolkit-root}/scripts/ado-rest.mjs" get-threads --org {org} --project {project} --repo-guid {repo-guid} --pr-id {prId} --out pr-review/{repo}/{prId}/raw-threads.json --digest pr-review/{repo}/{prId}/threads-digest.md` — saves the thread array (already unwrapped from `.value`) and the Markdown digest Step 2 reads: one entry per thread with its file, line and status, and its comments without the `system` ones, each with its author's name and id (the id is what `bot-identity-ids` lists).
 
 ### Filtering
 

@@ -2,7 +2,8 @@
 //
 // Three gates read code here: pr-review-assemble.mjs lint (Step 9.1b) and lint-links.mjs skip it when
 // they look for links, and lint-recipes.mjs checks the shell fences. A fix to how fences, code spans or
-// blocks are read lands in all three gates at once.
+// blocks are read lands in all three gates at once. The digest of earlier PR comments (rest-common.mjs,
+// pr-review Step 2) also keeps the code it finds here as written.
 //
 // It follows CommonMark and GFM line by line, without parsing containers:
 //   - A fence is a run of three or more backticks or tildes, at any indent or right after a list

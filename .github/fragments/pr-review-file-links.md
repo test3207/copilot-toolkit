@@ -4,7 +4,7 @@ EVERY file reference you emit (in section file content AND in your compact respo
 - Any other file in the reviewed repo (a caller, a peer, similar code, a convention document): `repoFileLinkTemplate`, which opens the file at the PR head. If you are unsure whether the PR changes a file, use this one: it opens every file in the repo.
 - A file outside the reviewed repo (for example a design document kept elsewhere in the workspace) has no template: write its path as inline code, with no link.
 
-Substitute `{path}` (repo-relative, no leading `/`: a template whose host needs one already has it), `{startLine}`, and `{endLine}`.
+Substitute `{path}` (repo-relative, no leading `/`: a template whose host needs one already has it), `{startLine}`, and `{endLine}`. The link text is that same repo-relative path with its lines, `{path}#L{startLine}` or `{path}#L{startLine}-L{endLine}`, never a description or a bare file name: the main agent copies the links of your summary into the Action Items as they are.
 
 For a single-line reference: substitute `{startLine}` and `{endLine}` to the same value. If the substituted template ends up with `#L42-L42` and the host is GitHub, drop the trailing `-L{endLine}` so the result reads `#L42` (this matters only for `blob/{sha}/{path}#L{startLine}-L{endLine}`-shape templates; ADO `?line=42&lineEnd=42&...` is fine repeated).
 
