@@ -25,13 +25,13 @@ When NOT to use it:
 - `toolkit-root` — the toolkit runtime directory resolved in Step 0. The skill threads this value to every subagent so each one can locate its `{toolkit-root}/skills/work/...` references at runtime.
 - `itemId` — numeric tracker id, OR `null` when no id was given.
 - `repo` — repo name as it appears in the consumer's `.github/prompts/workflows/registry/index.md` (resolved from the item area-path / labels, or from cwd when `itemId` is null).
-- Registry metadata for that repo: `path`, `build`, `frameworks`, `coding-standards`, `feature-gating`, `kusto`, `issue-tracker` (default `ado`), `incident-source` (optional), `publish-design` (optional, default `false`; `true` posts the confirmed design to the tracked item, see [shared.md](./shared.md) Implement step 1).
+- Registry metadata for that repo: `path`, `build`, `frameworks`, `coding-standards`, `feature-gating`, `kusto`, `issue-tracker` (default `ado`), `incident-source` (optional), `publish-design` (optional, default `false`; `true` posts the confirmed design to the tracked item, see [shared.md](./shared.md) Implement step 1), `reviewers` (optional; requested on the PR, see [shared.md](./shared.md) PR).
 
 ## Quick Reference
 
 | Item | Value |
 | ---- | ----- |
-| Skill version | `v1.10` (skill conversion of work tool v2.x; closure validators shipped in v1.1; own `/work` entry in v1.2; ADO over REST in v1.3; harness-neutral tool wording in v1.4; spec under `tmp/work` and opt-in design publication in v1.5; shipped terminal rules for `work-implementer` in v1.6; `coding-standards` entries are paths in v1.7; `task` routing, Estimate & Split in the phase table, the registry commit convention, the self-hosting build handoff and fixed `Terminal rules` values in v1.8; one bound on fix rounds, auto-bounce and user decision together, in v1.9; one `toolkit-root` test and a not-built STOP in the source copy in v1.10) |
+| Skill version | `v1.11` (skill conversion of work tool v2.x; closure validators shipped in v1.1; own `/work` entry in v1.2; ADO over REST in v1.3; harness-neutral tool wording in v1.4; spec under `tmp/work` and opt-in design publication in v1.5; shipped terminal rules for `work-implementer` in v1.6; `coding-standards` entries are paths in v1.7; `task` routing, Estimate & Split in the phase table, the registry commit convention, the self-hosting build handoff and fixed `Terminal rules` values in v1.8; one bound on fix rounds, auto-bounce and user decision together, in v1.9; one `toolkit-root` test and a not-built STOP in the source copy in v1.10; the main-agent test run on the final tree, the standards read in the implementer summary, the PR title rule, the registry review request and a depth the request fixes in v1.11) |
 | Working dir | `tmp/work/{itemId}/` holds every working file of an item: `spec.md`, the implementation spec (main agent writes, `work-implementer` and the closure validators read, fix-round notes accumulate in it), the closure sections `50-direction.md` + `51-detail.md` (validators write, main agent reads), the working-tree snapshots and `diff.txt` that record what the implementer changed, and request bodies such as `pr-description.md`. `tmp/work/` self-ignores: before the first write under it, create `tmp/work/.gitignore` containing `*` if it is missing, so none of these files is ever committed and the consumer needs no root `.gitignore` entry. The record that outlives the session is the tracked item: with `publish-design: true` the confirmed design is posted there. |
 | Providers | [providers/ado.md](./providers/ado.md), [providers/github.md](./providers/github.md). Add a new file under `providers/` for new hosts; no workflow edits required. |
 | Subagents | `.github/agents/work-architect-explorer.agent.md` (Analyze · Medium/Full) · `.github/agents/work-impact-tracer.agent.md` (Analyze Full · RCA Deep) · `.github/agents/work-rca-tracer.agent.md` (RCA Standard/Deep) · `.github/agents/work-implementer.agent.md` (post-confirm Implement) · `.github/agents/work-closure-direction-validator.agent.md` + `.github/agents/work-closure-detail-validator.agent.md` (post-implement closure, parallel). When the toolkit runs as an installed plugin, agent names carry the plugin prefix, for example `copilot-toolkit:work-implementer`. |
@@ -101,7 +101,18 @@ be silently downgraded to skip the corresponding subagent dispatch:
   for an unsafe downgrade. Under context pressure, what looks simple to the main
   agent is usually a missed seam the subagent would have found.
 - Upgrading (Light → Medium, Medium → Full, etc.) is always free and does not
-  require permission — escalate without asking.
+  require permission — escalate without asking. Past a depth the request fixes,
+  name the reason (next bullet).
+- **A depth the request fixes** (the user, or a caller that started this run, says
+  for example "at Medium"; Medium and Standard, Full and Deep are the same level in
+  the two tables) is the recorded depth, whatever §2.1 gives: an outside
+  instruction overrides the table, in either direction, except that it cannot make
+  Light a change §2.1 rates above Light (Light skips the spec, the implementer and
+  closure validation; that stays a downgrade under the rule above). Where the two
+  differ, say so in one line at the classification and again at the confirm gate
+  ("§2.1 gives Full; running at Medium as the request fixes"). The rules above then
+  apply to the fixed depth; an upgrade past it names a reason the request could not
+  have weighed, and "§2.1 gives more" is not one.
 
 Self-check: if your next planned action is "inline edit because actually this is
 Light", and the recorded classification is not Light, **STOP** and either dispatch

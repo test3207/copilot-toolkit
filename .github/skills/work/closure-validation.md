@@ -133,8 +133,10 @@ act on. Applying the gate per finding requires that finding's `confidence`,
 
 A **fix round** is a re-dispatch of `work-implementer` that answers closure
 findings: an auto-bounce, or a surfaced finding the user answered by asking for a
-change to the code or the spec. A `blocked` re-dispatch is not one (nothing was
-validated), nor is re-running the validators with a corrected input. Closure
+change to the code or the spec. A failed main-agent test run ([shared.md](./shared.md)
+Test) that the user asks to fix counts as a surfaced finding here. A `blocked`
+re-dispatch is not one (nothing was validated), nor is re-running the validators
+with a corrected input. Closure
 validation re-runs after every fix round and reads everything changed since the
 handoff, so it can raise something new each time (an earlier round's miss, or a gap
 in the amended spec), and without a cap the implementer and the validators loop.

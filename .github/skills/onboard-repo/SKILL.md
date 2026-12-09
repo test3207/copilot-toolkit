@@ -30,7 +30,7 @@ Ask the user for:
 
 | Item | Value |
 | ---- | ----- |
-| Skill version | `v1.5` (skill conversion of onboard-repo tool v2.0; own `/onboard-repo` entry in v1.1; no MCP in v1.2; `coding-standards` written from the tech stack in v1.3; `design-docs` written from the repo's design documents in v1.4; one `toolkit-root` test and a not-built STOP in the source copy in v1.5) |
+| Skill version | `v1.6` (skill conversion of onboard-repo tool v2.0; own `/onboard-repo` entry in v1.1; no MCP in v1.2; `coding-standards` written from the tech stack in v1.3; `design-docs` written from the repo's design documents in v1.4; one `toolkit-root` test and a not-built STOP in the source copy in v1.5; the optional `reviewers` row in v1.6) |
 | Providers | [providers/ado.md](./providers/ado.md), [providers/github.md](./providers/github.md), [providers/generic-git.md](./providers/generic-git.md). Add a new file under `providers/` for new hosts; no workflow edits required. |
 | Subagents | None — all steps sequential / deterministic. |
 | Hand-off | Step 7 dispatches [`distill-submodule-rules`](../distill-submodule-rules/SKILL.md) to surface the submodule's own Copilot rules in the host workspace. |
@@ -94,7 +94,7 @@ Create `.github/prompts/workflows/registry/<repoName>.md` with:
 
 2. **Provider block**: insert the table rows from the provider's **registryTemplate** section verbatim (with substituted values).
 
-3. **Optional rows** (ask user; omit if unknown): `monorepo`, `bot-identity-ids`, `pr-template`, `frameworks`.
+3. **Optional rows** (ask user; omit if unknown): `monorepo`, `bot-identity-ids`, `pr-template`, `frameworks`, `reviewers` (who `/work` asks to review its PRs, in the PR host's terms, for example `@copilot` on GitHub).
 
 4. **Source Paths section** (optional): if the user knows a monorepo layout, append a `## Services` table mirroring an existing entry. Otherwise skip.
 
