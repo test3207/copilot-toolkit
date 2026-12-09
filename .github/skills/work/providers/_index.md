@@ -14,7 +14,7 @@ If the field value has no matching file: STOP and surface the error to the user 
 
 ## Required operations (Minimal contract)
 
-Every provider MUST implement all nine operations. Provider files render each as a labeled section with the exact concrete recipe.
+Every provider MUST implement all eight operations. Provider files render each as a labeled section with the exact concrete recipe.
 
 | Operation | Inputs | Returns | Used by |
 | --------- | ------ | ------- | ------- |
@@ -26,7 +26,6 @@ Every provider MUST implement all nine operations. Provider files render each as
 | `linkPR` | item id, PR url | void | `shared.md` PR step |
 | `commitMessageSuffix` | item id | suffix string appended to commit subject | `shared.md` PR step |
 | `prDescriptionLink` | item id | markdown line for PR description | `shared.md` PR step |
-| `requestReview` | PR id, reviewers | void | `shared.md` PR step, when the registry entry names reviewers |
 
 ### Type vocabulary
 
@@ -53,7 +52,7 @@ The workflow expects these registry fields per entry. Provider files MAY add pro
 | `issue-tracker` | no | `ado` \| `github` \| custom; default `ado` |
 | `incident-source` | no | optional path to a consumer-owned incident-fetch instruction file (see [Incident-source plugin slot](#incident-source-plugin-slot)) |
 | `publish-design` | no | `true` posts the confirmed implementation spec to the tracked item via `addComment` (`shared.md` Implement step 1); default `false` keeps it local |
-| `reviewers` | no | who reviews the PRs `/work` opens, in the provider's terms; `shared.md` PR step passes them to `requestReview`. A request stated in prose counts too |
+| `reviewers` | no | who reviews the PRs `/work` opens, in the PR host's terms; `shared.md` PR step requests them on that host. A request stated in prose counts too |
 
 ADO-specific registry fields (`ado-wi`, `area-path`, `default-parent-wi`, etc.) live in `providers/ado.md`'s Registry section. GitHub-specific fields likewise in `providers/github.md`.
 
@@ -76,4 +75,4 @@ If registry does NOT declare `incident-source`, Step 1 proceeds with only the tr
 | `ado` | [ado.md](ado.md) | Azure DevOps Work Items via `az` + REST (`scripts/ado-rest.mjs`). Default. |
 | `github` | [github.md](github.md) | GitHub Issues via `gh` CLI. |
 
-To add a new provider: author `providers/<name>.md` implementing all nine operations and add a row above. Workflow body changes are NOT required.
+To add a new provider: author `providers/<name>.md` implementing all eight operations and add a row above. Workflow body changes are NOT required.

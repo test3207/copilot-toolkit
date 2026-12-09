@@ -6,7 +6,7 @@ argument-hint: "[tracked-item URL or id | repo + request]"
 
 # Work
 
-Daily dev: Feature & Bug fix with tracked-item integration. Host-agnostic body; tracker-host-specific recipes (URL format, getItem / createItem / addChildren / linkPR / commit-message suffix / PR-description link / review request) come from a provider file under [providers/](./providers/).
+Daily dev: Feature & Bug fix with tracked-item integration. Host-agnostic body; tracker-host-specific recipes (URL format, getItem / createItem / addChildren / linkPR / commit-message suffix / PR-description link) come from a provider file under [providers/](./providers/).
 
 ## When to use this skill
 
@@ -45,7 +45,7 @@ This skill is its own entry point; run Step 0 before anything else.
 1. Parse the input ID / URL via `node "{toolkit-root}/scripts/parse-input.mjs" "<input>"`.
 2. Read `.github/prompts/workflows/registry/index.md` to match the repo. IF the input is a tracked-item id and no direct repo match: fetch item details via the resolved provider, match `area-path` (ADO) or `github-label` (GitHub) against registry entries.
 3. Read `.github/prompts/workflows/registry/<matched-repo>.md` for full metadata.
-4. **Resolve issue-tracker provider** — read the entry's `issue-tracker` field (default `ado`). Load [providers/{issue-tracker}.md](./providers/) once per session — every later step's `getItem` / `createItem` / `addComment` / `linkPR` / commit-message-suffix / PR-description-link / `requestReview` call resolves via this provider, not the workflow body.
+4. **Resolve issue-tracker provider** — read the entry's `issue-tracker` field (default `ado`). Load [providers/{issue-tracker}.md](./providers/) once per session — every later step's `getItem` / `createItem` / `addComment` / `linkPR` / commit-message-suffix / PR-description-link call resolves via this provider, not the workflow body.
 5. **Resolve incident-source (bug only, optional)** — IF the entry declares `incident-source: <path>`, the main agent loads that file at the start of `bugfix.md` Step 1. Path is relative to `.github/prompts/`. Consumer-owned; upstream never authors one.
 6. IF the entry has `monorepo = true`: resolve service (match item area-path / labels against the Services table; fall back to `default-service`). Scope code search to `<service-path>/` + `src/Shared/`; scope build to `<service-path>/`.
 
@@ -101,14 +101,17 @@ be silently downgraded to skip the corresponding subagent dispatch:
   for an unsafe downgrade. Under context pressure, what looks simple to the main
   agent is usually a missed seam the subagent would have found.
 - Upgrading (Light → Medium, Medium → Full, etc.) is always free and does not
-  require permission — escalate without asking.
+  require permission — escalate without asking. Past a depth the request fixes,
+  name the reason (next bullet).
 - **A depth the request fixes** (the user, or a caller that started this run, says
   for example "at Medium") is the recorded depth, whatever §2.1 gives: an outside
-  instruction overrides the table, in either direction. Where the two differ, say
-  so in one line at the classification and again at the confirm gate ("§2.1 gives
-  Full; running at Medium as the request fixes"). The rules above then apply to the
-  fixed depth; an upgrade past it names a reason the request could not have
-  weighed, and "§2.1 gives more" is not one.
+  instruction overrides the table, in either direction, except that it cannot make
+  Light a change §2.1 rates above Light (Light skips the spec, the implementer and
+  closure validation; that stays a downgrade under the rule above). Where the two
+  differ, say so in one line at the classification and again at the confirm gate
+  ("§2.1 gives Full; running at Medium as the request fixes"). The rules above then
+  apply to the fixed depth; an upgrade past it names a reason the request could not
+  have weighed, and "§2.1 gives more" is not one.
 
 Self-check: if your next planned action is "inline edit because actually this is
 Light", and the recorded classification is not Light, **STOP** and either dispatch
@@ -143,5 +146,5 @@ the user.
 - [bugfix.md](./bugfix.md) — Bug workflow: Gather → RCA → [Confirm RCA] → Fix Design → [Confirm Fix].
 - [shared.md](./shared.md) — Feature Gating Decision → spec template → Implement dispatch → Test → PR.
 - [closure-validation.md](./closure-validation.md) — post-implement closure validation: dispatch inputs, section-file reads, auto-bounce / surface-to-user gate, the bound on fix rounds.
-- [providers/_index.md](./providers/_index.md) — issue-tracker provider contract (9 ops + registry shape + incident-source plugin slot).
+- [providers/_index.md](./providers/_index.md) — issue-tracker provider contract (8 ops + registry shape + incident-source plugin slot).
 - [anti-patterns/design.md](./anti-patterns/design.md) — design anti-patterns (DAP-01..08); subagent-loaded only, main agent never reads.

@@ -74,7 +74,7 @@ Run `create-work-item` once per child with `--parent-id <parentId>` and `--type`
 
 ### `commitMessageSuffix(itemId)`
 
-Return `(WI-<itemId>)`. Keep it in the PR title too: ADO's default merge commit message is `Merged PR <id>: <title>`.
+Return `(WI-<itemId>)`.
 
 ### `prDescriptionLink(itemId)`
 
@@ -85,10 +85,6 @@ Return markdown like:
 ```
 
 (Use `<org>.visualstudio.com` form if the consumer's other URLs already use it; either resolves.)
-
-### `requestReview(prId, reviewers)`
-
-`ado-rest.mjs` has no reviewer operation: ADO adds a reviewer by identity id, and finding that id from a name or e-mail needs an identity lookup this provider does not run. Name the reviewers in your report and ask the user to add them on the PR page (the `url` that `create-pr` printed). Reviewers a branch policy requires are added by ADO itself and need no request.
 
 ## Area-path matching (Step 0)
 
