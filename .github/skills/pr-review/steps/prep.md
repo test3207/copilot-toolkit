@@ -20,7 +20,7 @@ Run the **getPrInfo** recipe from `providers/{pr-platform}.md`. Extract the stan
 
 **Clean mode** (`priorComments` is `ignore`, from `--clean` or `config.json`): skip this step. Do not run getThreads and do not read the PR's comments by any other route; the review rests on the PR description and the diff alone, and does not try to avoid repeating earlier feedback. Step 8 puts the clean-mode line in the TL;DR (see [reference.md](../reference.md#tldr-section-file-template)), so the reader knows.
 
-Otherwise run the **getThreads** recipe from `providers/{pr-platform}.md`. Filter out bot/system messages per the provider's filtering guidance. Note existing feedback and open issues to avoid duplicate comments.
+Otherwise run the **getThreads** recipe from `providers/{pr-platform}.md`. Filter out bot/system messages per the provider's filtering guidance. Note existing feedback and open issues to avoid duplicate comments; Step 7 names the feedback the author already fixed or answered in its `Run context` line.
 
 ## Step 3: Create Isolated Worktree (parallel-safe)
 
@@ -76,7 +76,7 @@ Step 3's script already computed and persisted the change set -- no extra `git` 
 node "{toolkit-root}/scripts/pr-review-assemble.mjs" init --repo {repo} --pr-id {prId}
 ```
 
-This creates `pr-review/{repo}/{prId}/sections/` and clears any prior `*.md` so a subagent's new section file doesn't collide with a prior run's.
+This creates `pr-review/{repo}/{prId}/sections/` and clears any prior `*.md` so a subagent's new section file doesn't collide with a prior run's. It also deletes the files an earlier run wrote after Step 5, among them `pr-comment.md` (its `removed` output lists them), so a run that stops before Step 8 cannot lint or post the old comment. This run's files from Steps 1-4 stay.
 
 From the provider file's `fileLinkTemplate` definition, substitute every host/registry/`prInfo`-derived placeholder (e.g. `{org}`, `{repo}`, `{prId}`, `{headSha}`) using the values from Step 1 + the matched registry entry. The result is `fileLinkTemplate` -- a string containing ONLY the per-finding placeholders `{path}`, `{startLine}`, `{endLine}`. Build `repoFileLinkTemplate` the same way from the provider's `### repoFileLinkTemplate` (the link for a file the PR does not change). Remember both strings for Step 7 dispatch and Step 8 Action Items.
 
@@ -119,7 +119,7 @@ Write `pr-review/{repo}/{prId}/sections/00-header.md`:
 | Work item link | {ok / missing} |
 | Locally tested | {ok / not stated} |
 | UT covered | {ok / N/A} |
-| Recording URL (if >=200 lines) | {provided / N/A / missing} |
+| Recording (only if the template asks for one) | {provided / N/A / missing} |
 | Feature control | {ok / bypass with reason / missing} |
 ```
 

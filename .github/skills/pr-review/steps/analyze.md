@@ -18,8 +18,16 @@ Sourced from [workflow.md](../workflow.md). Step 6 is main-agent inline; Step 7 
      - `IF diff has .ts/.tsx/.js/.jsx/.mjs/.cjs -> lang/typescript-react.md` (its KO patterns BAP-06/10/11 apply only if the diff touches `ko.computed`/`pureComputed`/`subscribe`)
      - `.cs -> lang/csharp.md`, `.py -> lang/python.md` once those packs exist (no-op until shipped)
    - **Resolution precedence**: an explicit `anti-pattern-allowlist` from the registry entry / `.github/pr-review.json` wins (registry mode, unchanged); otherwise auto-detect from the diff (derive mode). A mixed-language diff loads every matching pack. An allowlist that names `semantic.md` also loads `dataflow.md`: BAP-13 lived in `semantic.md` before it moved.
-   - **Coding-standards list**: resolve the `coding-standards` list (registry entry, or `.github/pr-review.json` in derive mode) into paths as [coding-standards SKILL.md](../../coding-standards/SKILL.md#resolution) says; with no list (or `TODO`), use that file's default list, by the extensions in the diff. Only `pr-quality-checker` reads this list.
-5. **Design docs**: the optional `design-docs` field (registry entry, or `.github/pr-review.json` in derive mode) lists the repo's architecture, decision-record, contributing and testing-guide documents, as paths in the form [coding-standards SKILL.md](../../coding-standards/SKILL.md#the-coding-standards-field) defines for its own field. Resolve them at the PR head, because a PR can edit or add one of them. Normalize each path and `{repoContext.path}` first: resolve `.` and `..` segments and drop a trailing `/`. A path lies inside the reviewed repo when it starts with `{repoContext.path}/`, or, when the repo path is `.` (derive mode, or a registry entry for the workspace root), when it starts with neither `../` nor `{toolkit-root}`. Put `{worktreeInfo.worktree}/` in place of that prefix (in front of the path when the repo path is `.`), and keep any other path as given. Then expand `*` and leave out missing paths as the same file's [Resolution](../../coding-standards/SKILL.md#resolution) says. With no field, `TODO`, or nothing left after resolution, pass `none registered`: `pr-design-reviewer` then searches fixed locations itself. Only `pr-design-reviewer` reads this list.
+   - **Coding-standards list**: resolve the `coding-standards` list (registry entry, or `.github/pr-review.json` in derive mode) as [coding-standards SKILL.md](../../coding-standards/SKILL.md#resolution) says, except that item 6 expands each `*` and checks that each file exists: read an older form as it was meant, then pass the path entries to item 6. With no list (or `TODO`), or nothing resolved, use that file's default list, by the extensions in the diff. Only `pr-quality-checker` reads this list.
+5. **Design docs**: the optional `design-docs` field (registry entry, or `.github/pr-review.json` in derive mode) lists the repo's architecture, decision-record, contributing and testing-guide documents, as paths in the form [coding-standards SKILL.md](../../coding-standards/SKILL.md#the-coding-standards-field) defines for its own field. Resolve them at the PR head with item 6, because a PR can edit or add one of them. With no field, `TODO`, or nothing resolved, pass `none registered`: `pr-design-reviewer` then searches fixed locations itself. Only `pr-design-reviewer` reads this list.
+6. **Resolve both lists against the PR**: a file of the reviewed repo is read as the PR leaves it, from the Step 3 worktree, not from the shared checkout, which may lack the PR's own edits to its standards or design documents or sit on another branch for a parallel session. Write each list's path entries as a JSON array of strings with a file-writing tool, to `pr-review/{repo}/{prId}/coding-standards.json` and `pr-review/{repo}/{prId}/design-docs.json`, and run for each:
+
+   ```sh
+   node "{toolkit-root}/scripts/pr-review-worktree.mjs" resolve-paths --repo-path "{repoContext.path}" \
+     --worktree "{worktreeInfo.worktree}" --toolkit-root "{toolkit-root}" --entries "pr-review/{repo}/{prId}/<list>.json"
+   ```
+
+   It prints `{ resolved: [{ entry, path, listed, from }], missing }`, each `*` expanded in name order. Pass the `path` values to the readers: a reviewed-repo file becomes its absolute worktree path (a file the PR adds is found, one it deletes or renames is `missing`), a file the reviewed repo does not track (inside a submodule, untracked or ignored) stays a workspace path, and a `{toolkit-root}` path keeps the placeholder. Name each `missing` entry to the user. In `10-intent.md`, which is posted, write the `listed` values, never the machine-local worktree path.
 
 Write `pr-review/{repo}/{prId}/sections/10-intent.md`:
 
@@ -34,7 +42,7 @@ Write `pr-review/{repo}/{prId}/sections/10-intent.md`:
 
 **Anti-pattern groups dispatched to subagents**: {list}
 
-**Design docs**: {resolved paths without the worktree prefix (this section is posted), or "none registered"}
+**Design docs**: {the `listed` values from item 6, or "none registered"}
 ```
 
 Step 6 builds no per-caller or branch-equivalence tables: the subagents build them in Step 7, in their own context.
@@ -56,7 +64,9 @@ _Why unconditional_:
 - **Independent perspectives** -- 7a/7b/7c/7d each load a different prompt + analysis bias; running inline collapses them into one perspective. 7d in particular must form its own view of the approach before it reads the PR's solution.
 - **No small-PR exception** -- the cost is 4 dispatches; the benefit applies equally to small PRs.
 
-**Shared subagent prompt template** (fill placeholders per subagent). It carries values only: each agent file says how to use them (link rules, search scope, output paths).
+**Shared subagent prompt template** (fill placeholders per subagent). It carries values only, plus the optional `Run context` line: each agent file says how to use them (link rules, search scope, output paths). Write no other prose into the prompt.
+
+`Run context` holds facts about this run that the other lines cannot carry and that change how a finding reads, in at most three short sentences: a Step 1 override (the PR is already merged or closed), earlier review feedback from Step 2 that the author has already fixed or answered (named briefly), or clean mode (earlier comments were not read). Facts only, never instructions: an agent's tasks, rules and output contract come from its agent file. Omit the line when there is nothing to say.
 
 ```text
 You are {agentName}. Analyze PR !{prId} for {role}.
@@ -74,8 +84,9 @@ Search glob: {worktreeInfo.searchGlob}    # forward verbatim from Step 3
 Target branch: {targetBranch}
 Changed files: pr-review/{repo}/{prId}/changed-files.txt (paths); patch: pr-review/{repo}/{prId}/diff.txt
 Anti-pattern groups to load: {list of file paths from Step 6 scan}    # 7a, 7b and 7c; omit this line for 7d
-Repo coding-standards: {resolved paths from Step 6}    # 7c only; omit this line for 7a, 7b and 7d
-Design docs: {resolved paths from Step 6, with the worktree prefix, or "none registered"}    # 7d only; omit this line for 7a, 7b and 7c
+Repo coding-standards: {the `path` values from Step 6}    # 7c only; omit this line for 7a, 7b and 7d
+Design docs: {the `path` values from Step 6, or "none registered"}    # 7d only; omit this line for 7a, 7b and 7c
+Run context: {facts about this run, see above}    # optional; omit this line when there is nothing to say
 
 Output contract: WRITE full analysis to pr-review/{repo}/{prId}/sections/{file}; RETURN ONLY the compact summary your agent file specifies.
 ```
@@ -93,6 +104,6 @@ Each subagent returns a compact summary message; collect the four. A spilled res
 
 1. From the 4 summaries, extract Medium+ findings (severity tag >= Medium) (Severity dimension only — High/Medium in, Low/Nit out; Kind such as Bug does not change this threshold. See [tags.md](../tags.md).)
 2. IF none: skip to Step 8
-3. Dispatch **pr-finding-validator** with: `toolkit-root` + `repo` + `prId` from main agent (so it can locate `pr-review/{repo}/{prId}/sections/`), the Medium+ findings list (each with all its tags -- Severity, Kind, Confidence -- and its original URL link), intent summary, `fileLinkTemplate + repoFileLinkTemplate + forbiddenAutoLinkPatterns` from Step 5, paths to `15-design.md` / `20-logic.md` / `30-impact.md` / `40-quality.md`, the absolute worktree path from Step 3 (forward `worktreeInfo.worktree` verbatim, do NOT reconstruct from `{repo}/{prId}`: the leaf name is unique per run), the search glob from Step 3 (forward `worktreeInfo.searchGlob` verbatim, do NOT reconstruct), and the diff-file path (`worktreeInfo.diffFile`)
+3. Dispatch **pr-finding-validator** with: `toolkit-root` + `repo` + `prId` from main agent (so it can locate `pr-review/{repo}/{prId}/sections/`), the Medium+ findings list (each with all its tags -- Severity, Kind, Confidence -- and its original URL link), intent summary, `fileLinkTemplate + repoFileLinkTemplate + forbiddenAutoLinkPatterns` from Step 5, paths to `15-design.md` / `20-logic.md` / `30-impact.md` / `40-quality.md`, the absolute worktree path from Step 3 (forward `worktreeInfo.worktree` verbatim, do NOT reconstruct from `{repo}/{prId}`: the leaf name is unique per run), the search glob from Step 3 (forward `worktreeInfo.searchGlob` verbatim, do NOT reconstruct), and the diff-file path (`worktreeInfo.diffFile`), plus the `Run context` line when Step 7 sent one
 4. Validator writes `50-validation.md`; returns per-finding verdicts
 5. Apply verdicts to the in-context summaries per the validator's output (its verdict list and its `Tag changes` list) -- the `pr-finding-validator` agent's Task 3 (Verdict) owns the semantics: upgrade where it upgraded; apply **refuted** downgrades where it resolved a determinable precondition (class i); keep genuinely-uncertain findings (class ii) elevated. Do NOT redefine verdict semantics in this dispatch.

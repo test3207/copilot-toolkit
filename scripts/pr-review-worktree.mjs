@@ -40,6 +40,15 @@
 // Usage:
 //   setup:   node pr-review-worktree.mjs setup   --repo-path <p> --repo <name> --pr-id <id> --source <branch> --target <branch> [--source-ref <ref>] [--config <json-file>]
 //   cleanup: node pr-review-worktree.mjs cleanup --repo-path <p> --repo <name> --pr-id <id>
+//   resolve-paths: node pr-review-worktree.mjs resolve-paths --repo-path <p> --worktree <abs path> --toolkit-root <dir> --entries <json-file>
+//
+// resolve-paths (Step 6) decides which copy each coding-standards / design-docs entry names. --entries is a
+// JSON array of path entries ({toolkit-root}/..., workspace-relative, `*` within one segment). A file of the
+// reviewed repo, however the entry reaches it (`./`, `..`, a `*` in the repo path), is read as the PR leaves
+// it, from the worktree, not from the shared checkout (which may lack the PR's edits or sit on another branch).
+// A file there that the reviewed repo does not track (a submodule's file, an untracked or ignored file) is read
+// from the workspace, the only place it exists; a tracked file the PR deleted or renamed is missing.
+// {toolkit-root} entries keep the placeholder.
 //
 // stdout (setup) = one JSON object:
 //   { worktree, searchGlob, outDir, diffFile, changedFiles, additions, deletions,
@@ -47,12 +56,15 @@
 // stdout (cleanup) = one JSON object:
 //   { removed: boolean, paths: string[],
 //     leaked?: [{ path, error, hidden: boolean }], errors?: [{ path, error }], hint?: string }
+// stdout (resolve-paths) = one JSON object, entries in order, each `*` expanded in name order:
+//   { resolved: [{ entry, path, listed, from: "worktree"|"workspace"|"toolkit" }], missing: string[] }
+//   `path` is what a reader opens (absolute for a worktree file); `listed` is the entry's own form, for posting.
 // Exit: 0 = ok; 1 = usage/precondition error; 2 = git setup failure (worktree unavailable / fetch / add).
 
 import { execFileSync, execSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { mkdirSync, writeFileSync, readFileSync, existsSync, rmSync, rmdirSync, readdirSync } from 'node:fs';
-import { basename, resolve, relative } from 'node:path';
+import { mkdirSync, writeFileSync, readFileSync, existsSync, rmSync, rmdirSync, readdirSync, statSync } from 'node:fs';
+import { basename, isAbsolute, parse, posix, resolve, relative } from 'node:path';
 import { parseCli, UsageError } from './cli-args.mjs';
 
 // Lower bound: the longest review plus any enrichment build it runs. A leftover is harmless once
@@ -72,7 +84,8 @@ function fail(code, message) {
 let cli;
 try {
   cli = parseCli(process.argv.slice(2), {
-    options: Object.fromEntries(['repo-path', 'repo', 'pr-id', 'source', 'target', 'source-ref', 'config'].map((name) => [name, { type: 'string' }])),
+    options: Object.fromEntries(['repo-path', 'repo', 'pr-id', 'source', 'target', 'source-ref', 'config', 'worktree', 'toolkit-root', 'entries']
+      .map((name) => [name, { type: 'string' }])),
     positionals: [0, 1],
   });
 } catch (error) {
@@ -85,8 +98,19 @@ const repoPath = arg('--repo-path', '.');
 const repo = arg('--repo');
 const prId = arg('--pr-id');
 
+if (command === 'resolve-paths') {
+  const worktree = arg('--worktree');
+  const toolkitRoot = arg('--toolkit-root');
+  const entriesFile = arg('--entries');
+  if (!worktree || !toolkitRoot || !entriesFile) fail(1, 'resolve-paths needs --worktree, --toolkit-root and --entries');
+  if (!isAbsolute(worktree) || !existsSync(worktree)) fail(1, `--worktree must be an existing absolute path: ${worktree}`);
+  const entries = readJson(resolve(process.cwd(), entriesFile));
+  if (!Array.isArray(entries) || !entries.every((e) => typeof e === 'string')) fail(1, `--entries must be a JSON array of strings: ${entriesFile}`);
+  console.log(JSON.stringify(resolveEntries(entries, worktree, toolkitRoot)));
+  process.exit(0);
+}
 if (!command || !['setup', 'cleanup'].includes(command)) {
-  fail(1, 'first arg must be "setup" or "cleanup"');
+  fail(1, 'first arg must be "setup", "cleanup" or "resolve-paths"');
 }
 if (!repo || !prId) {
   fail(1, '--repo and --pr-id are required');
@@ -197,6 +221,111 @@ function sweepLeaves() {
 
 function readJson(p) {
   try { return JSON.parse(readFileSync(p, 'utf8')); } catch { return null; }
+}
+
+// ---- resolve-paths helpers (function declarations: the command runs before the setup code below) ----
+
+// `/` separators, `.` and `..` segments folded, no trailing `/`; "" and "." both mean the workspace root.
+function normEntry(p) {
+  const trimmed = p.trim();
+  // An absolute path is normalized natively, so `..` cannot climb past a drive or UNC share root.
+  if (isAbsolute(trimmed)) {
+    const full = resolve(trimmed).replace(/\\/g, '/');
+    return full.length > parse(full).root.length ? full.replace(/\/+$/, '') : full;
+  }
+  const s = posix.normalize(trimmed.replace(/\\/g, '/')).replace(/\/+$/, '');
+  return s === '' ? '.' : s;
+}
+
+// Files that `rel` names, where locate(relative path) gives the place on disk; a `*` matches within one
+// segment. Returns relative paths in name order.
+function expandIn(locate, rel) {
+  const segments = rel.split('/').filter(Boolean);
+  const caseFlag = process.platform === 'win32' ? 'i' : '';
+  let found = [''];
+  segments.forEach((segment, i) => {
+    const last = i === segments.length - 1;
+    const pattern = segment.includes('*')
+      ? new RegExp(`^${segment.split('*').map((s) => s.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('[^/]*')}$`, caseFlag)
+      : null;
+    const next = [];
+    for (const prefix of found) {
+      let names = [segment];
+      if (pattern) {
+        try { names = readdirSync(locate(prefix)).sort().filter((name) => pattern.test(name)); } catch { names = []; }
+      }
+      for (const name of names) {
+        const candidate = prefix ? `${prefix}/${name}` : name;
+        let stat;
+        try { stat = statSync(locate(candidate)); } catch { continue; }
+        if (last ? stat.isFile() : stat.isDirectory()) next.push(candidate);
+      }
+    }
+    found = next;
+  });
+  return segments.length ? found : [];
+}
+
+// True unless git says the reviewed repo does not track this file; a git failure counts as tracked.
+function repoTracks(rel) {
+  const magic = process.platform === 'win32' ? ':(literal,icase)' : ':(literal)';
+  const listed = gitTry(['ls-files', '--', `${magic}${rel}`]);
+  return !listed.ok || listed.out.trim() !== '';
+}
+
+function resolveEntries(entries, worktree, toolkitRoot) {
+  const wt = worktree.replace(/\\/g, '/').replace(/\/+$/, '');
+  const fold = (s) => (process.platform === 'win32' ? s.toLowerCase() : s);
+  const outside = (p) => p === '..' || p.startsWith('../');
+  // An absolute path under the workspace is compared, and listed, in its workspace-relative form.
+  const underWorkspace = (p) => {
+    const rel = relative(process.cwd(), resolve(process.cwd(), p)).replace(/\\/g, '/');
+    return isAbsolute(rel) || outside(rel) ? null : normEntry(rel);
+  };
+  const repoDir = underWorkspace(repoPath) ?? normEntry(repoPath);
+  const inRepo = (p) => !outside(p) && (repoDir === '.' || fold(p) === fold(repoDir) || fold(p).startsWith(`${fold(repoDir)}/`));
+  const repoRel = (p) => (repoDir === '.' ? p : p.slice(repoDir.length + 1));
+  const workspace = (p) => resolve(process.cwd(), p);
+  // The workspace as the PR leaves it: the reviewed repo's directory is the worktree.
+  const prView = (p) => (inRepo(p) ? resolve(wt, repoRel(p)) : workspace(p));
+  const resolved = [];
+  const missing = [];
+  const seen = new Set();
+  for (const entry of entries) {
+    let e = normEntry(entry);
+    if (!e.startsWith('{toolkit-root}/')) e = underWorkspace(e) ?? e;
+    const hits = [];
+    if (e.startsWith('{toolkit-root}/')) {
+      const base = resolve(process.cwd(), toolkitRoot);
+      for (const rel of expandIn((p) => resolve(base, p), e.slice('{toolkit-root}/'.length))) {
+        hits.push({ path: `{toolkit-root}/${rel}`, listed: `{toolkit-root}/${rel}`, from: 'toolkit' });
+      }
+    } else if (isAbsolute(e)) {
+      const { root } = parse(e);
+      for (const rel of expandIn((p) => resolve(root, p), e.slice(root.length))) hits.push({ path: root + rel, listed: root + rel, from: 'workspace' });
+    } else {
+      const found = new Map();
+      for (const p of expandIn(prView, e)) {
+        found.set(p, inRepo(p) ? { path: `${wt}/${repoRel(p)}`, listed: p, from: 'worktree' } : { path: p, listed: p, from: 'workspace' });
+      }
+      // The worktree holds only what the repo tracks: a submodule's file or an untracked or ignored one
+      // is read from the workspace. A tracked file the PR deleted or renamed stays missing.
+      for (const p of expandIn(workspace, e)) {
+        if (!found.has(p) && inRepo(p) && !repoTracks(repoRel(p))) found.set(p, { path: p, listed: p, from: 'workspace' });
+      }
+      const bySegments = (a, b) => {
+        const [x, y] = [a.split('/'), b.split('/')];
+        for (let i = 0; i < Math.min(x.length, y.length); i++) if (x[i] !== y[i]) return x[i] < y[i] ? -1 : 1;
+        return x.length - y.length;
+      };
+      hits.push(...[...found.keys()].sort(bySegments).map((p) => found.get(p)));
+    }
+    const fresh = hits.filter((hit) => !seen.has(hit.path));
+    for (const hit of fresh) seen.add(hit.path);
+    if (hits.length) resolved.push(...fresh.map((hit) => ({ entry, ...hit })));
+    else missing.push(entry);
+  }
+  return { resolved, missing };
 }
 
 function normSubmodules(v) {
