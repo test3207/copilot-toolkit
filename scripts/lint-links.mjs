@@ -3,7 +3,8 @@
 //
 // Two kinds of reference are checked in *.md files:
 //   - Markdown links and images, [text](target), and reference definitions, [label]: target,
-//     outside code spans and fenced blocks. The target resolves relative to the document; URLs and
+//     outside code spans and fenced blocks (scripts/markdown-code.mjs finds them, for
+//     pr-review-assemble.mjs too). The target resolves relative to the document; URLs and
 //     in-page anchors are skipped, and a #fragment is dropped before the check. When the document
 //     itself ships (install/runtime.mjs), the link must also land on a shipped file from the
 //     document's place in the built runtime. A fragment (.github/fragments/, written by the build
@@ -36,6 +37,7 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join, posix, relative, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseCli, UsageError } from './cli-args.mjs';
+import { scanMarkdown } from './markdown-code.mjs';
 
 function fail(code, message) {
   console.error(`lint-links: ${message}`);
@@ -88,11 +90,7 @@ const markdownLink = /!?\[((?:[^[\]]|\[[^[\]]*\](?:\([^()\s]*\))?)*)\]\(\s*(?:<(
 // Reference definitions, [label]: target. A footnote ([^1]: text) is not a link.
 // The destination may sit on the next line of the same paragraph.
 const referenceDefinition = /^ {0,3}\[(?!\^)[^\]]+\]:[ \t]*\n?[ \t]*(?:<([^>\n]*)>|(\S+))/gm;
-// A code span opens and closes with backtick runs of equal length (`x`, `` x ``). An opener after an
-// odd number of backslashes is a literal backtick; inside the span, backslashes are literal.
-const codeSpan = /(?<=(?:^|[^\\])(?:\\\\)*)(`+)(?!`)[\s\S]*?[^`]\1(?!`)/g;
 const placeholder = /[<>{}*$]|\.\.\./;
-const blockStart = /^\s*(?:[-*+]\s|\d+[.)]\s|#{1,6}\s|\|)/;
 const allowMarker = /<!--\s*lint-links:\s*allow\b/i;
 
 function toolkitPathResolves(prefix, rest) {
@@ -113,8 +111,8 @@ function runtimeLinkResolves(file, rel) {
   return !target.startsWith('../') && isShipped(target);
 }
 
-// Links are checked when their paragraph ends and toolkit paths line by line, so each file's
-// findings are sorted by line (links before paths within a line) before they are printed.
+// Links are checked block by block and toolkit paths line by line, so each file's findings are
+// sorted by line (links before paths within a line) before they are printed.
 let unresolved = 0;
 let findings = [];
 function report(file, lineNumber, target, kind = 0) {
@@ -139,11 +137,10 @@ function checkLinkTarget(file, lineNumber, target) {
   else if (!runtimeLinkResolves(file, rel)) report(file, lineNumber, `${target} (not in the built runtime)`);
 }
 
-// Links and code spans can wrap, so they are matched per paragraph (prose lines between blank
-// lines and fences). Code spans are blanked in place so offsets still map to line numbers.
-function checkParagraph(file, paragraph, allowed) {
-  const lineAt = (offset) => paragraph.first + (paragraph.text.slice(0, offset).match(/\n/g)?.length ?? 0);
-  const prose = paragraph.text.replace(codeSpan, (span) => span.replace(/[^\n]/g, ' '));
+// A link can wrap, so links are matched per block, in its prose: code spans there are blanked in
+// place, so offsets still map to line numbers.
+function checkBlock(file, first, prose, allowed) {
+  const lineAt = (offset) => first + (prose.slice(0, offset).match(/\n/g)?.length ?? 0);
   const linksIn = (text, offset) => {
     for (const match of text.matchAll(markdownLink)) {
       const start = offset + match.index;
@@ -181,40 +178,17 @@ function checkToolkitPaths(file, line, lineNumber) {
 
 for (const file of files) {
   const lines = readFileSync(file, 'utf8').split(/\r\n|\r|\n/);
+  const { prose, fenceStart, blocks } = scanMarkdown(lines);
+  const marked = (index) => index > 0 && allowMarker.test(lines[index - 1]);
   const allowed = new Set();
-  let fence = null;
-  let allowedFence = false;
-  let paragraph = null;
-  const endParagraph = () => {
-    if (paragraph) checkParagraph(file, paragraph, allowed);
-    paragraph = null;
-  };
-  lines.forEach((line, index) => {
-    const marked = index > 0 && allowMarker.test(lines[index - 1]);
-    // A fence may open inside a list item (- ```js).
-    const opener = line.match(/^\s*(?:(?:[-*+]|\d+[.)])\s+)?(`{3,}|~{3,})/);
-    // A closing fence repeats the opener's character, at least as many times, with nothing after it.
-    const fenceLine = Boolean(opener) && (fence === null || (opener[1].startsWith(fence) && line.trim() === opener[1]));
-    const opening = fenceLine && fence === null;
-    if (fenceLine) fence = opening ? opener[1] : null;
+  lines.forEach((_, index) => {
     // Like lint-recipes, a marker above a fence covers the whole block.
-    if (opening) allowedFence = marked;
-    const inAllowedFence = allowedFence && (fence !== null || fenceLine);
-    if (fenceLine && !opening) allowedFence = false;
-    if (marked || inAllowedFence) allowed.add(index);
-    if (fence !== null || fenceLine || line.trim() === '') {
-      endParagraph();
-    } else if (paragraph && !blockStart.test(line)) {
-      paragraph.text += `\n${line}`;
-    } else {
-      // A list item, table row or heading starts its own block, so a stray backtick in one row
-      // cannot pair with one further down.
-      endParagraph();
-      paragraph = { first: index, text: line };
-    }
+    if (marked(index) || (fenceStart[index] !== -1 && marked(fenceStart[index]))) allowed.add(index);
+  });
+  for (const { first, last } of blocks) checkBlock(file, first, prose.slice(first, last + 1).join('\n'), allowed);
+  lines.forEach((line, index) => {
     if (!allowed.has(index)) checkToolkitPaths(file, line, index + 1);
   });
-  endParagraph();
   flushFindings();
 }
 

@@ -29,6 +29,7 @@
 import { mkdirSync, writeFileSync, readFileSync, readdirSync, existsSync, rmSync } from 'node:fs';
 import { resolve, join } from 'node:path';
 import { parseCli, UsageError } from './cli-args.mjs';
+import { scanMarkdown } from './markdown-code.mjs';
 
 function fail(code, message) {
   console.error(JSON.stringify({ error: message }));
@@ -78,48 +79,6 @@ function escapeHtml(s) {
 function parseVerdict(tldr) {
   const m = /\*\*Verdict:\s*([^*]+?)\s*\*\*/.exec(tldr);
   return m ? m[1].trim() : '';
-}
-
-// Blank each inline code span in text, keeping newlines. A backtick run opens a span unless a backslash
-// escapes it, and the span closes at the next run of the same length; a run with no closer is literal.
-// scripts/lint-links.mjs has its own, simpler reading of fences, code spans and paragraphs (codeSpan,
-// blockStart): a Markdown fix to one may be due in the other.
-function blankCodeSpans(text) {
-  let out = '';
-  let i = 0;
-  while (i < text.length) {
-    if (text[i] === '\\') { out += text.slice(i, i + 2); i += 2; continue; }
-    if (text[i] !== '`') { out += text[i++]; continue; }
-    const run = /^`+/.exec(text.slice(i))[0];
-    let close = -1;
-    for (const m of text.slice(i + run.length).matchAll(/`+/g)) {
-      if (m[0].length === run.length) { close = i + run.length + m.index; break; }
-    }
-    if (close === -1) { out += run; i += run.length; continue; }
-    out += text.slice(i, close + run.length).replace(/[^\r\n]/g, ' ');
-    i = close + run.length;
-  }
-  return out;
-}
-
-// A code span can wrap onto the next line of its paragraph, so blank spans per paragraph: a blank line,
-// or a line that starts a list item, quote or HTML tag, starts a new one. A heading, setext underline or
-// thematic break is a block of one line. A table row is one too, and its cells are read one by one, as
-// GitHub splits a row at each unescaped pipe before it reads code spans.
-function blankCodeSpansByParagraph(lines) {
-  const out = [];
-  let paragraph = [];
-  const flush = () => { if (paragraph.length) out.push(...blankCodeSpans(paragraph.join('\n')).split('\n')); paragraph = []; };
-  for (const ln of lines) {
-    if (!ln.trim()) { flush(); out.push(ln); continue; }
-    if (/^\s*\|/.test(ln)) { flush(); out.push(ln.split(/(?<!\\)\|/).map(blankCodeSpans).join('|')); continue; }
-    const single = /^\s*(?:#{1,6}(?:\s|$)|=+\s*$|-+\s*$|([-*_])(?:\s*\1){2,}\s*$)/.test(ln);
-    if (single || /^\s*(?:[-*+]\s|\d+[.)]\s|[><])/.test(ln)) flush();
-    paragraph.push(ln);
-    if (single) flush();
-  }
-  flush();
-  return out;
 }
 
 // Files a run writes after Step 5. Steps 1-4 already wrote this run's raw-pr.json, raw-threads.json,
@@ -227,24 +186,8 @@ if (command === 'lint') {
 
   // Both checks read only the text a host renders as Markdown: fenced code blocks and inline code
   // spans show as literal code, so a link or an auto-link pattern inside them is not one.
-  let fence = null;
-  let itemColumn = 0;
-  const outsideCode = blankCodeSpansByParagraph(lines.map((ln) => {
-    // A fence opened on a list item's first line ends with that item: at the first non-blank line
-    // indented less than the item's content, closed or not.
-    if (fence && itemColumn && ln.trim() && /^\s*/.exec(ln)[0].length < itemColumn) fence = null;
-    if (fence) {
-      // A closing fence is a run of the same character, at least as long, followed by blanks only.
-      const closer = /^\s*(`{3,}|~{3,})\s*$/.exec(ln);
-      if (closer && closer[1][0] === fence[0] && closer[1].length >= fence.length) fence = null;
-      return '';
-    }
-    // A fence may open on a list item's first line (- ```js). A backtick fence's info string cannot
-    // hold a backtick, so ```x``` on one line is inline code.
-    const opener = /^(?:(\s*(?:[-*+]|\d+[.)])\s+)|\s*)(`{3,}(?=[^`]*$)|~{3,})/.exec(ln);
-    if (opener) { fence = opener[2]; itemColumn = opener[1] ? opener[1].length : 0; return ''; }
-    return ln;
-  }));
+  // markdown-code.mjs finds them, for lint-links.mjs too.
+  const outsideCode = scanMarkdown(lines).prose;
 
   // Check 1: any markdown link whose target is not an absolute URL / anchor is a workspace-relative
   // path -- forbidden in the posted comment (it would 404 or leak a local path).

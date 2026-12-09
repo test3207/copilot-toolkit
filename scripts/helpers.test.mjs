@@ -775,7 +775,7 @@ test('lint-links requires a shipped document to link only to files that ship wit
     fs.mkdirSync(path.dirname(path.join(toolkit, rel)), { recursive: true });
     fs.writeFileSync(path.join(toolkit, rel), text);
   };
-  for (const rel of ['scripts/lint-links.mjs', 'scripts/cli-args.mjs', 'install/runtime.mjs']) copy(rel);
+  for (const rel of ['scripts/lint-links.mjs', 'scripts/cli-args.mjs', 'scripts/markdown-code.mjs', 'install/runtime.mjs']) copy(rel);
   copy('README.md', '# Source only\n');
   copy('.github/skills/work/shared.md', '# Shipped\n');
   copy('.github/skills/work/draft.md', '# In source, not in runtimeFiles\n');
@@ -1321,4 +1321,110 @@ test('pr-review-assemble lint flags relative links only outside inline code and 
   const issue = [{ pattern: '(?<!\\w)#\\d+', autoLinksTo: 'issue', safeReplacement: '[N]' }];
   const autoLinks = lint(['Escaped backticks do not hide \\`#21\\`.', '', 'A wrapped span `x #22', 'y` hides it.'], issue).report.autoLinks;
   assert.deepEqual(autoLinks.map(({ lines }) => lines), [[1]]);
+});
+
+test('lint-links and pr-review-assemble lint find the same links outside code, from markdown-code.mjs', (context) => {
+  const workspace = fs.mkdtempSync(path.join(os.tmpdir(), 'markdown-code-'));
+  context.after(() => fs.rmSync(workspace, { recursive: true, force: true }));
+  const lines = [
+    'An unclosed double run is literal: ``[a](missing-a.md)` and so is the single one.',
+    '',
+    '```x``` [b](missing-b.md) opens no fence: a backtick fence\'s info string holds no backtick,',
+    '[c](missing-c.md) so this line is prose too.',
+    '',
+    '- ```js',
+    '  const open = true;',
+    '',
+    '[d](missing-d.md) after the item: its unclosed fence ended with it.',
+    '',
+    '## A heading with a stray `',
+    '[e](missing-e.md) on the next line is a new paragraph `',
+    '',
+    'A stray ` above a break',
+    '***',
+    '[f](missing-f.md) below it, with a stray `',
+    '',
+    'A setext title with a stray `',
+    '===',
+    '[g](missing-g.md) below it, with a stray `',
+    '',
+    '| a | b |',
+    '| - | - |',
+    '| `[h](missing-h.md) | x` |',
+    '',
+    'Prose with a stray `',
+    '> [i](missing-i.md) in a quote that follows it `',
+    '',
+    '> A span in a quote `[j](nowhere-j.md)',
+    '> wraps` onto the next quote line.',
+    '',
+    'Prose with a stray `',
+    '<!-- an HTML comment starts a block -->',
+    '[k](missing-k.md) `',
+    '',
+    'A span `[l](nowhere-l.md)',
+    '<version>` wraps onto a line that starts with an inline tag.',
+    '',
+    '- ```js',
+    '\tconst tab = "a ` in code, indented past the item\'s content by a tab";',
+    '  ```',
+    '[m](missing-m.md) after the closed fence `',
+    '',
+    '<pre>',
+    'a lone ` in raw HTML',
+    '</pre>',
+    '[n](missing-n.md) after the HTML block `',
+    '',
+    '<!--',
+    '```',
+    '-->',
+    '[o](missing-o.md) after a comment that holds a fence line',
+    '',
+    'A stray ` before [p](missing-p.md), on the line above an HTML block',
+    '<details> `',
+    '',
+    'A span `[q](nowhere-q.md)',
+    '<https://example.com>` wraps onto a line that starts with an autolink.',
+    '',
+    'A span `[r](nowhere-r.md)',
+    '<!x>` wraps too: only <! and an uppercase letter starts an HTML block.',
+  ];
+  const expected = [[1, 'a'], [3, 'b'], [4, 'c'], [9, 'd'], [12, 'e'], [16, 'f'], [20, 'g'], [24, 'h'], [27, 'i'], [34, 'k'],
+    [42, 'm'], [47, 'n'], [52, 'o'], [54, 'p']];
+
+  const doc = path.join(workspace, 'doc.md');
+  fs.writeFileSync(doc, lines.join('\n'));
+  const links = run('lint-links.mjs', [doc]);
+  assert.equal(links.status, 1, links.stderr);
+  assert.deepEqual(links.stdout.trim().split(/\r?\n/), expected.map(([line, name]) => `${doc}:${line}: missing-${name}.md`));
+
+  const out = path.join(workspace, 'pr-review', 'r', '1');
+  fs.mkdirSync(out, { recursive: true });
+  for (const eol of ['\n', '\r\n']) {
+    fs.writeFileSync(path.join(out, 'pr-comment.md'), lines.join(eol));
+    const lint = run('pr-review-assemble.mjs', ['lint', '--repo', 'r', '--pr-id', '1'], workspace);
+    assert.equal(lint.status, 3, lint.stderr);
+    assert.deepEqual(JSON.parse(lint.stdout).relativeLinks.map(({ line }) => line), expected.map(([line]) => line));
+  }
+});
+
+test('scanMarkdown gives each fenced line its opening fence and each prose block its line range', async () => {
+  const { scanMarkdown } = await import('./markdown-code.mjs');
+  assert.deepEqual(scanMarkdown([
+    'A span `a',
+    'b` wraps, \\`c` is literal.',
+    '<!-- a comment `x -->',
+    '- ```js',
+    '  code',
+    '```',
+    'still code: the unindented fence ended the item and opened a fence of its own',
+  ]), {
+    prose: ['A span   ', '   wraps, \\`c` is literal.', '<!-- a comment `x -->', '', '', '', ''],
+    fenceStart: [-1, -1, -1, 3, 3, 5, 5],
+    blocks: [{ first: 0, last: 1 }, { first: 2, last: 2 }],
+  });
+  // A quote takes in a lazy line and ends at a lone >; <pre> holds its blank line and ends at </pre>.
+  const quotesAndHtml = scanMarkdown(['> a `x', 'lazy` b', '', '> c `y', '>', '> d` e', '<pre>', '', '`z', '</pre>', 'f`']);
+  assert.deepEqual(quotesAndHtml.blocks, [{ first: 0, last: 1 }, { first: 3, last: 3 }, { first: 5, last: 5 }, { first: 6, last: 9 }, { first: 10, last: 10 }]);
+  assert.deepEqual(quotesAndHtml.prose.slice(0, 6), ['> a   ', '      b', '', '> c `y', '>', '> d` e']);
 });
