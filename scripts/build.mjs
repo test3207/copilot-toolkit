@@ -7,6 +7,7 @@ import { runtimeFiles, bootstrapFiles, runtimePath, hash, identity, safePath, re
   validatePackage, validateVendor, validateActiveRuntime, activateRuntime } from '../install/runtime.mjs';
 
 const buildInputs = ['scripts/build.mjs'];
+const checkoutRoot = fileURLToPath(new URL('../', import.meta.url));
 // Text that more than one shipped file must carry in full lives once here. A shipped Markdown file
 // names a fragment on a line of its own, `<!-- include: <name>.md -->`, and the build writes the
 // fragment's text in place of that line. Text after the marker on the same line is a note for a
@@ -102,7 +103,7 @@ export async function stageBuild({ sourceRoot, stagingParent, fault = () => {} }
   }
 }
 
-export async function build({ sourceRoot = fileURLToPath(new URL('../', import.meta.url)), fault } = {}) {
+export async function build({ sourceRoot = checkoutRoot, fault } = {}) {
   const candidate = await stageBuild({ sourceRoot, stagingParent: sourceRoot, fault });
   try {
     activateRuntime({ mount: sourceRoot, candidate: candidate.root, fault });
@@ -115,7 +116,7 @@ export async function build({ sourceRoot = fileURLToPath(new URL('../', import.m
 // Stages and validates the build in a temporary directory, then removes it: the source checkout and
 // its active runtime stay as they are, so a session that runs from that runtime is not disturbed.
 // Activation would also validate the checkout's own vendor tree, which the staged copy cannot show.
-export async function checkBuild({ sourceRoot = fileURLToPath(new URL('../', import.meta.url)) } = {}) {
+export async function checkBuild({ sourceRoot = checkoutRoot } = {}) {
   const temporary = fs.mkdtempSync(path.join(os.tmpdir(), 'toolkit-build-check-'));
   try {
     // The builder refuses linked ancestors, and a temporary directory can sit under one (macOS /var).
@@ -141,7 +142,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.ar
       process.exitCode = 1;
     }
   } else {
-    const mount = fileURLToPath(new URL('../', import.meta.url));
+    const mount = checkoutRoot;
     let previous;
     try { previous = validateActiveRuntime(mount); } catch {}
     try {

@@ -73,6 +73,7 @@ const expectedRuntime = `
 .github/skills/work/steps/closure-gate.md
 .github/skills/work/steps/kusto.md
 .github/skills/work/steps/pr.md
+.github/skills/work/steps/review-round.md
 .github/skills/work/steps/spec-template.md
 LICENSE
 plugin.json
@@ -809,6 +810,9 @@ test('build --check validates a staged build and leaves the checkout, its runtim
   assert.equal(execute(process.execPath, [builder], consumerRoot).status, 0);
   const runtimeBytes = () => fileSet(root, 'build').map(relative => [relative, fs.readFileSync(path.join(root, relative))]);
   const runtime = runtimeBytes();
+  // The case the /work PR step uses: a check that passes while a runtime is active.
+  assert.equal(check().status, 0);
+  assert.deepEqual(runtimeBytes(), runtime);
   // A stray vendor file passes the staged copy and fails only the checkout's own vendor check.
   write(root, 'install/vendor/stray.txt', 'stray');
   const stray = check();
