@@ -72,6 +72,13 @@ consumers pin a tag (`git submodule add -b vX.Y.Z`) and vendored consumers vendo
 one (`--ref vX.Y.Z`); both bump explicitly. Plugin consumers receive the version
 published to the marketplace.
 
+## Baseline models
+
+The skills and agents are written and tested against two models: Claude Opus and GPT-6.2
+Astra. Before a tag, each of them runs one real `/pr-review` and one real `/work` on the
+candidate runtime. Other models may work but are untested. The agents pin no model and run
+on the caller's.
+
 ## Contributing
 
 PRs welcome. Every PR that touches `.github/skills/`, `.github/agents/`,
