@@ -30,7 +30,7 @@ Ask the user for:
 
 | Item | Value |
 | ---- | ----- |
-| Skill version | `v1.6` (skill conversion of onboard-repo tool v2.0; own `/onboard-repo` entry in v1.1; no MCP in v1.2; `coding-standards` written from the tech stack in v1.3; `design-docs` written from the repo's design documents in v1.4; one `toolkit-root` test and a not-built STOP in the source copy in v1.5; the optional `reviewers` row in v1.6) |
+| Skill version | `v1.6.1` (skill conversion of onboard-repo tool v2.0; own `/onboard-repo` entry in v1.1; no MCP in v1.2; `coding-standards` written from the tech stack in v1.3; `design-docs` written from the repo's design documents in v1.4; one `toolkit-root` test and a not-built STOP in the source copy in v1.5; the optional `reviewers` row in v1.6; the Step 5-6 templates in `steps/registry.md` in v1.6.1) |
 | Providers | [providers/ado.md](./providers/ado.md), [providers/github.md](./providers/github.md), [providers/generic-git.md](./providers/generic-git.md). Add a new file under `providers/` for new hosts; no workflow edits required. |
 | Subagents | None — all steps sequential / deterministic. |
 | Hand-off | Step 7 dispatches [`distill-submodule-rules`](../distill-submodule-rules/SKILL.md) to surface the submodule's own Copilot rules in the host workspace. |
@@ -73,40 +73,11 @@ Run the **resolveOwnership** recipe. It returns `{ kind, value, registryKey }`. 
 
 ### 5. Create registry entry
 
-Create `.github/prompts/workflows/registry/<repoName>.md` with:
-
-1. **Generic header** (every entry):
-
-   ```markdown
-   # <repoName>
-
-   | Key | Value |
-   | ----- | ------- |
-   | path | `repos/<repoName>` |
-   | tech | `<tech stack>` |
-   | branch | `<branch>` |
-   | coding-standards | `{toolkit-root}/skills/coding-standards/common.md`, <more paths> |
-   ```
-
-   Write `coding-standards` as paths ([coding-standards SKILL.md](../coding-standards/SKILL.md) defines the field), keeping the literal `{toolkit-root}`: `common.md` as shown; then the language file in the same directory for each language of the tech stack the toolkit ships one for (`typescript.md` for TypeScript or JavaScript, `csharp.md` for C#); then `repos/<repoName>/.github/copilot-instructions.md` if the submodule has that file, and `repos/<repoName>/.github/instructions/*.instructions.md` if it has that directory. The user can add the repo's other standards files later.
-
-   If the submodule has architecture, decision-record, contributing or testing-guide documents, add a `design-docs` row after `coding-standards`, with paths in the same form (for example `repos/<repoName>/ARCHITECTURE.md`, `repos/<repoName>/docs/adr/*.md`, `repos/<repoName>/CONTRIBUTING.md`). `/pr-review` gives them to its design reviewer as the repo's conventions. Omit the row when there are none: `/pr-review` then looks in fixed locations itself.
-
-2. **Provider block**: insert the table rows from the provider's **registryTemplate** section verbatim (with substituted values).
-
-3. **Optional rows** (ask user; omit if unknown): `monorepo`, `bot-identity-ids`, `pr-template`, `frameworks`, `reviewers` (who `/work` asks to review its PRs, in the PR host's terms, for example `@copilot` on GitHub).
-
-4. **Source Paths section** (optional): if the user knows a monorepo layout, append a `## Services` table mirroring an existing entry. Otherwise skip.
+Create `.github/prompts/workflows/registry/<repoName>.md` as [steps/registry.md](./steps/registry.md) says; read it now (it also gives the Step 6 index row).
 
 ### 6. Update registry index
 
-Append a row to `.github/prompts/workflows/registry/index.md` Repos table:
-
-```markdown
-| <repoName> | `repos/<repoName>` | <tech> | <pr-platform> | <ado-repo-org-or-empty> | <ado-wi-org-or-empty> |
-```
-
-For non-ADO providers, leave the ADO columns empty (`-`).
+Append a row to `.github/prompts/workflows/registry/index.md` Repos table, in the form [steps/registry.md](./steps/registry.md) gives.
 
 ### 7. Distill submodule rules
 
@@ -142,4 +113,5 @@ Show:
 - [providers/ado.md](./providers/ado.md) — ADO provider (`az` + REST; WI-or-area-path ownership).
 - [providers/github.md](./providers/github.md) — GitHub provider (`gh` CLI primary; CODEOWNERS-based ownership).
 - [providers/generic-git.md](./providers/generic-git.md) — fallback provider for any git remote.
+- [steps/registry.md](./steps/registry.md) — the registry entry (Step 5) and the index row (Step 6).
 - [../distill-submodule-rules/SKILL.md](../distill-submodule-rules/SKILL.md) — host-side rule distillation invoked from Step 7.

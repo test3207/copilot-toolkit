@@ -120,7 +120,7 @@ Consumer-owned files still live in the workspace:
   `.github/prompts/workflows/registry/index.md` with one row per repository and
   `.github/prompts/workflows/registry/<repo>.md` with its metadata. To register
   the workspace repository itself, use `.` as its path. The index row and the
-  per-host fields are defined in the plugin's `skills/onboard-repo/SKILL.md` and
+  per-host fields are defined in the plugin's `skills/onboard-repo/steps/registry.md` and
   the `registryTemplate` of `skills/onboard-repo/providers/<host>.md`;
   `/onboard-repo` itself mounts other repositories as submodules and is not
   needed for this. Set `issue-tracker` to where tracked items live (`/work`

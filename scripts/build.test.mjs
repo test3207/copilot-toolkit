@@ -37,6 +37,7 @@ const expectedRuntime = `
 .github/skills/onboard-repo/providers/ado.md
 .github/skills/onboard-repo/providers/generic-git.md
 .github/skills/onboard-repo/providers/github.md
+.github/skills/onboard-repo/steps/registry.md
 .github/skills/pr-review/SKILL.md
 .github/skills/pr-review/anti-patterns/async-types.md
 .github/skills/pr-review/anti-patterns/control-flow.md
