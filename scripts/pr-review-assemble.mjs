@@ -232,10 +232,16 @@ function checkResult(r) {
     for (const k of ['needsConfirm', 'blocking']) if (it[k] !== undefined && typeof it[k] !== 'boolean') bad(f(k), 'true or false');
     if (it.validation !== undefined && it.validation !== null) oneOf(f('validation'), it.validation, VALIDATIONS);
     else if (it.severity === 'High' || it.severity === 'Medium') bad(f('validation'), 'the validator verdict: every Medium+ finding goes through Step 7e');
+    // The tags.md table "Validator verdict -> tag effect".
     if (it.validation === 'refuted' && (it.severity !== 'Nit' || it.needsConfirm)) bad(f('validation'), 'a refuted finding stays only as a Nit, without needsConfirm');
     if (it.validation === 'unverifiable' && it.needsConfirm !== true) bad(f('needsConfirm'), 'true on an unverifiable finding');
+    if (['confirmed', 'upgraded', 'theoretical'].includes(it.validation) && it.needsConfirm === true) bad(f('needsConfirm'), `false on a ${it.validation} finding: the validator settled it`);
+    if (it.validation === 'theoretical' && kinds.includes('Design') && it.severity !== 'Low') bad(f('severity'), '"Low" on a theoretical Design finding');
+    // A Bug blocks only with a standard-workflow repro, which the main agent judges; a Design at High
+    // without needsConfirm always does (tags.md Verdict mapping).
     const forces = it.needsConfirm !== true && ((kinds.includes('Bug') && (it.severity === 'High' || it.severity === 'Medium')) || (kinds.includes('Design') && it.severity === 'High'));
     if (it.blocking === true && !forces) bad(f('blocking'), 'true only on a Bug at Medium+ or a Design at High, without needsConfirm');
+    if (it.blocking !== true && kinds.includes('Design') && it.severity === 'High' && it.needsConfirm !== true) bad(f('blocking'), 'true on a Design finding at High without needsConfirm: it forces Request Changes');
     if (!oneLine(it.path) || /^(?:[a-z][a-z0-9+.-]*:|\/)/i.test(it.path) || it.path.includes('\\') || it.path.split('/').includes('..')) {
       bad(f('path'), 'the repo-relative path, with / separators');
     }

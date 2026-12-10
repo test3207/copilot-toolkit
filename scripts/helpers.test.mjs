@@ -1163,6 +1163,9 @@ test('pr-review-assemble tldr refuses a result.json it cannot trust, names every
       { ...items[3], needsConfirm: true, validation: 'refuted' },
       { ...items[0], path: '/abs/x.mjs', startLine: 5, endLine: 4, url: 'x.mjs#L5' },
       { ...items[0], path: 'a/../b.mjs', severity: 'Minor' },
+      { ...items[1], severity: 'High' },
+      { ...items[1], validation: 'theoretical' },
+      { ...items[0], severity: 'Medium', kinds: ['Bug'], validation: 'confirmed', needsConfirm: true },
     ],
     notActioned: [{ description: '**[Low]** An old item', reason: 'refuted' }],
   }));
@@ -1175,6 +1178,8 @@ test('pr-review-assemble tldr refuses a result.json it cannot trust, names every
     'actionItems[4].path: the repo-relative path', 'actionItems[4].endLine:', 'actionItems[4].url:',
     'actionItems[5].path:', 'actionItems[5].severity: "Minor", not one of High | Medium | Low | Nit', 'verdict: "Request Changes": 1 item(s) block',
     'notActioned[0].description: the finding without tags',
+    'actionItems[6].blocking: true on a Design finding at High without needsConfirm', 'actionItems[7].severity: "Low" on a theoretical Design finding',
+    'actionItems[8].needsConfirm: false on a confirmed finding',
   ]) assert.ok(problems.some((p) => p.startsWith(expected)), `${expected}\n${problems.join('\n')}`);
   for (const file of ['sections/05-tldr.md', 'review.json']) assert.equal(fs.existsSync(path.join(out, file)), false, file);
 
@@ -1191,9 +1196,10 @@ test('pr-review-assemble tldr accepts every tag of the allowlist the review agen
   const kinds = set(/optional Kind \(([^;]*);/);
   assert.ok(severities.length === 4 && kinds.includes('Design'), `${severities} ${kinds}`);
   const item = (severity, kind) => ({ severity, kinds: [kind], path: 'a.mjs', startLine: 1, url: 'https://x.test/a.mjs#L1',
-    description: 'd', source: kind === 'Design' ? 'design' : 'logic', validation: ['High', 'Medium'].includes(severity) ? 'confirmed' : null });
+    description: 'd', source: kind === 'Design' ? 'design' : 'logic', validation: ['High', 'Medium'].includes(severity) ? 'confirmed' : null,
+    blocking: kind === 'Design' && severity === 'High' });
   const linkFirst = { ...item('Low', 'Docs'), description: '[b.md#L2](https://x.test/b.md#L2) still names the old file.' };
-  const all = tldr(reviewResult({ verdict: 'Approve', actionItems: [...severities.flatMap((s) => kinds.map((k) => item(s, k))), linkFirst], notActioned: [] }));
+  const all = tldr(reviewResult({ verdict: 'Request Changes', actionItems: [...severities.flatMap((s) => kinds.map((k) => item(s, k))), linkFirst], notActioned: [] }));
   assert.equal(all.status, 0, all.stderr);
   const other = tldr(reviewResult({ verdict: 'Approve', actionItems: [item('Low', 'Suggestion')], notActioned: [] }));
   assert.equal(other.status, 1);
