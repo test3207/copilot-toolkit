@@ -76,7 +76,7 @@ Step 3's script already computed and persisted the change set -- no extra `git` 
 node "{toolkit-root}/scripts/pr-review-assemble.mjs" init --repo {repo} --pr-id {prId}
 ```
 
-This creates `pr-review/{repo}/{prId}/sections/` and clears any prior `*.md` so a subagent's new section file doesn't collide with a prior run's. It also deletes the files an earlier run wrote after Step 5, among them `pr-comment.md` (its `removed` output lists them), so a run that stops before Step 8 cannot lint or post the old comment. This run's files from Steps 1-4 stay.
+This creates `pr-review/{repo}/{prId}/sections/` and clears any prior `*.md` so a subagent's new section file doesn't collide with a prior run's. It also deletes the files an earlier run wrote after `init`, among them `link-patterns.json` and `pr-comment.md` (its `removed` output lists them), so a run that stops before Step 8 cannot lint or post the old comment. This run's files from Steps 1-4 stay.
 
 From the provider file's `fileLinkTemplate` definition, substitute every host/registry/`prInfo`-derived placeholder (e.g. `{org}`, `{repo}`, `{prId}`, `{headSha}`) using the values from Step 1 + the matched registry entry. The result is `fileLinkTemplate` -- a string containing ONLY the per-finding placeholders `{path}`, `{startLine}`, `{endLine}`. Build `repoFileLinkTemplate` the same way from the provider's `### repoFileLinkTemplate` (the link for a file the PR does not change). Remember both strings for Step 7 dispatch and Step 8 Action Items.
 
