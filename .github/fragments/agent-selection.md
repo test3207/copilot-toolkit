@@ -1,0 +1,1 @@
+Pick each agent by its `name`, which the harness may show in another form: an installed plugin prefixes it (for example `copilot-toolkit:<name>`), and VS Code can list the agent under a generated ID such as `vscode-agent-<hash>`, with the name only at the start of its description.

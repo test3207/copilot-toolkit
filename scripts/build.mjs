@@ -12,7 +12,7 @@ const checkoutRoot = fileURLToPath(new URL('../', import.meta.url));
 // names a fragment on a line of its own, `<!-- include: <name>.md -->`, and the build writes the
 // fragment's text in place of that line. Text after the marker on the same line is a note for a
 // reader of the unbuilt source, and goes with the line. Fragments do not ship and cannot include each other.
-export const fragmentFiles = ['closure-validator-gate.md', 'closure-validator-inputs.md', 'closure-validator-refuted-note.md',
+export const fragmentFiles = ['agent-selection.md', 'closure-validator-gate.md', 'closure-validator-inputs.md', 'closure-validator-refuted-note.md',
   'closure-validator-summary-counts.md', 'coding-standards-paths.md', 'pr-review-agent-inputs.md', 'pr-review-auto-links.md', 'pr-review-file-links.md',
   'pr-review-instruction-files.md', 'pr-review-tag-allowlist.md', 'terminal-safety-rules.md', 'toolkit-root-input.md', 'toolkit-root-resolution.md',
   'work-explorer-dispatch-inputs.md', 'work-publish-design-confirm.md',

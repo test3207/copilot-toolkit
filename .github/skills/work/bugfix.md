@@ -68,7 +68,7 @@ ranked hypothesis), or mark it `main-agent addition`.
 ### 2.4 RCA confirmation
 
 Present artifacts (2.3) to user. **Wait for explicit confirmation of the root cause
-before designing the fix.**
+before designing the fix** (when the user authorized the run to continue without questions, present them and go on: that authorization is the confirmation).
 
 ---
 
@@ -116,4 +116,4 @@ for cross-layer fixes. The tracer enumerates real callers; you do not.
 
 ### 3.3 Confirmation
 
-**Wait for explicit user confirmation before implementing.**
+Present artifacts (3.1) to user. **Wait for explicit user confirmation before implementing** (when the user authorized the run to continue without questions, present them and go on: that authorization is the confirmation).

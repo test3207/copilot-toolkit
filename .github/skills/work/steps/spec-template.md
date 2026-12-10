@@ -57,4 +57,7 @@ under the registry `path` (both resolved from the workspace root; for example
 registry build replaces the runtime this session and its subagents run from. Give
 the build to the main agent in the spec (`run by: main agent`); the main agent
 runs it at the PR step, or only checks it there while something else uses that
-runtime ([pr.md](./pr.md), PR). Otherwise the implementer runs it.
+runtime ([pr.md](./pr.md), PR). Otherwise the implementer runs it. Quote old forms
+and version lines from the source files on the feature branch (`shared.md`
+Implement), never from their copies under `{toolkit-root}`: until that build, the
+runtime may hold a build of an older checkout.
