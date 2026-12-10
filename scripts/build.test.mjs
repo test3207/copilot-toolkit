@@ -44,6 +44,8 @@ const expectedRuntime = `
 .github/skills/pr-review/anti-patterns/index.md
 .github/skills/pr-review/anti-patterns/lang/typescript-react.md
 .github/skills/pr-review/anti-patterns/semantic.md
+.github/skills/pr-review/config/pr-review-json.md
+.github/skills/pr-review/config/pr-review-local.md
 .github/skills/pr-review/decision.md
 .github/skills/pr-review/design/catalog.md
 .github/skills/pr-review/design/index.md
@@ -54,6 +56,7 @@ const expectedRuntime = `
 .github/skills/pr-review/rules.md
 .github/skills/pr-review/steps/analyze.md
 .github/skills/pr-review/steps/finalize.md
+.github/skills/pr-review/steps/header-template.md
 .github/skills/pr-review/steps/prep.md
 .github/skills/pr-review/tags.md
 .github/skills/pr-review/workflow.md
