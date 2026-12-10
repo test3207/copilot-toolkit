@@ -80,7 +80,8 @@ At Medium and Full depth, each artifact above follows the subagent-fidelity rule
 ### 2.4 Confirmation
 
 Present artifacts (2.3) + classification (2.1) to the user. **Wait for explicit user
-confirmation before proceeding.**
+confirmation before proceeding** (when the user authorized the run to continue without
+questions, present them and go on: that authorization is the confirmation).
 
 ---
 

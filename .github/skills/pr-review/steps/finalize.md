@@ -47,7 +47,7 @@ node "{toolkit-root}/scripts/pr-review-assemble.mjs" lint --repo {repo} --pr-id 
 
 `link-patterns.json` is a JSON array `[{ "pattern", "autoLinksTo", "safeReplacement" }, ...]` copied from the provider's `autoLinkForbiddenPatterns` table (omit `--patterns` only if the provider defines none). Both checks skip inline code, fenced code blocks and HTML comments. The gate checks (1) any markdown link whose target is not an absolute URL / anchor (workspace-relative -- forbidden), and (2) each provider pattern, matched only against text a host would auto-link: Markdown links (text and target) and URLs are skipped as well, since those are the providers' safe forms and a file permalink carries the head commit SHA.
 
-Exit `0` = clean, proceed. Exit `3` = the JSON stdout lists `relativeLinks` and `autoLinks` (each with line numbers + the safe replacement) -> STOP: edit the offending section file(s), re-run 9.1 to rebuild `review.md`, then re-run 9.1b. Do NOT proceed to 9.2 with violations.
+Exit `0` = clean, proceed. Exit `3` = the JSON stdout lists `relativeLinks` and `autoLinks` (each with `pr-comment.md` line numbers + the safe replacement) -> STOP: edit the offending section file(s), rebuild `pr-comment.md` with the Step 8 item 5 `comment` recipe (same `comment-meta.json`), re-run 9.1 to rebuild `review.md`, then re-run 9.1b: the gate reads, and 9.2 posts, `pr-comment.md`, not the section files. Do NOT proceed to 9.2 with violations.
 
 ### 9.2 Post PR Comment (gated by `post-mode` from Step 0)
 

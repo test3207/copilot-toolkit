@@ -27,7 +27,11 @@ The lifecycle item MUST be created by the main agent (subagent has no provider t
 
 Who edits is set by the SKILL.md MANDATORY table: a confirmed Light change (a
 one-line typo, a single-value config tweak) inline and without a spec, every other
-depth through `work-implementer` with the steps below.
+depth through `work-implementer` with the steps below. Before the first edit of either,
+branch from the fetched target in the registry `path` (`git -C <path> fetch origin
+<branch>`, then `git -C <path> switch -c <feature-branch> origin/<branch>`; on a
+failure, for example local changes, Surface to user). Take every line the spec quotes
+from that tree; `steps/spec-template.md` says which files a self-hosting entry reads.
 
 ### 1. Write spec to `tmp/work/<item-id>/spec.md`
 
