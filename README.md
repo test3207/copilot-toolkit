@@ -74,10 +74,11 @@ published to the marketplace.
 
 ## Baseline models
 
-The skills and agents are written and tested against two models: Claude Opus and GPT-6.2
-Astra. Before a tag, each of them runs one real `/pr-review` and one real `/work` on the
-candidate runtime. Other models may work but are untested. The agents pin no model and run
-on the caller's.
+The skills and agents are written and tested against two models: Claude Opus 5.5 and
+GPT-6.2 Astra. Before a tag, each of them runs one real `/pr-review` and one real `/work` on
+a release-candidate runtime. Every fix those runs lead to is reviewed with `/pr-review`, and
+the final runtime reviews the release PR itself. Other models may work but are untested.
+Agents inherit the caller's model ([subagent-design.md](.github/skills/tool-dev/subagent-design.md)).
 
 ## Contributing
 
