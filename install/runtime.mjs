@@ -9,7 +9,8 @@ const skills = {
   'onboard-repo': ['SKILL.md', 'providers/_index.md', 'providers/ado.md', 'providers/github.md', 'providers/generic-git.md'],
   'pr-review': [
     'SKILL.md', 'workflow.md', 'reference.md', 'rules.md', 'tags.md', 'decision.md',
-    'steps/prep.md', 'steps/analyze.md', 'steps/finalize.md',
+    'steps/prep.md', 'steps/header-template.md', 'steps/analyze.md', 'steps/finalize.md',
+    'config/pr-review-json.md', 'config/pr-review-local.md',
     'providers/_index.md', 'providers/ado.md', 'providers/github.md',
     'design/index.md', 'design/catalog.md',
     'anti-patterns/index.md', 'anti-patterns/async-types.md', 'anti-patterns/control-flow.md',
