@@ -29,6 +29,8 @@ const expectedRuntime = `
 .github/skills/coding-standards/csharp.md
 .github/skills/coding-standards/typescript.md
 .github/skills/dep-audit/SKILL.md
+.github/skills/dep-audit/steps/fix.md
+.github/skills/dep-audit/steps/plan-format.md
 .github/skills/distill-submodule-rules/SKILL.md
 .github/skills/onboard-repo/SKILL.md
 .github/skills/onboard-repo/providers/_index.md
@@ -81,6 +83,7 @@ scripts/add-submodule.mjs
 scripts/ado-rest.mjs
 scripts/cli-args.mjs
 scripts/derive-repo-context.mjs
+scripts/feature-branch.mjs
 scripts/github-rest.mjs
 scripts/kusto-rest.mjs
 scripts/lint-recipes.mjs
@@ -256,7 +259,7 @@ test('minimal runtime rejects source fallback and executes without authoring fil
   }
   for (const name of ['work', 'pr-review', 'dep-audit', 'tool-dev', 'onboard-repo']) {
     const entry = fs.readFileSync(path.join(candidate.root, 'build/skills', name, 'SKILL.md'), 'utf8');
-    if (name !== 'dep-audit') assert.match(entry, /first of these candidates that contains both `skills\/` and `scripts\/`/);
+    assert.match(entry, /first of these candidates that contains both `skills\/` and `scripts\/`/);
     assert.doesNotMatch(entry, /^user-invocable: false$/m);
     assert.doesNotMatch(entry, /Test-Path '\.copilot-toolkit\/\.github'|else \{ '\.github' \}/);
   }
@@ -353,7 +356,7 @@ test('fragments are written in place of include lines, and a bad include or unus
     'agent-selection.md': ['pr-review', 'work'].map(name => `build/skills/${name}/SKILL.md`),
     'terminal-safety-rules.md': ['build/skills/work/rules/terminal-safety.md', 'build/templates/copilot-instructions.template.md'],
     'toolkit-root-input.md': [...prReviewAgents, ...closureValidators, 'build/agents/work-implementer.agent.md'],
-    'toolkit-root-resolution.md': ['pr-review', 'work', 'onboard-repo', 'tool-dev'].map(name => `build/skills/${name}/SKILL.md`),
+    'toolkit-root-resolution.md': ['pr-review', 'work', 'onboard-repo', 'tool-dev', 'dep-audit'].map(name => `build/skills/${name}/SKILL.md`),
     'pr-review-agent-inputs.md': prReviewAgents,
     'pr-review-file-links.md': prReviewAgents,
     'pr-review-auto-links.md': prReviewAgents,
