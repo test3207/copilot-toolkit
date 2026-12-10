@@ -195,8 +195,9 @@ const RESULT_KEYS = ['headSha', 'verdict', 'summary', 'metrics', 'cleanMode', 'a
 const ITEM_KEYS = ['severity', 'kinds', 'needsConfirm', 'blocking', 'path', 'startLine', 'endLine', 'url', 'description', 'source', 'validation'];
 const COVERAGE_LABELS = { analyzed: 'Analyzed in depth', sampled: 'Sampled', skipped: 'Skipped' };
 
-// A bracket tag such as [High] or **[Bug]** at the start; a Markdown link there is fine.
-const LEADING_TAG = /^\s*(?:\*\*)?\[[^\]]+\](?!\()/;
+// A bracket tag such as [High] or **[Bug]** at the start. A Markdown link there is fine, also one whose
+// text holds brackets, such as [app/[id]/page.tsx#L2](url): a tag holds no bracket.
+const LEADING_TAG = /^\s*(?:\*\*)?\[[^[\]]+\](?!\()/;
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const oneLine = (v) => typeof v === 'string' && v.trim() !== '' && !/[\r\n]/.test(v);
 
@@ -241,6 +242,7 @@ function checkResult(r) {
     // without needsConfirm always does (tags.md Verdict mapping).
     const forces = it.needsConfirm !== true && ((kinds.includes('Bug') && (it.severity === 'High' || it.severity === 'Medium')) || (kinds.includes('Design') && it.severity === 'High'));
     if (it.blocking === true && !forces) bad(f('blocking'), 'true only on a Bug at Medium+ or a Design at High, without needsConfirm');
+    if (it.blocking === true && it.validation === 'theoretical') bad(f('blocking'), 'false on a theoretical finding: only unusual input triggers it, so it has no standard-workflow repro');
     if (it.blocking !== true && kinds.includes('Design') && it.severity === 'High' && it.needsConfirm !== true) bad(f('blocking'), 'true on a Design finding at High without needsConfirm: it forces Request Changes');
     if (!oneLine(it.path) || /^(?:[a-z][a-z0-9+.-]*:|\/)/i.test(it.path) || it.path.includes('\\') || it.path.split('/').includes('..')) {
       bad(f('path'), 'the repo-relative path, with / separators');
