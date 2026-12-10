@@ -6,7 +6,8 @@ const skills = {
   'coding-standards': ['SKILL.md', 'common.md', 'csharp.md', 'typescript.md'],
   'dep-audit': ['SKILL.md', 'steps/fix.md', 'steps/plan-format.md'],
   'distill-submodule-rules': ['SKILL.md'],
-  'onboard-repo': ['SKILL.md', 'providers/_index.md', 'providers/ado.md', 'providers/github.md', 'providers/generic-git.md'],
+  'onboard-repo': ['SKILL.md', 'steps/registry.md', 'providers/_index.md', 'providers/ado.md', 'providers/github.md',
+    'providers/generic-git.md'],
   'pr-review': [
     'SKILL.md', 'workflow.md', 'reference.md', 'rules.md', 'tags.md', 'decision.md',
     'steps/prep.md', 'steps/header-template.md', 'steps/analyze.md', 'steps/finalize.md',
