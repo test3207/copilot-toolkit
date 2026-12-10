@@ -114,7 +114,7 @@ install/vendor/jsonc-parser/lib/umd/impl/parser.js
 install/vendor/jsonc-parser/lib/umd/impl/scanner.js
 install/vendor/jsonc-parser/lib/umd/impl/string-intern.js
 `.trim().split('\n').sort();
-const expectedFragments = ['closure-validator-gate.md', 'closure-validator-inputs.md', 'closure-validator-refuted-note.md',
+const expectedFragments = ['agent-selection.md', 'closure-validator-gate.md', 'closure-validator-inputs.md', 'closure-validator-refuted-note.md',
   'closure-validator-summary-counts.md', 'coding-standards-paths.md', 'pr-review-agent-inputs.md', 'pr-review-auto-links.md', 'pr-review-file-links.md',
   'pr-review-instruction-files.md', 'pr-review-tag-allowlist.md', 'terminal-safety-rules.md', 'toolkit-root-input.md', 'toolkit-root-resolution.md',
   'work-explorer-dispatch-inputs.md', 'work-publish-design-confirm.md',
@@ -350,6 +350,7 @@ test('fragments are written in place of include lines, and a bad include or unus
   const closureValidators = ['work-closure-direction-validator', 'work-closure-detail-validator']
     .map(name => `build/agents/${name}.agent.md`);
   const readers = {
+    'agent-selection.md': ['pr-review', 'work'].map(name => `build/skills/${name}/SKILL.md`),
     'terminal-safety-rules.md': ['build/skills/work/rules/terminal-safety.md', 'build/templates/copilot-instructions.template.md'],
     'toolkit-root-input.md': [...prReviewAgents, ...closureValidators, 'build/agents/work-implementer.agent.md'],
     'toolkit-root-resolution.md': ['pr-review', 'work', 'onboard-repo', 'tool-dev'].map(name => `build/skills/${name}/SKILL.md`),

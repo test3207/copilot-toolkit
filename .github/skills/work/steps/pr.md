@@ -48,8 +48,8 @@ run to continue without questions, present the summary and go on):
   (a field or prose), follow it; otherwise use the commit subject, suffix included,
   since a squash merge can take the title as its commit subject.
 - Stage + commit + push from the main agent (implementer left a clean diff), on the
-  feature branch made from the fetched target before the first edit (`shared.md`
-  Implement); that branch is `<feature-branch>` below.
+  feature branch made from the fetched target before the item's first edit
+  (`shared.md` Implement); that branch is `<feature-branch>` below.
 - Create PR (write the description to `tmp/work/<item-id>/pr-description.md` first)
   - For ADO: `node "{toolkit-root}/scripts/ado-rest.mjs" create-pr --org <ado-repo.org> --project <ado-repo.project> --repo-guid <repo-guid> --source <feature-branch> --target <branch> --title="<title>" --body-file tmp/work/<item-id>/pr-description.md` prints `{ id, url }`. Keep the `=` in `--title=`: the script rejects a separate value that starts with `-`. Use `repo-guid` from the registry (not the repo name) and `branch` as the target. ADO caps the description at 4000 characters; the script refuses a longer file rather than truncating it.
   - For GitHub: `gh pr create --repo <github-owner>/<github-repo> --base <branch> --head <feature-branch> --title "<title>" --body-file tmp/work/<item-id>/pr-description.md`; PR body includes `provider.prDescriptionLink(itemId)` (e.g. `Closes #42` for auto-close).
