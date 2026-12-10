@@ -5,7 +5,9 @@
 //
 // It stops, in this order, when:
 //   - the working tree has uncommitted changes, tracked or untracked: a switch carries them onto
-//     the branch, and the change's commit would take them along;
+//     the branch, and the change's commit would take them along. A --resume while HEAD is already
+//     on --branch does not stop: nothing is switched, and the changes are taken to be the
+//     resumed change's own work, which `resumed` lists;
 //   - a local branch named --branch exists, unless --resume says this run resumes the change that
 //     made it;
 //   - fetching --target from origin fails.
@@ -19,7 +21,7 @@
 //
 // stdout = one JSON object with a status:
 //   created       { status, branch, target, base, head }                 exit 0
-//   resumed       { status, branch, head, switched }                     exit 0
+//   resumed       { status, branch, head, switched, changes }            exit 0
 //   dirty         { status, branch, current, changes, message }          exit 3
 //   exists        { status, branch, current, head, message }             exit 4
 //   fetch-failed  { status, target, message }                            exit 5
@@ -77,6 +79,8 @@ function main(argv) {
 
   const current = tryGit(repoPath, ['symbolic-ref', '--quiet', '--short', 'HEAD']);
   const changes = git(repoPath, ['status', '--porcelain', '--untracked-files=normal']).split(/\r?\n/).filter(Boolean);
+  const existing = tryGit(repoPath, ['rev-parse', '--verify', '--quiet', `refs/heads/${branch}`]);
+  if (existing && resume && current === branch) return { status: 'resumed', branch, head: existing, switched: false, changes };
   if (changes.length) {
     throw new Stop(3, {
       status: 'dirty', branch, current, changes,
@@ -84,7 +88,6 @@ function main(argv) {
     });
   }
 
-  const existing = tryGit(repoPath, ['rev-parse', '--verify', '--quiet', `refs/heads/${branch}`]);
   if (existing && !resume) {
     throw new Stop(4, {
       status: 'exists', branch, current, head: existing,
@@ -92,8 +95,8 @@ function main(argv) {
     });
   }
   if (existing) {
-    if (current !== branch) git(repoPath, ['switch', '--quiet', branch]);
-    return { status: 'resumed', branch, head: existing, switched: current !== branch };
+    git(repoPath, ['switch', '--quiet', branch]);
+    return { status: 'resumed', branch, head: existing, switched: true, changes };
   }
 
   const remoteRef = `refs/remotes/origin/${target}`;

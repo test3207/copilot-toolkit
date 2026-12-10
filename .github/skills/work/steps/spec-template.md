@@ -11,6 +11,7 @@ Template (~25 lines):
 ## Context
 - Intent: <one paragraph>
 - Repo path: <from registry>
+- Feature branch: <feature-branch>, from `<branch>` (a resumed run reuses this name)
 - Coding standards: <ordered list of resolved paths, see below>
 - Feature-gating file: <path or N/A>
 - Build command: <from registry>; run by: implementer | main agent (self-hosting entry)

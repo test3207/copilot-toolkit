@@ -28,8 +28,8 @@ The lifecycle item MUST be created by the main agent (subagent has no provider t
 Who edits is set by the SKILL.md MANDATORY table: a confirmed Light change (a
 one-line typo, a single-value config tweak) inline and without a spec, every other
 depth through `work-implementer` with the steps below. Before the item's first edit
-(a review round stays on the PR branch), branch from the fetched target, adding
-`--resume` when this run resumes the same item (for example, its spec exists):
+(a review round stays on the PR branch), branch from the fetched target; when this
+run resumes the same item, add `--resume` and reuse the branch its spec records:
 `node "{toolkit-root}/scripts/feature-branch.mjs" --repo-path <repo-path> --target <branch> --branch <feature-branch>`.
 On a non-zero exit, Surface to user with its output, which says what stopped it;
 quote the spec's lines from that tree (self-hosting: `steps/spec-template.md`).
