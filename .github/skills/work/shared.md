@@ -31,8 +31,8 @@ depth through `work-implementer` with the steps below. Before the item's first e
 (a review round stays on the PR branch), branch from the fetched target. If `git -C
 <repo-path> status --porcelain` lists anything, Surface to user: a switch carries it
 onto the branch. Else run `git -C <repo-path> fetch origin <branch>` and `git -C
-<repo-path> switch -c <feature-branch> origin/<branch>` (Surface a failure too), and
-take every line the spec quotes from that tree (self-hosting: `steps/spec-template.md`).
+<repo-path> switch --no-track -c <feature-branch> origin/<branch>` (Surface a
+failure too); quote the spec's lines from that tree (self-hosting: `steps/spec-template.md`).
 
 ### 1. Write spec to `tmp/work/<item-id>/spec.md`
 
