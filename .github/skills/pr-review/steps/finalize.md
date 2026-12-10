@@ -38,14 +38,14 @@ Concatenates `sections/*.md` (filename order) into `review.md` with an explicit 
 
 ### 9.1b File-link + auto-link sanity check (HARD GATE before posting)
 
-Write the provider's `forbiddenAutoLinkPatterns` (built in Step 5) to a JSON file with a file-writing tool (not a shell echo, which can mangle the regex escapes), then run the gate:
+Run the gate with the `link-patterns.json` that Step 5's `patterns` recipe built from the provider's `autoLinkForbiddenPatterns` table:
 
 ```sh
 node "{toolkit-root}/scripts/pr-review-assemble.mjs" lint --repo {repo} --pr-id {prId} \
   --patterns pr-review/{repo}/{prId}/link-patterns.json
 ```
 
-`link-patterns.json` is a JSON array `[{ "pattern", "autoLinksTo", "safeReplacement" }, ...]` copied from the provider's `autoLinkForbiddenPatterns` table (omit `--patterns` only if the provider defines none). Both checks skip inline code, fenced code blocks and HTML comments. The gate checks (1) any markdown link whose target is not an absolute URL / anchor (workspace-relative -- forbidden), and (2) each provider pattern, matched only against text a host would auto-link: Markdown links (text and target) and URLs are skipped as well, since those are the providers' safe forms and a file permalink carries the head commit SHA.
+Never write or edit `link-patterns.json` by hand: when the gate exits `1` because the file is missing or unusable, re-run the Step 5 `patterns` recipe, then the gate. Both checks skip inline code, fenced code blocks and HTML comments. The gate checks (1) any markdown link whose target is not an absolute URL / anchor (workspace-relative -- forbidden), and (2) each provider pattern, matched only against text a host would auto-link: Markdown links (text and target) and URLs are skipped as well, since those are the providers' safe forms and a file permalink carries the head commit SHA.
 
 Exit `0` = clean, proceed. Exit `3` = the JSON stdout lists `relativeLinks` and `autoLinks` (each with `pr-comment.md` line numbers + the safe replacement) -> STOP: edit the offending section file(s), rebuild `pr-comment.md` with the Step 8 item 5 `comment` recipe (same `comment-meta.json`), re-run 9.1 to rebuild `review.md`, then re-run 9.1b: the gate reads, and 9.2 posts, `pr-comment.md`, not the section files. Do NOT proceed to 9.2 with violations.
 

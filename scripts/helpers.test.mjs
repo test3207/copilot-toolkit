@@ -1258,11 +1258,10 @@ test('pr-review-assemble lint flags relative links only outside inline code and 
   context.after(() => fs.rmSync(workspace, { recursive: true, force: true }));
   const out = path.join(workspace, 'pr-review', 'r', '1');
   fs.mkdirSync(out, { recursive: true });
-  const lint = (text, patterns = []) => {
+  const lint = (text, patterns = [{ pattern: '^never$', autoLinksTo: 'nothing', safeReplacement: 'anything' }]) => {
     fs.writeFileSync(path.join(out, 'pr-comment.md'), text.join('\n'));
-    const args = patterns.length ? ['--patterns', 'patterns.json'] : [];
     fs.writeFileSync(path.join(workspace, 'patterns.json'), JSON.stringify(patterns));
-    const result = run('pr-review-assemble.mjs', ['lint', '--repo', 'r', '--pr-id', '1', ...args], workspace);
+    const result = run('pr-review-assemble.mjs', ['lint', '--repo', 'r', '--pr-id', '1', '--patterns', 'patterns.json'], workspace);
     return { status: result.status, report: JSON.parse(result.stdout) };
   };
   const inCode = [
@@ -1753,4 +1752,117 @@ test('get-threads --digest keeps who said what, cuts an earlier AI Code Review t
     assert.equal(result.status, 2, result.stderr);
     assert.match(result.stderr, /--digest applies only to get-threads/);
   }
+});
+
+const shippedProvider = (name) => fileURLToPath(new URL(`../.github/skills/pr-review/providers/${name}.md`, import.meta.url));
+
+test('pr-review-assemble patterns reads the shipped providers\' auto-link tables into the file the gate uses', (context) => {
+  const workspace = fs.mkdtempSync(path.join(os.tmpdir(), 'pr-review-patterns-'));
+  context.after(() => fs.rmSync(workspace, { recursive: true, force: true }));
+  const expected = {
+    github: ['(?<!\\w)#\\d+', '@[A-Za-z0-9-]+', '\\b[0-9a-f]{7,40}\\b', 'GH-\\d+'],
+    ado: ['(?<!\\w)#\\d+'],
+  };
+  for (const [name, patterns] of Object.entries(expected)) {
+    const result = run('pr-review-assemble.mjs', ['patterns', '--repo', name, '--pr-id', '1', '--provider', shippedProvider(name)], workspace);
+    assert.equal(result.status, 0, result.stderr);
+    const file = path.join(workspace, 'pr-review', name, '1', 'link-patterns.json');
+    assert.equal(JSON.parse(result.stdout).patternsFile, file);
+    const rows = JSON.parse(fs.readFileSync(file, 'utf8'));
+    assert.deepEqual(rows.map((row) => row.pattern), patterns);
+    for (const row of rows) assert.ok(row.autoLinksTo && row.safeReplacement, JSON.stringify(row));
+  }
+  const github = JSON.parse(fs.readFileSync(path.join(workspace, 'pr-review', 'github', '1', 'link-patterns.json'), 'utf8'));
+  assert.equal(github[1].autoLinksTo, 'User or team mention (sends a notification)');
+  assert.match(github[2].safeReplacement, /quote as inline code `` `abc1234` ``$/);
+
+  // The file the patterns command wrote drives the gate unchanged.
+  fs.writeFileSync(path.join(workspace, 'pr-review', 'github', '1', 'pr-comment.md'), [
+    'Bare #12 here.',
+    'Ask @octocat.',
+    'Commit deadbeef1 here.',
+    'See GH-7.',
+    'Safe: `#12`, `deadbeef1`, o/r#12 and [abc1234](https://github.com/o/r/commit/abc1234).',
+  ].join('\n'));
+  const lint = run('pr-review-assemble.mjs', ['lint', '--repo', 'github', '--pr-id', '1', '--patterns', 'pr-review/github/1/link-patterns.json'], workspace);
+  assert.equal(lint.status, 3, lint.stderr);
+  assert.deepEqual(JSON.parse(lint.stdout).autoLinks.map(({ pattern, lines }) => [pattern, lines]), [
+    ['(?<!\\w)#\\d+', [1]], ['@[A-Za-z0-9-]+', [2]], ['\\b[0-9a-f]{7,40}\\b', [3]], ['GH-\\d+', [4]],
+  ]);
+});
+
+test('pr-review-assemble patterns fails closed on a provider table it cannot read, and lint on a missing, empty or broken patterns file', (context) => {
+  const workspace = fs.mkdtempSync(path.join(os.tmpdir(), 'pr-review-patterns-'));
+  context.after(() => fs.rmSync(workspace, { recursive: true, force: true }));
+  const header = '| Pattern (regex) | Auto-links to | Safe replacement |\n| --- | :-- | --- |';
+  const provider = (body) => `# Provider\n\n## autoLinkForbiddenPatterns\n\nIntro.\n\n${body}\n\nNotes.\n\n## postComment\n\n${header}\n| \`later\` | x | y |\n`;
+  const patterns = (text) => {
+    fs.writeFileSync(path.join(workspace, 'provider.md'), text);
+    fs.rmSync(path.join(workspace, 'pr-review'), { recursive: true, force: true });
+    const result = run('pr-review-assemble.mjs', ['patterns', '--repo', 'r', '--pr-id', '1', '--provider', 'provider.md'], workspace);
+    const file = path.join(workspace, 'pr-review', 'r', '1', 'link-patterns.json');
+    return { ...result, rows: fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : null };
+  };
+
+  // A table it can read: an escaped pipe, a note after the code span, a longer backtick run, a code span
+  // in a comment, CRLF line ends, after a commented-out table whose retired row must not count.
+  const retired = `<!--\n${header}\n| \`retired\` | x | y |\n-->`;
+  const good = patterns(provider(`${retired}\n${header}\n| \`a\\|b\` (alternation) | A or B | \`[a]\` |\n| \`\` \`x\` \`\` | code | text \\| more |\n| <!-- \`retired\` --> \`live\` | c | d |`).replace(/\n/g, '\r\n'));
+  assert.equal(good.status, 0, good.stderr);
+  assert.deepEqual(good.rows, [
+    { pattern: 'a|b', autoLinksTo: 'A or B', safeReplacement: '`[a]`' },
+    { pattern: '`x`', autoLinksTo: 'code', safeReplacement: 'text | more' },
+    { pattern: 'live', autoLinksTo: 'c', safeReplacement: 'd' },
+  ]);
+
+  for (const [text, error] of [
+    ['# Provider\n\n## postComment\n\nNone.\n', /no "## autoLinkForbiddenPatterns" section/],
+    [provider('No table here.'), /section has no table/],
+    [provider(`\`\`\`\n${header}\n| \`x\` | y | z |\n\`\`\``), /section has no table/],
+    [provider(retired), /section has no table/],
+    [provider('').replace('## autoLinkForbiddenPatterns', '<!-- ## autoLinkForbiddenPatterns -->'), /no "## autoLinkForbiddenPatterns" section/],
+    [provider(header), /line 7: the table has no rows/],
+    [provider('| Regex | Auto-links to | Safe replacement |\n| --- | --- | --- |\n| `x` | y | z |'), /line 7: the table needs the columns Pattern, Auto-links to, Safe replacement/],
+    [provider(`${header}\n| \`x\` | y | z |\n| \`a|b\` | y | z |`), /line 10: 4 cells, not 3/],
+    [provider(`${header}\n| \`x\` | y | z |\n\`w\` | y | z`), /line 10: the table must end with a blank line/],
+    [provider(`${header}\n| \`x\` | y | z |\n\`w\``), /line 10: the table must end with a blank line/],
+    [provider(`${header}\n| a+ | y | z |`), /line 9: the Pattern cell has no code span/],
+    [provider(`${header}\n| \`(\` | y | z |`), /line 9: Invalid regular expression/],
+    [provider(`${header}\n| \`x\` | y |  |`), /line 9: an empty Auto-links to or Safe replacement cell/],
+  ]) {
+    const result = patterns(text);
+    assert.equal(result.status, 1, `${text}\n${result.stdout}`);
+    assert.match(JSON.parse(result.stderr).error, error);
+    assert.match(result.stderr, /refusing to build the auto-link gate/);
+    assert.equal(result.rows, null);
+  }
+  assert.match(JSON.parse(patterns('').stderr).error, /no "## autoLinkForbiddenPatterns" section/);
+  assert.match(run('pr-review-assemble.mjs', ['patterns', '--repo', 'r', '--pr-id', '1'], workspace).stderr, /--provider <provider file> is required/);
+  assert.match(run('pr-review-assemble.mjs', ['patterns', '--repo', 'r', '--pr-id', '1', '--provider', 'missing.md'], workspace).stderr, /missing\.md: ENOENT/);
+
+  // A failed run also removes an earlier run's file, so the gate cannot read it.
+  fs.writeFileSync(path.join(workspace, 'provider.md'), provider('No table here.'));
+  fs.mkdirSync(path.join(workspace, 'pr-review', 'r', '1'), { recursive: true });
+  fs.writeFileSync(path.join(workspace, 'pr-review', 'r', '1', 'link-patterns.json'), '[]');
+  assert.equal(run('pr-review-assemble.mjs', ['patterns', '--repo', 'r', '--pr-id', '1', '--provider', 'provider.md'], workspace).status, 1);
+  assert.equal(fs.existsSync(path.join(workspace, 'pr-review', 'r', '1', 'link-patterns.json')), false);
+
+  fs.writeFileSync(path.join(workspace, 'pr-review', 'r', '1', 'pr-comment.md'), 'Text.\n');
+  for (const entry of [{ pattern: '(' }, { autoLinksTo: 'x' }]) {
+    fs.writeFileSync(path.join(workspace, 'patterns.json'), JSON.stringify([entry]));
+    const lint = run('pr-review-assemble.mjs', ['lint', '--repo', 'r', '--pr-id', '1', '--patterns', 'patterns.json'], workspace);
+    assert.equal(lint.status, 1, lint.stdout);
+    assert.match(lint.stderr, /is not a usable regex/);
+  }
+
+  // Without --patterns, lint reads this run's link-patterns.json, and refuses it missing or empty.
+  const ownFile = path.join(workspace, 'pr-review', 'r', '1', 'link-patterns.json');
+  const lintOwn = () => run('pr-review-assemble.mjs', ['lint', '--repo', 'r', '--pr-id', '1'], workspace);
+  const missing = lintOwn();
+  assert.equal(missing.status, 1, missing.stdout);
+  assert.match(JSON.parse(missing.stderr).error, /missing, not a JSON array or empty: pr-review[\\/]r[\\/]1[\\/]link-patterns\.json/);
+  fs.writeFileSync(ownFile, '[]');
+  assert.equal(lintOwn().status, 1);
+  fs.writeFileSync(ownFile, JSON.stringify([{ pattern: 'Text', autoLinksTo: 'x', safeReplacement: 'y' }]));
+  assert.deepEqual(JSON.parse(lintOwn().stdout).autoLinks.map(({ lines }) => lines), [[1]]);
 });

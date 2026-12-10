@@ -1,4 +1,4 @@
-The destination platform auto-links several bare text patterns (different per host). The main agent passed you a `forbiddenAutoLinkPatterns` list. For every entry:
+The destination platform auto-links several bare text patterns (different per host). The main agent passed you `forbiddenAutoLinkPatterns`, the path of the JSON file that lists them (see Input). Read it, and for every entry:
 
 - Never emit text that matches `pattern` in the visible text of your section file or compact summary.
 - When you would have written that pattern, use `safeReplacement` from the same row instead.

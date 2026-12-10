@@ -76,13 +76,19 @@ Step 3's script already computed and persisted the change set -- no extra `git` 
 node "{toolkit-root}/scripts/pr-review-assemble.mjs" init --repo {repo} --pr-id {prId}
 ```
 
-This creates `pr-review/{repo}/{prId}/sections/` and clears any prior `*.md` so a subagent's new section file doesn't collide with a prior run's. It also deletes the files an earlier run wrote after Step 5, among them `pr-comment.md` (its `removed` output lists them), so a run that stops before Step 8 cannot lint or post the old comment. This run's files from Steps 1-4 stay.
+This creates `pr-review/{repo}/{prId}/sections/` and clears any prior `*.md` so a subagent's new section file doesn't collide with a prior run's. It also deletes the files an earlier run wrote after `init`, among them `link-patterns.json` and `pr-comment.md` (its `removed` output lists them), so a run that stops before Step 8 cannot lint or post the old comment. This run's files from Steps 1-4 stay.
 
 From the provider file's `fileLinkTemplate` definition, substitute every host/registry/`prInfo`-derived placeholder (e.g. `{org}`, `{repo}`, `{prId}`, `{headSha}`) using the values from Step 1 + the matched registry entry. The result is `fileLinkTemplate` -- a string containing ONLY the per-finding placeholders `{path}`, `{startLine}`, `{endLine}`. Build `repoFileLinkTemplate` the same way from the provider's `### repoFileLinkTemplate` (the link for a file the PR does not change). Remember both strings for Step 7 dispatch and Step 8 Action Items.
 
-Also compute `forbiddenAutoLinkPatterns` -- the full table from the provider's `autoLinkForbiddenPatterns` section (regex pattern, what it auto-links to, and the safe replacement). Pass it as input to every Step 7 subagent dispatch so they apply the same rules.
+Then build `forbiddenAutoLinkPatterns` from the provider's `autoLinkForbiddenPatterns` table with the script, never by copying the table:
 
-Concrete example: see `providers/{pr-platform}.md` for substituted-template and pattern-table examples.
+```sh
+node "{toolkit-root}/scripts/pr-review-assemble.mjs" patterns --repo {repo} --pr-id {prId} --provider "{toolkit-root}/skills/pr-review/providers/{pr-platform}.md"
+```
+
+It writes `pr-review/{repo}/{prId}/link-patterns.json`, the file every Step 7 dispatch names and the Step 9.1b gate reads. Exit 1 means the provider's table is missing or does not parse: STOP and report the script's error.
+
+Concrete example: see `providers/{pr-platform}.md` for substituted-template examples.
 
 Write `pr-review/{repo}/{prId}/sections/00-header.md`:
 

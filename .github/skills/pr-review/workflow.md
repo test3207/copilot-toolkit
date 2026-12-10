@@ -31,6 +31,7 @@ Output artifacts (NOT inside `sections/`, so they don't get re-included by the c
 
 | File | Owner | Purpose |
 | ---- | ----- | ------- |
+| `link-patterns.json` | main agent (Step 5 script) | The provider's auto-link patterns as JSON, for the Step 7 subagents and the Step 9.1b gate |
 | `review.md` | main agent (Step 9.1) | Concat of `sections/*.md` -- canonical local record (full subagent analysis) |
 | `pr-comment.md` | main agent (Step 8) | The curated, validated review: verbatim body posted to the PR thread in Step 9.2. What it shows and what stays local only: [reference.md](reference.md#pr-comment-artifact-template). |
 
@@ -54,7 +55,7 @@ Workflow is split into three step files to keep this orchestrator under budget. 
 | [steps/analyze.md](steps/analyze.md) | 6–7: intent + parallel subagent dispatch (7a/b/c/d) + conditional 7e validator | After Step 5 completes. |
 | [steps/finalize.md](steps/finalize.md) | 8–9: verdict + Action Items + assemble + post + remove worktree | After Step 7 (or 7e) completes. |
 
-Cross-file references: subagent prompts (in `.github/agents/pr-*.md`) call out "Step 9.1b hard gate" by name only -- they do not read the workflow files. The file-link safe-replacement table they need is in `providers/{pr-platform}.md`, not here.
+Cross-file references: subagent prompts (in `.github/agents/pr-*.md`) call out "Step 9.1b hard gate" by name only -- they do not read the workflow files. The auto-link safe-replacement table they need comes from `providers/{pr-platform}.md`, as the `link-patterns.json` Step 5 builds, not from here.
 
 ---
 
@@ -78,7 +79,7 @@ Do NOT:
 0:   Resolve provider (registry.pr-platform -> providers/{name}.md)
 1-4: PR info (provider getPrInfo) + comments (provider getThreads; skipped in clean mode) + isolated worktree + diff
   v
-5:   Create sections dir + write 00-header.md (main agent)
+5:   Create sections dir + link-patterns.json (scripts) + write 00-header.md (main agent)
   v
 6:   Intent analysis -> write 10-intent.md + anti-pattern trigger scan (main agent, no source reads)
   v

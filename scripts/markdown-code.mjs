@@ -2,7 +2,8 @@
 //
 // pr-review-assemble.mjs lint (Step 9.1b) and lint-links.mjs skip code and HTML comments when they
 // look for Markdown links. lint-recipes.mjs checks shell fences; the digest of earlier PR comments
-// (rest-common.mjs, pr-review Step 2) preserves the code it finds here.
+// (rest-common.mjs, pr-review Step 2) preserves the code it finds here. pr-review-assemble.mjs
+// patterns (Step 5) reads a provider's auto-link table outside code and comments, with its cells.
 //
 // It follows CommonMark and GFM line by line, without parsing containers:
 //   - A fence is a run of three or more backticks or tildes, at any indent or right after a list
@@ -39,11 +40,21 @@
 //               fence, the last line before its list item ended it, or the document's last line. info
 //               is the opening line after the fence run, trimmed, with no escape or entity decoded.
 //               closed is true only when a closing fence ended it.
+//
+// firstCodeSpan(text), for one line of inline text such as a table cell, returns the content of its
+// first code span by the rules above (a backtick in an HTML comment opens none), with one leading and
+// one trailing space removed when both are there and the content is not all spaces, or null when the
+// text has no code span.
+//
+// tableRow matches a line that is a table row (one with a leading pipe), and tableCells(text) splits
+// one at each unescaped pipe, as GitHub does before it reads code spans. Cells keep their blanks,
+// their \| escapes, and the empty strings before a leading and after a trailing pipe.
 
 const fenceOpener = /^(?:(\s*(?:[-*+]|\d+[.)])\s+)|\s*)(`{3,}(?=[^`]*$)|~{3,})/;
 const fenceCloser = /^\s*(`{3,}|~{3,})\s*$/;
 const blankLine = /^[\s>]*$/;
-const tableRow = /^\s*\|/;
+export const tableRow = /^\s*\|/;
+export const tableCells = (text) => text.split(/(?<!\\)\|/);
 const oneLineBlock = /^\s*(?:#{1,6}(?:\s|$)|=+\s*$|-+\s*$|([-*_])(?:\s*\1){2,}\s*$)/;
 const blockQuote = /^\s*>/;
 const listItem = /^\s*(?:[-*+]|\d+[.)])\s/;
@@ -131,9 +142,22 @@ function endBlock(block, lines, prose, blocks, maskComments) {
   const { first, last } = block;
   const text = lines.slice(first, last + 1).join('\n');
   const scanned = first === last && tableRow.test(text)
-    ? text.split(/(?<!\\)\|/).map((cell) => scanInline(cell, maskComments)).join('|')
+    ? tableCells(text).map((cell) => scanInline(cell, maskComments)).join('|')
     : scanInline(text, maskComments, commentBlock.test(text));
   scanned.split('\n').forEach((value, k) => { prose[first + k] = value; });
+}
+
+// scanInline masks only the code spans when comments are kept, and each span starts with its opening
+// run, so the first masked backtick opens the first span.
+export function firstCodeSpan(text) {
+  const masked = scanInline(text, false);
+  let open = 0;
+  while (open < text.length && !(text[open] === '`' && masked[open] === ' ')) open++;
+  if (open === text.length) return null;
+  let end = open;
+  while (text[end] === '`') end++;
+  const content = text.slice(end, closingRun(text, end, end - open, new Set()));
+  return /^ [^]* $/.test(content) && /[^ ]/.test(content) ? content.slice(1, -1) : content;
 }
 
 function addFenceLine(fence, line, index, prose, fenceStart) {
