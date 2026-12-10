@@ -79,13 +79,15 @@ Fixed order so the list scans uniformly: **Severity → Kind → Confidence**.
 **[Severity]** **[Kind...]** **[Confidence...]**
 ```
 
-Examples:
+Examples, as the `tldr` recipe of `pr-review-assemble.mjs` renders them (the
+tags first, then the item's number; parsers of earlier comments read the tags
+from the start of the line):
 
 ```text
-- [ ] **[High]** **[Bug]** [file.ts#L42](<url>) — description
-- [ ] **[Medium]** **[Bug]** **[needs-confirm]** [file.ts#L88](<url>) — description
-- [ ] **[Low]** **[Style]** [file.ts#L10](<url>) — description
-- [ ] **[Medium]** [file.ts#L15](<url>) — description        (severity only)
+- [ ] **[High]** **[Bug]** `A1` [file.ts#L42](<url>) -- description
+- [ ] **[Medium]** **[Bug]** **[needs-confirm]** `A2` [file.ts#L88](<url>) -- description
+- [ ] **[Medium]** `A3` [file.ts#L15](<url>) -- description        (severity only)
+- [ ] **[Low]** **[Style]** `A4` [file.ts#L10](<url>) -- description
 
 (`<url>` is the file link the File Reference URL Rule builds from `fileLinkTemplate` or `repoFileLinkTemplate`.)
 ```
@@ -95,6 +97,9 @@ Examples:
 1. Primary: Severity, high → low (`High` > `Medium` > `Low` > `Nit`).
 2. Secondary: within the same Severity, an item whose Kind contains `Bug`
    sorts first, then one whose Kind contains `Design`.
+
+The `tldr` recipe applies this order and then numbers the items `A1`..`An`
+(Step 8); the main agent does not sort them.
 
 ## Verdict mapping (consumed by decision.md / finalize.md)
 
@@ -133,6 +138,10 @@ the validator's `Tag changes` list, which carries every tag change above.
 
 - Author-facing Action Items: bold bracket form `**[Tag]**`, in the
   within-item order above. This is the ONLY author-facing tag form.
+- Machine form (`result.json`, `review.json`): the same names as plain field
+  values, `severity` (one Severity), `kinds` (the Kinds) and `needsConfirm`
+  (true for `needs-confirm`). The `tldr` recipe refuses a value outside the
+  closed sets, and the helper tests keep its sets equal to the allowlist below.
 - The `High` / `Medium` / `Low` severity headings and `**Severity**:` labels
   are INTERNAL axis-1 tiers (analysis / anti-pattern files) that MAP to the
   Severity tag — not author-facing tags themselves.

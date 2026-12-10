@@ -1064,6 +1064,7 @@ test('pr-review-assemble comment folds the design section between intent and val
     ['20-logic.md', '## Logic Analysis\n\nLogic body.\n'],
     ['50-validation.md', '## Finding Validation\n\nValidation body.\n'],
   ]) fs.writeFileSync(path.join(sections, file), text);
+  fs.writeFileSync(path.join(sections, '..', 'review.json'), '{}');
   const meta = (value) => {
     fs.writeFileSync(path.join(workspace, 'meta.json'), JSON.stringify(value));
     const result = run('pr-review-assemble.mjs', ['comment', '--repo', 'r', '--pr-id', '1', '--meta', 'meta.json'], workspace);
@@ -1081,6 +1082,187 @@ test('pr-review-assemble comment folds the design section between intent and val
 
   const flat = meta({ model: 'm', version: 'v0', collapse: ['intent', 'validation'] });
   assert.match(flat.body, /## Design Review\n\nDesign body\./);
+});
+
+const reviewResult = (overrides = {}) => ({
+  headSha: '8fa45fe3ea15f36a5290edafb4a60aa36ea48c57',
+  verdict: 'Request Changes',
+  summary: 'The PR moves the loader; one caller breaks.',
+  metrics: { riskLevel: 'Medium', filesChanged: 3, linesAdded: 10, linesDeleted: 2, logicComplexity: 'Low', testCoverage: 'Gap', designFit: 'Fits with concerns' },
+  actionItems: [
+    { severity: 'Low', kinds: ['Style'], path: 'a/b.mjs', startLine: 3, url: 'https://x.test/a/b.mjs#L3', description: 'Rename it.', source: 'quality' },
+    { severity: 'Medium', kinds: ['Design'], path: 'c.md', startLine: 4, endLine: 9, url: 'https://x.test/c.md#L4-L9', description: 'Re-implements the loader.', source: 'design', validation: 'confirmed' },
+    { severity: 'Medium', kinds: ['Bug'], needsConfirm: true, path: 'e.mjs', startLine: 2, url: 'https://x.test/e.mjs#L2', description: 'Depends on a runtime flag.', source: 'impact', validation: 'unverifiable' },
+    { severity: 'High', kinds: ['Bug'], blocking: true, path: 'd.mjs', startLine: 1, url: 'https://x.test/d.mjs#L1', description: 'Crashes on `--x`.', source: 'logic', validation: 'upgraded' },
+  ],
+  notActioned: [{ description: 'The README wording', reason: 'out of scope, as the description says' }],
+  ...overrides,
+});
+
+function assembleWorkspace(context, prefix) {
+  const workspace = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
+  context.after(() => fs.rmSync(workspace, { recursive: true, force: true }));
+  const out = path.join(workspace, 'pr-review', 'r', '1');
+  fs.mkdirSync(path.join(out, 'sections'), { recursive: true });
+  const tldr = (result) => {
+    fs.writeFileSync(path.join(out, 'result.json'), typeof result === 'string' ? result : JSON.stringify(result));
+    return run('pr-review-assemble.mjs', ['tldr', '--repo', 'r', '--pr-id', '1'], workspace);
+  };
+  const comment = (meta) => {
+    fs.writeFileSync(path.join(workspace, 'meta.json'), JSON.stringify(meta));
+    return run('pr-review-assemble.mjs', ['comment', '--repo', 'r', '--pr-id', '1', '--meta', 'meta.json'], workspace);
+  };
+  const read = (file) => fs.readFileSync(path.join(out, file), 'utf8');
+  return { workspace, out, tldr, comment, read };
+}
+
+test('pr-review-assemble tldr sorts and numbers the Action Items and renders the TL;DR and review.json from result.json', (context) => {
+  const { tldr, read } = assembleWorkspace(context, 'pr-review-tldr-');
+  const result = tldr(reviewResult({ cleanMode: true, coverage: { analyzed: ['d.mjs'], skipped: ['vendor/x.js'] } }));
+  assert.equal(result.status, 0, result.stderr);
+  const { verdict, actionItems, blockingIssues } = JSON.parse(result.stdout);
+  assert.deepEqual([verdict, actionItems, blockingIssues], ['Request Changes', 4, 1]);
+  const text = read('sections/05-tldr.md');
+  assert.ok(text.startsWith('## TL;DR\n\n**Verdict: Request Changes**\n\nThe PR moves the loader; one caller breaks.\n\n| Metric | Value |\n'), text);
+  for (const row of ['| Lines Changed | 10 / 2 |', '| Design Fit | Fits with concerns |', '| Blocking Issues | 1 |',
+    '> Clean mode: earlier PR comments were not read, so this review may repeat feedback already given.']) assert.ok(text.includes(row), row);
+  assert.ok(text.includes(['## Action Items', '', '4 items for author response (tags per tags.md — Severity -> Kind -> Confidence):', '',
+    '- [ ] **[High]** **[Bug]** `A1` [d.mjs#L1](https://x.test/d.mjs#L1) -- Crashes on `--x`.',
+    '- [ ] **[Medium]** **[Bug]** **[needs-confirm]** `A2` [e.mjs#L2](https://x.test/e.mjs#L2) -- Depends on a runtime flag.',
+    '- [ ] **[Medium]** **[Design]** `A3` [c.md#L4-L9](https://x.test/c.md#L4-L9) -- Re-implements the loader.',
+    '- [ ] **[Low]** **[Style]** `A4` [a/b.mjs#L3](https://x.test/a/b.mjs#L3) -- Rename it.', '',
+    '**Not Action Items** (no change asked in this PR):', '', '- The README wording -- out of scope, as the description says', '',
+    '### Coverage Note', '', '- Analyzed in depth: `d.mjs`', '- Skipped: `vendor/x.js`', ''].join('\n')), text);
+
+  const data = JSON.parse(read('review.json'));
+  assert.equal(data.schema, 'pr-review/v1');
+  assert.deepEqual([data.repo, data.prId, data.headSha, data.blockingIssues, data.cleanMode], ['r', 1, reviewResult().headSha, 1, true]);
+  assert.deepEqual(Object.keys(data.metrics), ['riskLevel', 'filesChanged', 'linesAdded', 'linesDeleted', 'logicComplexity', 'testCoverage', 'designFit']);
+  assert.deepEqual(data.actionItems.at(-1), { id: 'A4', severity: 'Low', kinds: ['Style'], needsConfirm: false, blocking: false,
+    path: 'a/b.mjs', startLine: 3, endLine: 3, description: 'Rename it.', source: 'quality', validation: null });
+  assert.deepEqual(data.actionItems.map((it) => it.id), ['A1', 'A2', 'A3', 'A4']);
+  assert.ok(!JSON.stringify(data).includes('https:'));
+
+  assert.equal(tldr(reviewResult({ verdict: 'Approve', actionItems: [], notActioned: undefined })).status, 0);
+  assert.match(read('sections/05-tldr.md'), /## Action Items\n\n\(none\)\n$/);
+  assert.deepEqual(JSON.parse(read('review.json')).notActioned, []);
+});
+
+test('pr-review-assemble tldr refuses a result.json it cannot trust, names every problem and leaves no TL;DR behind', (context) => {
+  const { out, tldr } = assembleWorkspace(context, 'pr-review-tldr-bad-');
+  assert.equal(tldr(reviewResult()).status, 0);
+  const items = reviewResult().actionItems;
+  const result = tldr(reviewResult({
+    verdict: 'Approve',
+    summary: 'Two\nlines.',
+    extra: 1,
+    actionItems: [
+      { ...items[0], kind: 'Bug', description: '**[Low]** Rename it.' },
+      { ...items[1], source: 'logic' },
+      { ...items[2], validation: undefined, needsConfirm: false },
+      { ...items[3], needsConfirm: true, validation: 'refuted' },
+      { ...items[0], path: '/abs/x.mjs', startLine: 5, endLine: 4, url: 'x.mjs#L5' },
+      { ...items[0], path: 'a/../b.mjs', severity: 'Minor' },
+      { ...items[1], severity: 'High' },
+      { ...items[1], validation: 'theoretical' },
+      { ...items[0], severity: 'Medium', kinds: ['Bug'], validation: 'confirmed', needsConfirm: true },
+      { ...items[3], severity: 'Medium', validation: 'theoretical' },
+    ],
+    notActioned: [{ description: '**[Low]** An old item', reason: 'refuted' }],
+  }));
+  assert.equal(result.status, 1, result.stdout);
+  const { problems } = JSON.parse(result.stderr);
+  for (const expected of [
+    'extra: unknown field', 'summary: one paragraph', 'actionItems[0].kind: unknown field', 'actionItems[0].description: the text only',
+    'actionItems[1].kinds: Design only on a finding of pr-design-reviewer', 'actionItems[2].validation: the validator verdict',
+    'actionItems[3].validation: a refuted finding stays only as a Nit', 'actionItems[3].blocking: true only on',
+    'actionItems[4].path: the repo-relative path', 'actionItems[4].endLine:', 'actionItems[4].url:',
+    'actionItems[5].path:', 'actionItems[5].severity: "Minor", not one of High | Medium | Low | Nit', 'verdict: "Request Changes": 2 item(s) block',
+    'notActioned[0].description: the finding without tags',
+    'actionItems[6].blocking: true on a Design finding at High without needsConfirm', 'actionItems[7].severity: "Low" on a theoretical Design finding',
+    'actionItems[8].needsConfirm: false on a confirmed finding', 'actionItems[9].blocking: false on a theoretical finding',
+  ]) assert.ok(problems.some((p) => p.startsWith(expected)), `${expected}\n${problems.join('\n')}`);
+  for (const file of ['sections/05-tldr.md', 'review.json']) assert.equal(fs.existsSync(path.join(out, file)), false, file);
+
+  const broken = tldr('{ "verdict": ');
+  assert.equal(broken.status, 1);
+  assert.match(broken.stderr, /result\.json is not valid JSON/);
+});
+
+test('pr-review-assemble tldr accepts every tag of the allowlist the review agents carry, and no other', (context) => {
+  const { tldr } = assembleWorkspace(context, 'pr-review-tags-');
+  const allowlist = fs.readFileSync(fileURLToPath(new URL('../.github/fragments/pr-review-tag-allowlist.md', import.meta.url)), 'utf8');
+  const set = (re) => re.exec(allowlist)[1].split('/').map((tag) => tag.replace(/`/g, '').trim());
+  const severities = set(/one Severity \(([^)]*)\)/);
+  const kinds = set(/optional Kind \(([^;]*);/);
+  assert.ok(severities.length === 4 && kinds.includes('Design'), `${severities} ${kinds}`);
+  const item = (severity, kind) => ({ severity, kinds: [kind], path: 'a.mjs', startLine: 1, url: 'https://x.test/a.mjs#L1',
+    description: 'd', source: kind === 'Design' ? 'design' : 'logic', validation: ['High', 'Medium'].includes(severity) ? 'confirmed' : null,
+    blocking: kind === 'Design' && severity === 'High' });
+  const linkFirst = { ...item('Low', 'Docs'), description: '[b.md#L2](https://x.test/b.md#L2) still names the old file.' };
+  const nestedLink = { ...item('Low', 'Docs'), description: '[src/app/[id]/page.tsx#L2](https://x.test/page) still names it.' };
+  const all = tldr(reviewResult({ verdict: 'Request Changes', actionItems: [...severities.flatMap((s) => kinds.map((k) => item(s, k))), linkFirst, nestedLink],
+    notActioned: [{ description: '[app/[id]/x.tsx#L1](https://x.test/x) an old finding', reason: 'out of scope' }] }));
+  assert.equal(all.status, 0, all.stderr);
+  const other = tldr(reviewResult({ verdict: 'Approve', actionItems: [item('Low', 'Suggestion')], notActioned: [] }));
+  assert.equal(other.status, 1);
+  assert.match(other.stderr, /actionItems\[0\]\.kinds\[0\]: \\"Suggestion\\", not one of/);
+});
+
+test('pr-review-assemble comment puts review.json first in the comment, as a hidden block no text can end early', (context) => {
+  const { workspace, out, tldr, comment, read } = assembleWorkspace(context, 'pr-review-data-');
+  fs.writeFileSync(path.join(out, 'sections', '10-intent.md'), '## Intent & Approach\n\nIntent body.\n');
+  assert.equal(tldr(reviewResult({ summary: 'One `a-->b` case and a --!> marker; see [the doc](https://x.test/d).' })).status, 0);
+
+  const top = comment({ model: 'm', version: 'v1' });
+  assert.equal(top.status, 0, top.stderr);
+  assert.equal(JSON.parse(top.stdout).data, 'top');
+  const lines = read('pr-comment.md').split('\n');
+  assert.equal(lines[0], '<!-- ai-code-review:data v1');
+  // Parsers of earlier comments take any "<!-- pr-review..." comment for their own head marker, and a
+  // watcher looks for the signature near the start of the body.
+  assert.doesNotMatch(read('pr-comment.md'), /<!--\s*(?:pr-review|lodestar-review)\b/i);
+  assert.ok(lines[1].startsWith('AI Code Review, machine-readable:'), lines[1]);
+  assert.equal(lines[3], '-->');
+  assert.ok(!lines[2].includes('-->') && !lines[2].includes('--!>'), lines[2]);
+  assert.deepEqual(JSON.parse(lines[2]), JSON.parse(read('review.json')));
+  assert.deepEqual(lines.slice(4, 6), ['', '<details open>']);
+  fs.writeFileSync(path.join(out, 'link-patterns.json'), JSON.stringify([{ pattern: '(?<!\\w)#\\d+', autoLinksTo: 'issue', safeReplacement: 'N' }]));
+  const lint = run('pr-review-assemble.mjs', ['lint', '--repo', 'r', '--pr-id', '1'], workspace);
+  assert.equal(lint.status, 0, lint.stdout);
+
+  assert.equal(comment({ data: 'bottom' }).status, 0);
+  const bottom = read('pr-comment.md');
+  assert.ok(bottom.startsWith('<details open>') && bottom.endsWith('\n-->\n') && bottom.includes('\n\n<!-- ai-code-review:data v1\n'), bottom);
+  assert.equal(comment({ data: 'none' }).status, 0);
+  assert.ok(!read('pr-comment.md').includes('ai-code-review:data'));
+  assert.match(JSON.parse(comment({ data: 'side' }).stderr).error, /--meta data must be "top", "bottom" or "none", not "side"/);
+  assert.match(comment({ maxLength: 0 }).stderr, /--meta maxLength must be a positive whole number/);
+  fs.rmSync(path.join(out, 'review.json'));
+  assert.match(comment({}).stderr, /review\.json missing or not valid JSON: .* \(run tldr first, Step 8\)/);
+});
+
+test('pr-review-assemble comment leaves out curated sections, the design review first, to fit the host limit, and never the data', (context) => {
+  const { out, tldr, comment, read } = assembleWorkspace(context, 'pr-review-limit-');
+  for (const [file, size] of [['10-intent.md', 200], ['15-design.md', 3000], ['50-validation.md', 1500]]) {
+    fs.writeFileSync(path.join(out, 'sections', file), `## Heading\n\n${'x'.repeat(size)}\n`);
+  }
+  assert.equal(tldr(reviewResult()).status, 0);
+  let limit = Infinity;
+  for (const omitted of [[], ['design'], ['design', 'validation'], ['design', 'validation', 'intent']]) {
+    const result = comment(limit === Infinity ? {} : { maxLength: limit });
+    assert.equal(result.status, 0, result.stderr);
+    const report = JSON.parse(result.stdout);
+    assert.deepEqual(report.omitted, omitted);
+    const body = read('pr-comment.md');
+    assert.ok(body.length <= limit && body.startsWith('<!-- ai-code-review:data v1') && body.includes('`A1`'), `${limit}: ${body.length}`);
+    if (omitted.length) assert.match(body, new RegExp(`_Left out of this comment for the host's ${limit}-character limit: ${omitted.length > 1 ? 'Design Review, Finding Validation' : 'Design Review'}`));
+    limit = body.length - 1;
+  }
+  const tooLong = comment({ maxLength: limit });
+  assert.equal(tooLong.status, 1);
+  assert.match(tooLong.stderr, /without the curated sections, over the host's limit .*shorten the summary or the Action Item descriptions in result\.json/);
+  assert.equal(fs.existsSync(path.join(out, 'pr-comment.md')), false);
 });
 
 test('ado-rest and kusto-rest ask az for a token from the temporary directory with telemetry off', async (context) => {
@@ -1147,7 +1329,7 @@ test('pr-review-assemble init drops an earlier run\'s outputs and keeps this run
   context.after(() => fs.rmSync(workspace, { recursive: true, force: true }));
   const out = path.join(workspace, 'pr-review', 'r', '1');
   fs.mkdirSync(path.join(out, 'sections'), { recursive: true });
-  const stale = ['coding-standards.json', 'design-docs.json', 'review.md', 'pr-comment.md', 'comment-meta.json', 'link-patterns.json'];
+  const stale = ['coding-standards.json', 'design-docs.json', 'review.md', 'pr-comment.md', 'comment-meta.json', 'link-patterns.json', 'result.json', 'review.json'];
   const fetched = ['raw-pr.json', 'raw-threads.json', 'threads-digest.md', 'diff.txt', 'changed-files.txt', 'worktree-config.json'];
   for (const file of [...stale, ...fetched, 'sections/05-tldr.md']) fs.writeFileSync(path.join(out, file), 'old');
 
@@ -1170,6 +1352,7 @@ test('pr-review-assemble comment leaves the parentheses out when no model is nam
   fs.mkdirSync(sections, { recursive: true });
   fs.writeFileSync(path.join(sections, '05-tldr.md'), '## TL;DR\n\n**Verdict: Approve**\n');
   fs.writeFileSync(path.join(sections, '10-intent.md'), '## Intent & Approach\n\nIntent body.\n');
+  fs.writeFileSync(path.join(sections, '..', 'review.json'), '{}');
   const header = (meta) => {
     fs.writeFileSync(path.join(workspace, 'meta.json'), JSON.stringify(meta));
     const result = run('pr-review-assemble.mjs', ['comment', '--repo', 'r', '--pr-id', '1', '--meta', 'meta.json'], workspace);
@@ -1682,10 +1865,14 @@ test('get-threads --digest keeps who said what, cuts an earlier AI Code Review t
   context.after(() => fs.rmSync(workspace, { recursive: true, force: true }));
   const sections = path.join(workspace, 'pr-review', 'r', '1', 'sections');
   fs.mkdirSync(sections, { recursive: true });
-  fs.writeFileSync(path.join(sections, '05-tldr.md'), ['## TL;DR', '', '**Verdict: Approve with Comments**', '',
-    'Fine overall; the `parse<A>(x)` finding is out of scope, as the description says.', '',
-    '| Metric | Value |', '| ------ | ----- |', '| Risk Level | Low |', '', '## Action Items', '', '1 items for author response:', '',
-    '- [ ] **[Medium]** **[Bug]** [a.mjs#L3](https://github.com/o/r/blob/abc/a.mjs#L3) -- the kept item.', ''].join('\n'));
+  fs.writeFileSync(path.join(sections, '..', 'result.json'), JSON.stringify(reviewResult({
+    verdict: 'Approve with Comments',
+    summary: 'Fine overall; the `parse<A>(x)` finding is not an Action Item.',
+    actionItems: [{ severity: 'Medium', kinds: ['Bug'], path: 'a.mjs', startLine: 3, url: 'https://github.com/o/r/blob/abc/a.mjs#L3',
+      description: 'the kept item.', source: 'logic', validation: 'confirmed' }],
+    notActioned: [{ description: 'The `parse<A>(x)` finding', reason: 'out of scope, as the description says' }],
+  })));
+  assert.equal(run('pr-review-assemble.mjs', ['tldr', '--repo', 'r', '--pr-id', '1'], workspace).status, 0);
   fs.writeFileSync(path.join(sections, '10-intent.md'), '## Intent & Approach\n\nIntent the digest drops.\n');
   fs.writeFileSync(path.join(sections, '50-validation.md'), '## Finding Validation\n\nValidation the digest drops.\n');
   fs.writeFileSync(path.join(workspace, 'meta.json'), JSON.stringify({ model: 'm', version: 'v9' }));
@@ -1722,8 +1909,10 @@ test('get-threads --digest keeps who said what, cuts an earlier AI Code Review t
   has(['- a.mjs:3', '  - Copilot (bot), 2026-01-01 10:00:', '    See the doc.', '  - author, 2026-01-01 11:00:', `    ${reply.split('\n')[0]}`, '',
     '    ```md', '    ## AI Code Review', '', '', '    <details>', '    ```', '', '        return "<strong>[v](v.md)</strong>";', '', '    > ```html', '    > <b>[q](q.md)</b>', '    > ```'].join('\n'));
   has(['- b.md (file comment)', '  - author, 2026-01-01 12:00:', '    Earlier AI Code Review (GitHub Copilot (m) | pr-review v9), verdict: Approve with Comments.',
-    '    TL;DR: Fine overall; the `parse<A>(x)` finding is out of scope, as the description says.', '    Action Items:', '',
-    '    1 items for author response:', '', '    - [ ] **[Medium]** **[Bug]** a.mjs#L3 -- the kept item.',
+    '    TL;DR: Fine overall; the `parse<A>(x)` finding is not an Action Item.', '    Action Items:', '',
+    '    1 item for author response (tags per tags.md — Severity -> Kind -> Confidence):', '',
+    '    - [ ] **[Medium]** **[Bug]** `A1` a.mjs#L3 -- the kept item.', '',
+    '    **Not Action Items** (no change asked in this PR):', '', '    - The `parse<A>(x)` finding -- out of scope, as the description says',
     '- c.mjs:9 (outdated)', '  - author, 2026-01-01 12:30:', '    First reply.', '  - peer, 2026-01-01 12:40:', '    Second reply.', '', '## Conversation'].join('\n'));
   has(`- other, 2026-01-01 08:00:\n  ## AI Code Review\n\n  ${'y'.repeat(DIGEST_BODY_LIMIT - 19)} [cut: 19 more characters in raw-threads.json]`);
   assert.doesNotMatch(digest, /https:|drops|<summary|\r/);

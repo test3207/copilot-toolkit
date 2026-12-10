@@ -18,7 +18,7 @@ Run the **getPrInfo** recipe from `providers/{pr-platform}.md`. Extract the stan
 
 ## Step 2: Get Existing PR Comments
 
-**Clean mode** (`priorComments` is `ignore`, from `--clean` or `config.json`): skip this step. Do not run getThreads and do not read the PR's comments by any other route; the review rests on the PR description and the diff alone, and does not try to avoid repeating earlier feedback. Step 8 puts the clean-mode line in the TL;DR (see [reference.md](../reference.md#tldr-section-file-template)), so the reader knows.
+**Clean mode** (`priorComments` is `ignore`, from `--clean` or `config.json`): skip this step. Do not run getThreads and do not read the PR's comments by any other route; the review rests on the PR description and the diff alone, and does not try to avoid repeating earlier feedback. Step 8 puts the clean-mode line in the TL;DR (see [reference.md](../reference.md#resultjson-and-the-tldr-section)), so the reader knows.
 
 Otherwise run the **getThreads** recipe from `providers/{pr-platform}.md`, and read the digest it writes, `pr-review/{repo}/{prId}/threads-digest.md`: each comment with its author, grouped by thread, without HTML and link targets (code kept), an earlier AI Code Review cut to its verdict, TL;DR paragraph and Action Items. Open `raw-threads.json` only for an entry the digest cuts short. Filter out bot/system messages per the provider's filtering guidance. Note existing feedback and open issues to avoid duplicate comments; Step 7 names the feedback the author already fixed or answered in its `Run context` line.
 

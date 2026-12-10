@@ -172,3 +172,5 @@ Feeds the `pr-review-assemble.mjs comment` meta (Step 8, item 5). GitHub renders
 | --- | --- | --- |
 | `wrap` | `true` | `<details open>` (default-expanded; click to collapse) is honored — each review round posts as one collapsible block. |
 | `collapse` | omit (collapse every present curated section) | `<details>` renders for every section. |
+| `data` | `top` | GitHub renders an HTML comment as nothing, and the REST and GraphQL `body` return it as written, so the hidden `review.json` block costs the reader nothing and an agent reads it first. |
+| `maxLength` | `65536` | GitHub refuses a longer comment body with HTTP 422 ("Body is too long (maximum is 65536 characters)"), the issue-comment fallback included. |
