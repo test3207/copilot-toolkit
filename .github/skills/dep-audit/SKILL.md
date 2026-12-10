@@ -76,7 +76,7 @@ Present the plan to the user. Ask which scope to proceed with. Default: high + c
 
 ### Step 5 — Fix
 
-Wait for approval before making changes. Before the first change, branch the repo from its fetched target (`path` and `branch` from the registry), adding `--resume` when this run resumes the same audit: `node "{toolkit-root}/scripts/feature-branch.mjs" --repo-path <path> --target <branch> --branch <feature-branch>`. On a non-zero exit, STOP and show the user its output, which says what stopped it. If the `head` it prints is not the commit Step 1 audited, the plan describes another tree: run Steps 1-4 again on the branch and get the scope approved again before the first change.
+Wait for approval before making changes. Before the first change, branch the repo from its fetched target (`path` and `branch` from the registry), adding `--resume` when this run resumes the same audit: `node "{toolkit-root}/scripts/feature-branch.mjs" --repo-path <path> --target <branch> --branch <feature-branch>`. On a non-zero exit, STOP and show the user its output, which says what stopped it. If the `head` it prints is not the commit Step 1 audited, the plan describes another tree: run Steps 1-4 again on the branch and get the scope approved again, then continue below without running the helper again (you are on the branch it made).
 
 Fix priority order (strict):
 
