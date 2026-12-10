@@ -1932,6 +1932,10 @@ test('feature-branch branches from the fetched target without an upstream and st
   assert.equal(fixtureGit(repo, 'rev-parse', 'refs/remotes/origin/main').trim(), ahead);
   // On the branch, uncommitted edits are the resumed change's own: nothing is switched, so no stop.
   fs.writeFileSync(path.join(repo, 'README.md'), 'half done\n');
+  // Without --resume the existing branch is the reason to stop, not the edits on it.
+  const notResumed = branch('--target', 'main', '--branch', 'work/1');
+  assert.equal(notResumed.status, 4, notResumed.stderr);
+  assert.equal(notResumed.json.status, 'exists');
   const onBranch = branch('--target', 'main', '--branch', 'work/1', '--resume');
   assert.equal(onBranch.status, 0, onBranch.stderr);
   assert.deepEqual(onBranch.json, { status: 'resumed', branch: 'work/1', head: own, switched: false, changes: [' M README.md'] });

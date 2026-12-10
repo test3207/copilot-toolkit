@@ -4,12 +4,12 @@
 // runs it: /work, /tool-dev update and /dep-audit.
 //
 // It stops, in this order, when:
+//   - a local branch named --branch exists, unless --resume says this run resumes the change that
+//     made it;
 //   - the working tree has uncommitted changes, tracked or untracked: a switch carries them onto
 //     the branch, and the change's commit would take them along. A --resume while HEAD is already
 //     on --branch does not stop: nothing is switched, and the changes are taken to be the
 //     resumed change's own work, which `resumed` lists;
-//   - a local branch named --branch exists, unless --resume says this run resumes the change that
-//     made it;
 //   - fetching --target from origin fails.
 // Otherwise it fetches origin's --target into refs/remotes/origin/<target> (an explicit refspec,
 // so a single-branch clone gets the ref too) and creates --branch from it with
@@ -42,7 +42,8 @@ class Stop {
 
 function git(repoPath, args) {
   return execFileSync('git', ['-C', repoPath, '--no-pager', ...args], {
-    encoding: 'utf8', windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, GIT_TERMINAL_PROMPT: '0' },
+    encoding: 'utf8', maxBuffer: 256 * 1024 * 1024, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'],
+    env: { ...process.env, GIT_TERMINAL_PROMPT: '0' },
   });
 }
 
@@ -57,9 +58,15 @@ function tryGit(repoPath, args) {
 function checkBranchName(name, option) {
   if (!name) throw new UsageError(`${option} <branch> is required`);
   // check-ref-format takes a leading dash for an option, and git refuses such a branch anyway.
-  if (name.startsWith('-') || tryGit('.', ['check-ref-format', `refs/heads/${name}`]) === null) {
-    throw new UsageError(`${option} is not a valid branch name: ${name}`);
+  let valid = !name.startsWith('-');
+  try {
+    if (valid) git('.', ['check-ref-format', `refs/heads/${name}`]);
+  } catch (error) {
+    // Exit 1 is git's verdict on the name; anything else (git missing) is a git failure.
+    if (error.status !== 1) throw error;
+    valid = false;
   }
+  if (!valid) throw new UsageError(`${option} is not a valid branch name: ${name}`);
 }
 
 function main(argv) {
@@ -80,18 +87,17 @@ function main(argv) {
   const current = tryGit(repoPath, ['symbolic-ref', '--quiet', '--short', 'HEAD']);
   const changes = git(repoPath, ['status', '--porcelain', '--untracked-files=normal']).split(/\r?\n/).filter(Boolean);
   const existing = tryGit(repoPath, ['rev-parse', '--verify', '--quiet', `refs/heads/${branch}`]);
-  if (existing && resume && current === branch) return { status: 'resumed', branch, head: existing, switched: false, changes };
-  if (changes.length) {
-    throw new Stop(3, {
-      status: 'dirty', branch, current, changes,
-      message: 'The working tree has uncommitted changes; a switch would carry them onto the branch. Commit, stash or remove them first.',
-    });
-  }
-
   if (existing && !resume) {
     throw new Stop(4, {
       status: 'exists', branch, current, head: existing,
       message: `A branch named ${branch} exists. Pass --resume if this run resumes the change that made it; otherwise pick another name.`,
+    });
+  }
+  if (existing && current === branch) return { status: 'resumed', branch, head: existing, switched: false, changes };
+  if (changes.length) {
+    throw new Stop(3, {
+      status: 'dirty', branch, current, changes,
+      message: 'The working tree has uncommitted changes; a switch would carry them onto the branch. Commit, stash or remove them first.',
     });
   }
   if (existing) {
