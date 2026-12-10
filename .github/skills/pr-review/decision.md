@@ -66,10 +66,10 @@ Run every candidate item through these gates. If it fails any gate, drop it.
 | **G3: Purpose vs. incidental effect** | If claiming a symbol/branch is now redundant, did you re-read its **declared purpose** (comment, condition, callers) -- not just the side effect this PR removed? | Redundancy claim is based only on the side effect this PR happened to remove. Always grep the symbol and read its primary use site first. |
 | **G4: Asymmetric cost** | Is acting on this item cheaper than ignoring it? | Speculative concern (e.g. "consider renaming for future readers") with no concrete confusion observed. |
 
-**Not for this PR**: a finding on work the PR description declares out of scope (never a defect this diff introduces, such as a caller it breaks), one the author already answered in earlier feedback with a reason that still holds, and, on a merged PR reviewed by a Step 1 override, one the target branch has fixed since the merge (as the user, the PR's comments or a later PR shows) is no Action Item and does not count toward the verdict. Name it, with the reason, in one clause of the TL;DR paragraph.
+**Not for this PR**: a finding on work the PR description declares out of scope (never a defect this diff introduces, such as a caller it breaks), one the author already answered in earlier feedback with a reason that still holds, and, on a merged PR reviewed by a Step 1 override, one the target branch has fixed since the merge (as the user, the PR's comments or a later PR shows) is no Action Item and does not count toward the verdict. Name it, with the reason, in a `notActioned` entry of `result.json` (Step 8).
 
 **`Design` items**: G1 reads "is there a concrete divergence in *this diff* from something the repo already has?" A `Design` item passes it when its one-line description names the anchor (the existing peer, mechanism or rule) and the cost; `pr-design-reviewer` already dropped the candidates that lacked either. G2 counts a follow-up change as author-fixable. G4 applies unchanged.
 
 **Smell**: items beginning with "Confirm...", "Verify...", "Consider..." usually fail G1 or G4. Rewrite as a concrete defect ("X breaks scenario Y") or, for a `Design` item, as a concrete divergence ("X re-implements Y at path#L; each new case now needs Z") -- or delete.
 
-**If zero items survive**: write `(none)`.
+**If zero items survive**: leave `actionItems` empty; the TL;DR then shows `(none)`.

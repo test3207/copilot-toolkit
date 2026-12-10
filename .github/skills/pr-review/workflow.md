@@ -18,7 +18,7 @@ Section files (natural sort gives final `review.md` order):
 | File | Owner | When written |
 | ---- | ----- | ------------ |
 | `sections/00-header.md` | main agent | Step 5 |
-| `sections/05-tldr.md` | main agent | Step 8 (TL;DR + Action Items) |
+| `sections/05-tldr.md` | `tldr` recipe, from the main agent's `result.json` | Step 8 (TL;DR + Action Items) |
 | `sections/10-intent.md` | main agent | Step 6 |
 | `sections/15-design.md` | pr-design-reviewer | Step 7d |
 | `sections/20-logic.md` | pr-logic-reviewer | Step 7a |
@@ -32,6 +32,8 @@ Output artifacts (NOT inside `sections/`, so they don't get re-included by the c
 | File | Owner | Purpose |
 | ---- | ----- | ------- |
 | `link-patterns.json` | main agent (Step 5 script) | The provider's auto-link patterns as JSON, for the Step 7 subagents and the Step 9.1b gate |
+| `result.json` | main agent (Step 8) | Verdict, metrics, Action Items and the findings that are not Action Items: the one source of `05-tldr.md` and `review.json` |
+| `review.json` | main agent (Step 8 `tldr` script) | The machine-readable review (schema `pr-review/v1`) for a caller or agent; also embedded in `pr-comment.md`. Fields: [reference.md](reference.md#resultjson-and-the-tldr-section) |
 | `review.md` | main agent (Step 9.1) | Concat of `sections/*.md` -- canonical local record (full subagent analysis) |
 | `pr-comment.md` | main agent (Step 8) | The curated, validated review: verbatim body posted to the PR thread in Step 9.2. What it shows and what stays local only: [reference.md](reference.md#pr-comment-artifact-template). |
 
@@ -71,7 +73,7 @@ Do NOT:
 - Condense tables in the included sections into summary counts (e.g., "3 High issues" instead of the actual 3 rows in `50-validation.md`)
 - Hand-edit the assembler's collapsible structure -- the curated section set and the outer wrapper are the assembler's job, driven by the provider's `commentCapabilities` ([reference.md](reference.md#pr-comment-artifact-template)).
 
-**Verification before Step 9.2**: `pr-comment.md` holds the header, the TL;DR with its Action Items, and a collapsed block for each curated section that exists (dozens of lines for a non-trivial PR). A handful of lines means the assembly silently broke: re-run it.
+**Verification before Step 9.2**: `pr-comment.md` holds the hidden `review.json` block (unless the provider sets `data` to `none`), the header, the TL;DR with its Action Items, and a collapsed block for each curated section that exists or a line saying the length limit left it out (dozens of lines for a non-trivial PR). A handful of lines means the assembly silently broke: re-run it.
 
 ## Flow Summary
 
@@ -92,9 +94,11 @@ Do NOT:
 7e:  IF Medium+ findings: dispatch validator -> writes 50-validation.md, returns verdicts (conditional)
   v
 8:   Main agent builds verdict + Action Items from SUMMARIES only
-     -> writes 05-tldr.md, 90-icm.md (conditional), pr-comment.md
+     -> writes result.json -> tldr script renders 05-tldr.md + review.json
+     -> writes 90-icm.md (conditional) -> comment script builds pr-comment.md
   v
 9.1: Terminal concat sections -> review.md
 9.2: Provider postComment (pr-comment.md body -> PR thread) -- gated by post-mode (confirm asks / auto posts / skip never)
 9.3: git worktree remove -- unconditional finalizer (runs even if 9.2 declined/skipped/errored; user's tree was never touched)
+9.4: Final reply starts with the Result line (review.json path, verdict, counts, comment URL)
 ```
