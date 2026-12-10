@@ -80,12 +80,12 @@ Each row:
 
 Workflow Step 5 runs `pr-review-assemble.mjs patterns`, which reads the table into `pr-review/{repo}/{prId}/link-patterns.json`, a JSON array of `{ "pattern", "autoLinksTo", "safeReplacement" }`. Step 7 gives that file to every subagent, and Step 9.1b passes it to `pr-review-assemble.mjs lint`; any match makes the gate exit 3 and aborts the post. The script reads:
 
-- The first table in the section: a header row whose three cells start with `Pattern`, `Auto-links to` and `Safe replacement`, in that order, a delimiter row, then one row per pattern. Every row starts with `|`; a blank line or any other line ends the table.
+- The first table in the section outside fenced code and HTML comments, so a commented-out table is never read: a header row whose three cells start with `Pattern`, `Auto-links to` and `Safe replacement`, in that order, a delimiter row, then one row per pattern. Every row starts with `|`, and a blank line ends the table: GitHub reads a text line right after a table as one more row, so any other line there fails.
 - The pattern: the first inline code span in the Pattern cell, a JavaScript regular expression without flags. Text after it, such as `(bare hex)`, is a note and is left out. A regex that holds a backtick needs a longer backtick run around it.
 - A `|` in any cell, also inside a code span, is written `\|`, as GitHub's table syntax requires, and the script reads it as `|`: the regex `a|b` is written `` `a\|b` ``.
 - The other two cells as written (Markdown), trimmed. Neither may be empty.
 
-A missing section or table, a row with another number of cells, a Pattern cell without a code span, a regex that does not compile, or a table without rows makes the script exit 1, and Step 5 stops.
+A missing section or table, a row with another number of cells, a table not ended by a blank line, a Pattern cell without a code span, a regex that does not compile, or a table without rows makes the script exit 1, and Step 5 stops.
 
 ## Defaulting + missing provider
 

@@ -1805,8 +1805,10 @@ test('pr-review-assemble patterns fails closed on a provider table it cannot rea
     return { ...result, rows: fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : null };
   };
 
-  // A table it can read: an escaped pipe, a note after the code span, a longer backtick run, CRLF line ends.
-  const good = patterns(provider(`${header}\n| \`a\\|b\` (alternation) | A or B | \`[a]\` |\n| \`\` \`x\` \`\` | code | text \\| more |`).replace(/\n/g, '\r\n'));
+  // A table it can read: an escaped pipe, a note after the code span, a longer backtick run, CRLF line
+  // ends, after a commented-out table whose retired row must not stand in for the live one.
+  const retired = `<!--\n${header}\n| \`retired\` | x | y |\n-->`;
+  const good = patterns(provider(`${retired}\n${header}\n| \`a\\|b\` (alternation) | A or B | \`[a]\` |\n| \`\` \`x\` \`\` | code | text \\| more |`).replace(/\n/g, '\r\n'));
   assert.equal(good.status, 0, good.stderr);
   assert.deepEqual(good.rows, [
     { pattern: 'a|b', autoLinksTo: 'A or B', safeReplacement: '`[a]`' },
@@ -1817,9 +1819,12 @@ test('pr-review-assemble patterns fails closed on a provider table it cannot rea
     ['# Provider\n\n## postComment\n\nNone.\n', /no "## autoLinkForbiddenPatterns" section/],
     [provider('No table here.'), /section has no table/],
     [provider(`\`\`\`\n${header}\n| \`x\` | y | z |\n\`\`\``), /section has no table/],
+    [provider(retired), /section has no table/],
+    [provider('').replace('## autoLinkForbiddenPatterns', '<!-- ## autoLinkForbiddenPatterns -->'), /no "## autoLinkForbiddenPatterns" section/],
     [provider(header), /line 7: the table has no rows/],
     [provider('| Regex | Auto-links to | Safe replacement |\n| --- | --- | --- |\n| `x` | y | z |'), /line 7: the table needs the columns Pattern, Auto-links to, Safe replacement/],
     [provider(`${header}\n| \`x\` | y | z |\n| \`a|b\` | y | z |`), /line 10: 4 cells, not 3/],
+    [provider(`${header}\n| \`x\` | y | z |\n\`w\` | y | z`), /line 10: the table must end with a blank line/],
     [provider(`${header}\n| a+ | y | z |`), /line 9: the Pattern cell has no code span/],
     [provider(`${header}\n| \`(\` | y | z |`), /line 9: Invalid regular expression/],
     [provider(`${header}\n| \`x\` | y |  |`), /line 9: an empty Auto-links to or Safe replacement cell/],

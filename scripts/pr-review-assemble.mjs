@@ -26,17 +26,18 @@
 // --patterns json: [ { "pattern": "<regex>", "autoLinksTo": "...", "safeReplacement": "..." }, ... ]
 //                  the file the patterns command writes; lint refuses an entry whose pattern is not a valid regex.
 //
-// The patterns command reads the provider's "## autoLinkForbiddenPatterns" section: its first table, three
-// columns (Pattern, Auto-links to, Safe replacement). As in GitHub's tables, a cell ends at each pipe that
+// The patterns command reads the provider's "## autoLinkForbiddenPatterns" section: its first table outside
+// fenced code and HTML comments, three columns (Pattern, Auto-links to, Safe replacement). As in GitHub's tables, a cell ends at each pipe that
 // no backslash escapes, and \| in a cell reads as |. The pattern is the cell's first code span; a note
-// after it is left out. A missing section or table, a row it cannot read, or no row at all is exit 1.
+// after it is left out. A missing section or table, a row it cannot read, a table that no blank line
+// ends, or no row at all is exit 1.
 //
 // stdout = one JSON object. Exit: 0 = ok; 1 = usage/precondition error; 3 = lint found violations (STOP).
 
 import { mkdirSync, writeFileSync, readFileSync, readdirSync, existsSync, rmSync } from 'node:fs';
 import { resolve, join } from 'node:path';
 import { parseCli, UsageError } from './cli-args.mjs';
-import { firstCodeSpan, scanMarkdown } from './markdown-code.mjs';
+import { firstCodeSpan, scanMarkdown, tableCells, tableRow } from './markdown-code.mjs';
 
 function fail(code, message) {
   console.error(JSON.stringify({ error: message }));
@@ -94,15 +95,16 @@ function parseVerdict(tldr) {
 // table the gate could not trust, so a malformed provider stops Step 5 instead of weakening the gate.
 function readLinkPatterns(text) {
   const lines = text.split(/\r\n|\r|\n/);
-  const { fenceStart } = scanMarkdown(lines);
-  const prose = (i) => i < lines.length && fenceStart[i] === -1;
-  const start = lines.findIndex((ln, i) => prose(i) && /^ {0,3}##[ \t]+autoLinkForbiddenPatterns[ \t#]*$/.test(ln));
+  // In the scanned prose, fenced code and HTML comments are blank: a heading must be there and a row
+  // must not be blank there, so a commented-out or fenced table never counts. Cells come from the lines.
+  const { prose } = scanMarkdown(lines);
+  const start = prose.findIndex((ln) => /^ {0,3}##[ \t]+autoLinkForbiddenPatterns[ \t#]*$/.test(ln));
   if (start === -1) throw new Error('no "## autoLinkForbiddenPatterns" section');
-  let end = lines.findIndex((ln, i) => i > start && prose(i) && /^ {0,3}#{1,2}(?:[ \t]|$)/.test(ln));
+  let end = prose.findIndex((ln, i) => i > start && /^ {0,3}#{1,2}(?:[ \t]|$)/.test(ln));
   if (end === -1) end = lines.length;
-  const isRow = (i) => i < end && prose(i) && /^\s*\|/.test(lines[i]);
+  const isRow = (i) => i < end && tableRow.test(lines[i]) && prose[i].trim() !== '';
   const cells = (i) => {
-    const split = lines[i].trim().slice(1).split(/(?<!\\)\|/);
+    const split = tableCells(lines[i].trim()).slice(1);
     if (split.length > 1 && split.at(-1) === '') split.pop();
     return split.map((cell) => cell.replace(/\\\|/g, '|').trim());
   };
@@ -124,6 +126,9 @@ function readLinkPatterns(text) {
     if (!row[1] || !row[2]) throw new Error(`line ${i + 1}: an empty Auto-links to or Safe replacement cell`);
     rows.push({ pattern, autoLinksTo: row[1], safeReplacement: row[2] });
   }
+  // GitHub reads a text line right after a table as one more row, also without a leading pipe.
+  const next = header + 2 + rows.length;
+  if (next < end && prose[next].trim()) throw new Error(`line ${next + 1}: the table must end with a blank line; start every row with |`);
   if (rows.length === 0) throw new Error(`line ${header + 1}: the table has no rows`);
   return rows;
 }
