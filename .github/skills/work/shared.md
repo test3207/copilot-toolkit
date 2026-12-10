@@ -28,11 +28,11 @@ The lifecycle item MUST be created by the main agent (subagent has no provider t
 Who edits is set by the SKILL.md MANDATORY table: a confirmed Light change (a
 one-line typo, a single-value config tweak) inline and without a spec, every other
 depth through `work-implementer` with the steps below. Before the item's first edit
-(a review round stays on the PR branch), branch from the fetched target. If `git -C
-<repo-path> status --porcelain` lists anything, Surface to user: a switch carries it
-onto the branch. Else run `git -C <repo-path> fetch origin <branch>` and `git -C
-<repo-path> switch --no-track -c <feature-branch> origin/<branch>` (Surface a
-failure too); quote the spec's lines from that tree (self-hosting: `steps/spec-template.md`).
+(a review round stays on the PR branch), branch from the fetched target; when this
+run resumes the same item, add `--resume` and reuse the branch its spec records:
+`node "{toolkit-root}/scripts/feature-branch.mjs" --repo-path <repo-path> --target <branch> --branch <feature-branch>`.
+On a non-zero exit, Surface to user with its output, which says what stopped it;
+quote the spec's lines from that tree (self-hosting: `steps/spec-template.md`).
 
 ### 1. Write spec to `tmp/work/<item-id>/spec.md`
 

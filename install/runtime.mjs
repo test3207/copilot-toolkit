@@ -4,7 +4,7 @@ import path from 'node:path';
 
 const skills = {
   'coding-standards': ['SKILL.md', 'common.md', 'csharp.md', 'typescript.md'],
-  'dep-audit': ['SKILL.md'],
+  'dep-audit': ['SKILL.md', 'steps/fix.md', 'steps/plan-format.md'],
   'distill-submodule-rules': ['SKILL.md'],
   'onboard-repo': ['SKILL.md', 'providers/_index.md', 'providers/ado.md', 'providers/github.md', 'providers/generic-git.md'],
   'pr-review': [
@@ -31,7 +31,7 @@ export const runtimeFiles = [
   ...['parse-input', 'derive-repo-context', 'preflight', 'pr-review-config',
     'pr-review-worktree', 'pr-review-assemble', 'ado-rest', 'github-rest',
     'parse-git-remote', 'add-submodule', 'run-safe', 'lint-recipes', 'work-snapshot', 'cli-args', 'kusto-rest',
-    'rest-common', 'markdown-code'].map(name => `scripts/${name}.mjs`),
+    'rest-common', 'markdown-code', 'feature-branch'].map(name => `scripts/${name}.mjs`),
   'templates/_template.agent.md', 'templates/copilot-instructions.template.md',
   'templates/template-skill/SKILL.md', 'LICENSE', 'plugin.json',
 ].sort();

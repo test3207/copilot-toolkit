@@ -1866,3 +1866,119 @@ test('pr-review-assemble patterns fails closed on a provider table it cannot rea
   fs.writeFileSync(ownFile, JSON.stringify([{ pattern: 'Text', autoLinksTo: 'x', safeReplacement: 'y' }]));
   assert.deepEqual(JSON.parse(lintOwn().stdout).autoLinks.map(({ lines }) => lines), [[1]]);
 });
+
+test('feature-branch branches from the fetched target without an upstream and stops on changes, an existing branch or a failed fetch', (context) => {
+  const workspace = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'feature-branch-')));
+  context.after(() => fs.rmSync(workspace, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }));
+  const source = path.join(workspace, 'source');
+  const repo = path.join(workspace, 'repo');
+  fs.mkdirSync(source);
+  fixtureGit(source, 'init', '--quiet');
+  fixtureGit(source, 'symbolic-ref', 'HEAD', 'refs/heads/main');
+  const commit = (dir, file, text) => {
+    fs.writeFileSync(path.join(dir, file), text);
+    fixtureGit(dir, 'add', '--all');
+    fixtureGit(dir, 'commit', '--quiet', '-m', file);
+    return fixtureGit(dir, 'rev-parse', 'HEAD').trim();
+  };
+  commit(source, 'README.md', 'base\n');
+  fixtureGit(source, 'branch', 'release');
+  // A single-branch clone has no refspec for release, and its main falls behind the source below.
+  fixtureGit(workspace, 'clone', '--quiet', '--single-branch', '--branch', 'main', source, 'repo');
+  // The script's own git calls must check files out as the fixture commits them.
+  fixtureGit(repo, 'config', 'core.autocrlf', 'false');
+  const ahead = commit(source, 'ahead.txt', 'ahead\n');
+  const branch = (...args) => {
+    const result = run('feature-branch.mjs', ['--repo-path', 'repo', ...args], workspace);
+    return { status: result.status, stderr: result.stderr, json: result.stdout ? JSON.parse(result.stdout) : null };
+  };
+  const currentBranch = () => fixtureGit(repo, 'symbolic-ref', '--short', 'HEAD').trim();
+  const resolves = (ref) => spawnSync(process.platform === 'win32' ? 'git.exe' : 'git',
+    ['-C', repo, 'rev-parse', '--verify', '--quiet', ref], { windowsHide: true, stdio: 'ignore' }).status === 0;
+  const hasBranch = (name) => resolves(`refs/heads/${name}`);
+
+  fs.writeFileSync(path.join(repo, 'README.md'), 'edited\n');
+  fs.writeFileSync(path.join(repo, 'notes.txt'), 'untracked\n');
+  const dirty = branch('--target', 'main', '--branch', 'work/1');
+  assert.equal(dirty.status, 3, dirty.stderr);
+  assert.equal(dirty.json.status, 'dirty');
+  assert.equal(dirty.json.current, 'main');
+  assert.deepEqual(dirty.json.changes, [' M README.md', '?? notes.txt']);
+  assert.equal(hasBranch('work/1'), false);
+  fixtureGit(repo, 'checkout', '--quiet', '--', 'README.md');
+  fs.rmSync(path.join(repo, 'notes.txt'));
+
+  const created = branch('--target', 'main', '--branch', 'work/1');
+  assert.equal(created.status, 0, created.stderr);
+  assert.deepEqual(created.json, { status: 'created', branch: 'work/1', target: 'main', base: ahead, head: ahead });
+  assert.equal(currentBranch(), 'work/1');
+  assert.equal(resolves('work/1@{upstream}'), false);
+  const own = commit(repo, 'item.txt', 'item\n');
+
+  for (const from of ['work/1', 'main']) {
+    if (from === 'main') fixtureGit(repo, 'switch', '--quiet', 'main');
+    const exists = branch('--target', 'main', '--branch', 'work/1');
+    assert.equal(exists.status, 4, exists.stderr);
+    const { message, ...rest } = exists.json;
+    assert.deepEqual(rest, { status: 'exists', branch: 'work/1', current: from, head: own });
+    assert.match(message, /--resume/);
+  }
+  // Resuming neither fetches nor moves the branch: it keeps its commits and its base.
+  commit(source, 'later.txt', 'later\n');
+  const resumed = branch('--target', 'main', '--branch', 'work/1', '--resume');
+  assert.equal(resumed.status, 0, resumed.stderr);
+  assert.deepEqual(resumed.json, { status: 'resumed', branch: 'work/1', head: own, switched: true, changes: [] });
+  assert.equal(currentBranch(), 'work/1');
+  assert.equal(fixtureGit(repo, 'rev-parse', 'refs/remotes/origin/main').trim(), ahead);
+  // On the branch, uncommitted edits are the resumed change's own: nothing is switched, so no stop.
+  fs.writeFileSync(path.join(repo, 'README.md'), 'half done\n');
+  // Without --resume the existing branch is the reason to stop, not the edits on it.
+  const notResumed = branch('--target', 'main', '--branch', 'work/1');
+  assert.equal(notResumed.status, 4, notResumed.stderr);
+  assert.equal(notResumed.json.status, 'exists');
+  const onBranch = branch('--target', 'main', '--branch', 'work/1', '--resume');
+  assert.equal(onBranch.status, 0, onBranch.stderr);
+  assert.deepEqual(onBranch.json, { status: 'resumed', branch: 'work/1', head: own, switched: false, changes: [' M README.md'] });
+  // From anywhere else (here a detached HEAD) the switch would carry the same edits along.
+  fixtureGit(repo, 'switch', '--quiet', '--detach', 'main');
+  const carried = branch('--target', 'main', '--branch', 'work/1', '--resume');
+  assert.equal(carried.status, 3, carried.stderr);
+  assert.equal(carried.json.current, null);
+  assert.deepEqual(carried.json.changes, [' M README.md']);
+  fixtureGit(repo, 'checkout', '--quiet', '--', 'README.md');
+  assert.deepEqual(branch('--target', 'main', '--branch', 'work/1', '--resume').json, { status: 'resumed', branch: 'work/1', head: own, switched: true, changes: [] });
+
+  const release = branch('--target', 'release', '--branch', 'work/2', '--resume');
+  assert.equal(release.status, 0, release.stderr);
+  assert.equal(release.json.status, 'created');
+  assert.equal(release.json.base, fixtureGit(source, 'rev-parse', 'release').trim());
+  assert.equal(currentBranch(), 'work/2');
+
+  const failed = branch('--target', 'missing', '--branch', 'work/3');
+  assert.equal(failed.status, 5, failed.stderr);
+  assert.equal(failed.json.status, 'fetch-failed');
+  assert.match(failed.json.message, /missing/);
+  assert.equal(hasBranch('work/3'), false);
+  assert.equal(currentBranch(), 'work/2');
+  // A valid ref name that git refuses as a branch fails at the switch, after the fetch.
+  const refused = branch('--target', 'main', '--branch', 'HEAD');
+  assert.equal(refused.status, 1, refused.stdout);
+  assert.match(refused.stderr, /^feature-branch: .*HEAD/);
+  assert.equal(currentBranch(), 'work/2');
+
+  for (const [args, pattern] of [
+    [['--branch', 'work/4'], /--target <branch> is required/],
+    [['--target', 'main', '--branch', 'main'], /--branch must differ from --target/],
+    [['--target', 'main', '--branch', 'bad..name'], /--branch is not a valid branch name/],
+    [['--target', 'main', '--branch=-x'], /--branch is not a valid branch name/],
+    [['--target', 'main', '--branch', 'work/4', 'extra'], /Unexpected argument 'extra'/],
+  ]) {
+    const result = branch(...args);
+    assert.equal(result.status, 2, `${args.join(' ')}: ${result.stderr}`);
+    assert.match(result.stderr, /^feature-branch: /);
+    assert.match(result.stderr, pattern);
+  }
+  const outside = run('feature-branch.mjs', ['--target', 'main', '--branch', 'work/4'], workspace);
+  assert.equal(outside.status, 1, outside.stdout);
+  assert.match(outside.stderr, /^feature-branch: /);
+});
