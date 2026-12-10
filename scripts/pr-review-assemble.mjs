@@ -16,7 +16,7 @@
 //   patterns --repo <name> --pr-id <id> --provider <md-file>     # Step 5: provider's autoLinkForbiddenPatterns table -> link-patterns.json
 //   review   --repo <name> --pr-id <id>                          # Step 9.1: concat sections/*.md -> review.md
 //   comment  --repo <name> --pr-id <id> --meta <json-file>       # provider: build curated pr-comment.md
-//   lint     --repo <name> --pr-id <id> [--patterns <json-file>] # Step 9.1b: check prose outside code and HTML comments
+//   lint     --repo <name> --pr-id <id> [--patterns <json-file>] # Step 9.1b: check prose outside code and HTML comments; default link-patterns.json
 //
 // --meta json:     { "model": "...",                         // "" or absent = no model named; the header drops the parentheses
 //                    "tool": "pr-review", "version": "vX.Y.Z",
@@ -24,13 +24,11 @@
 //                    "collapse": ["intent","design","validation"], // optional; omit = collapse ALL present curated sections; [] = render flat (no <details>)
 //                    "wrap": true }                          // optional; outer whole-comment <details open> (one togglable block per review round); default true
 // --patterns json: [ { "pattern": "<regex>", "autoLinksTo": "...", "safeReplacement": "..." }, ... ]
-//                  the file the patterns command writes; lint refuses an entry whose pattern is not a valid regex.
+//                  the file the patterns command writes, which lint reads when --patterns is left out;
+//                  lint refuses a missing or empty file and an entry whose pattern is not a valid regex.
 //
-// The patterns command reads the provider's "## autoLinkForbiddenPatterns" section: its first table outside
-// fenced code and HTML comments, three columns (Pattern, Auto-links to, Safe replacement). As in GitHub's tables, a cell ends at each pipe that
-// no backslash escapes, and \| in a cell reads as |. The pattern is the cell's first code span; a note
-// after it is left out. A missing section or table, a row it cannot read, a table that no blank line
-// ends, or no row at all is exit 1.
+// The patterns command reads the table format that pr-review's providers/_index.md states under
+// "Standard autoLinkForbiddenPatterns entry", and exits 1 on any table that format does not allow.
 //
 // stdout = one JSON object. Exit: 0 = ok; 1 = usage/precondition error; 3 = lint found violations (STOP).
 
@@ -91,7 +89,7 @@ function parseVerdict(tldr) {
   return m ? m[1].trim() : '';
 }
 
-// The rows of the provider's autoLinkForbiddenPatterns table (format in the header). Throws on any
+// The rows of the provider's autoLinkForbiddenPatterns table (format in providers/_index.md). Throws on any
 // table the gate could not trust, so a malformed provider stops Step 5 instead of weakening the gate.
 function readLinkPatterns(text) {
   const lines = text.split(/\r\n|\r|\n/);
@@ -126,9 +124,10 @@ function readLinkPatterns(text) {
     if (!row[1] || !row[2]) throw new Error(`line ${i + 1}: an empty Auto-links to or Safe replacement cell`);
     rows.push({ pattern, autoLinksTo: row[1], safeReplacement: row[2] });
   }
-  // GitHub reads a text line right after a table as one more row, also without a leading pipe.
+  // GitHub reads a text line right after a table as one more row, also without a leading pipe. The
+  // line as written decides: a line of only code or a comment is blank in the prose.
   const next = header + 2 + rows.length;
-  if (next < end && prose[next].trim()) throw new Error(`line ${next + 1}: the table must end with a blank line; start every row with |`);
+  if (next < end && lines[next].trim()) throw new Error(`line ${next + 1}: the table must end with a blank line; start every row with |`);
   if (rows.length === 0) throw new Error(`line ${header + 1}: the table has no rows`);
   return rows;
 }
@@ -274,23 +273,24 @@ if (command === 'lint') {
     .replace(/<(?:https?|mailto):[^>\s]*>/g, ' ')
     .replace(/\bhttps?:\/\/[^\s)>\]]+/g, ' '));
   const autoLinks = [];
-  const patternsPath = arg('--patterns', '');
-  if (patternsPath) {
-    const patterns = readJson(resolve(process.cwd(), patternsPath));
-    // Refuse to silently skip the gate: an unreadable / invalid patterns file is a hard error, not a bypass.
-    if (!Array.isArray(patterns)) fail(1, `--patterns file unreadable or not a JSON array: ${patternsPath} (refusing to skip the auto-link gate)`);
-    for (const p of patterns) {
-      let re;
-      try {
-        if (typeof p?.pattern !== 'string' || !p.pattern) throw new Error('no pattern string');
-        re = new RegExp(p.pattern);
-      } catch (error) {
-        fail(1, `--patterns entry ${JSON.stringify(p)} is not a usable regex (${error.message}); rebuild the file with the patterns command`);
-      }
-      const hits = [];
-      visible.forEach((ln, i) => { if (re.test(ln)) hits.push(i + 1); });
-      if (hits.length) autoLinks.push({ pattern: p.pattern, autoLinksTo: p.autoLinksTo, safe: p.safeReplacement, lines: hits });
+  const patternsPath = arg('--patterns', join('pr-review', repo, prId, 'link-patterns.json'));
+  const patterns = readJson(resolve(process.cwd(), patternsPath));
+  // Refuse to silently skip the gate: a missing, invalid or empty patterns file is a hard error, not a
+  // bypass. Every provider has a table, and the patterns command never writes an empty one.
+  if (!Array.isArray(patterns) || patterns.length === 0) {
+    fail(1, `--patterns file missing, not a JSON array or empty: ${patternsPath} (refusing to skip the auto-link gate; build it with the patterns command)`);
+  }
+  for (const p of patterns) {
+    let re;
+    try {
+      if (typeof p?.pattern !== 'string' || !p.pattern) throw new Error('no pattern string');
+      re = new RegExp(p.pattern);
+    } catch (error) {
+      fail(1, `--patterns entry ${JSON.stringify(p)} is not a usable regex (${error.message}); rebuild the file with the patterns command`);
     }
+    const hits = [];
+    visible.forEach((ln, i) => { if (re.test(ln)) hits.push(i + 1); });
+    if (hits.length) autoLinks.push({ pattern: p.pattern, autoLinksTo: p.autoLinksTo, safe: p.safeReplacement, lines: hits });
   }
 
   const clean = relativeLinks.length === 0 && autoLinks.length === 0;

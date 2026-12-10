@@ -42,8 +42,9 @@
 //               closed is true only when a closing fence ended it.
 //
 // firstCodeSpan(text), for one line of inline text such as a table cell, returns the content of its
-// first code span by the rules above, with one leading and one trailing space removed when both are
-// there and the content is not all spaces, or null when the text has no code span.
+// first code span by the rules above (a backtick in an HTML comment opens none), with one leading and
+// one trailing space removed when both are there and the content is not all spaces, or null when the
+// text has no code span.
 //
 // tableRow matches a line that is a table row (one with a leading pipe), and tableCells(text) splits
 // one at each unescaped pipe, as GitHub does before it reads code spans. Cells keep their blanks,
@@ -84,23 +85,6 @@ function closingRun(text, from, length, unclosed) {
   }
   unclosed.add(length);
   return -1;
-}
-
-export function firstCodeSpan(text) {
-  const unclosed = new Set();
-  for (let i = 0; i < text.length; i++) {
-    if (text[i] === '\\') { i++; continue; }
-    if (text[i] !== '`') continue;
-    let end = i;
-    while (text[end] === '`') end++;
-    const close = closingRun(text, end, end - i, unclosed);
-    if (close !== -1) {
-      const content = text.slice(end, close);
-      return /^ [^]* $/.test(content) && /[^ ]/.test(content) ? content.slice(1, -1) : content;
-    }
-    i = end - 1;
-  }
-  return null;
 }
 
 const htmlTag = /<[A-Za-z][A-Za-z0-9-]*(?:\s+[A-Za-z_:][\w.:-]*(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'=<>`]+))?)*\s*\/?>/y;
@@ -161,6 +145,19 @@ function endBlock(block, lines, prose, blocks, maskComments) {
     ? tableCells(text).map((cell) => scanInline(cell, maskComments)).join('|')
     : scanInline(text, maskComments, commentBlock.test(text));
   scanned.split('\n').forEach((value, k) => { prose[first + k] = value; });
+}
+
+// scanInline masks only the code spans when comments are kept, and each span starts with its opening
+// run, so the first masked backtick opens the first span.
+export function firstCodeSpan(text) {
+  const masked = scanInline(text, false);
+  let open = 0;
+  while (open < text.length && !(text[open] === '`' && masked[open] === ' ')) open++;
+  if (open === text.length) return null;
+  let end = open;
+  while (text[end] === '`') end++;
+  const content = text.slice(end, closingRun(text, end, end - open, new Set()));
+  return /^ [^]* $/.test(content) && /[^ ]/.test(content) ? content.slice(1, -1) : content;
 }
 
 function addFenceLine(fence, line, index, prose, fenceStart) {

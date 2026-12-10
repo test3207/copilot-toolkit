@@ -1258,11 +1258,10 @@ test('pr-review-assemble lint flags relative links only outside inline code and 
   context.after(() => fs.rmSync(workspace, { recursive: true, force: true }));
   const out = path.join(workspace, 'pr-review', 'r', '1');
   fs.mkdirSync(out, { recursive: true });
-  const lint = (text, patterns = []) => {
+  const lint = (text, patterns = [{ pattern: '^never$', autoLinksTo: 'nothing', safeReplacement: 'anything' }]) => {
     fs.writeFileSync(path.join(out, 'pr-comment.md'), text.join('\n'));
-    const args = patterns.length ? ['--patterns', 'patterns.json'] : [];
     fs.writeFileSync(path.join(workspace, 'patterns.json'), JSON.stringify(patterns));
-    const result = run('pr-review-assemble.mjs', ['lint', '--repo', 'r', '--pr-id', '1', ...args], workspace);
+    const result = run('pr-review-assemble.mjs', ['lint', '--repo', 'r', '--pr-id', '1', '--patterns', 'patterns.json'], workspace);
     return { status: result.status, report: JSON.parse(result.stdout) };
   };
   const inCode = [
@@ -1792,7 +1791,7 @@ test('pr-review-assemble patterns reads the shipped providers\' auto-link tables
   ]);
 });
 
-test('pr-review-assemble patterns fails closed on a provider table it cannot read, and lint on a pattern that does not compile', (context) => {
+test('pr-review-assemble patterns fails closed on a provider table it cannot read, and lint on a missing, empty or broken patterns file', (context) => {
   const workspace = fs.mkdtempSync(path.join(os.tmpdir(), 'pr-review-patterns-'));
   context.after(() => fs.rmSync(workspace, { recursive: true, force: true }));
   const header = '| Pattern (regex) | Auto-links to | Safe replacement |\n| --- | :-- | --- |';
@@ -1805,14 +1804,15 @@ test('pr-review-assemble patterns fails closed on a provider table it cannot rea
     return { ...result, rows: fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : null };
   };
 
-  // A table it can read: an escaped pipe, a note after the code span, a longer backtick run, CRLF line
-  // ends, after a commented-out table whose retired row must not stand in for the live one.
+  // A table it can read: an escaped pipe, a note after the code span, a longer backtick run, a code span
+  // in a comment, CRLF line ends, after a commented-out table whose retired row must not count.
   const retired = `<!--\n${header}\n| \`retired\` | x | y |\n-->`;
-  const good = patterns(provider(`${retired}\n${header}\n| \`a\\|b\` (alternation) | A or B | \`[a]\` |\n| \`\` \`x\` \`\` | code | text \\| more |`).replace(/\n/g, '\r\n'));
+  const good = patterns(provider(`${retired}\n${header}\n| \`a\\|b\` (alternation) | A or B | \`[a]\` |\n| \`\` \`x\` \`\` | code | text \\| more |\n| <!-- \`retired\` --> \`live\` | c | d |`).replace(/\n/g, '\r\n'));
   assert.equal(good.status, 0, good.stderr);
   assert.deepEqual(good.rows, [
     { pattern: 'a|b', autoLinksTo: 'A or B', safeReplacement: '`[a]`' },
     { pattern: '`x`', autoLinksTo: 'code', safeReplacement: 'text | more' },
+    { pattern: 'live', autoLinksTo: 'c', safeReplacement: 'd' },
   ]);
 
   for (const [text, error] of [
@@ -1825,6 +1825,7 @@ test('pr-review-assemble patterns fails closed on a provider table it cannot rea
     [provider('| Regex | Auto-links to | Safe replacement |\n| --- | --- | --- |\n| `x` | y | z |'), /line 7: the table needs the columns Pattern, Auto-links to, Safe replacement/],
     [provider(`${header}\n| \`x\` | y | z |\n| \`a|b\` | y | z |`), /line 10: 4 cells, not 3/],
     [provider(`${header}\n| \`x\` | y | z |\n\`w\` | y | z`), /line 10: the table must end with a blank line/],
+    [provider(`${header}\n| \`x\` | y | z |\n\`w\``), /line 10: the table must end with a blank line/],
     [provider(`${header}\n| a+ | y | z |`), /line 9: the Pattern cell has no code span/],
     [provider(`${header}\n| \`(\` | y | z |`), /line 9: Invalid regular expression/],
     [provider(`${header}\n| \`x\` | y |  |`), /line 9: an empty Auto-links to or Safe replacement cell/],
@@ -1853,4 +1854,15 @@ test('pr-review-assemble patterns fails closed on a provider table it cannot rea
     assert.equal(lint.status, 1, lint.stdout);
     assert.match(lint.stderr, /is not a usable regex/);
   }
+
+  // Without --patterns, lint reads this run's link-patterns.json, and refuses it missing or empty.
+  const ownFile = path.join(workspace, 'pr-review', 'r', '1', 'link-patterns.json');
+  const lintOwn = () => run('pr-review-assemble.mjs', ['lint', '--repo', 'r', '--pr-id', '1'], workspace);
+  const missing = lintOwn();
+  assert.equal(missing.status, 1, missing.stdout);
+  assert.match(JSON.parse(missing.stderr).error, /missing, not a JSON array or empty: pr-review[\\/]r[\\/]1[\\/]link-patterns\.json/);
+  fs.writeFileSync(ownFile, '[]');
+  assert.equal(lintOwn().status, 1);
+  fs.writeFileSync(ownFile, JSON.stringify([{ pattern: 'Text', autoLinksTo: 'x', safeReplacement: 'y' }]));
+  assert.deepEqual(JSON.parse(lintOwn().stdout).autoLinks.map(({ lines }) => lines), [[1]]);
 });
