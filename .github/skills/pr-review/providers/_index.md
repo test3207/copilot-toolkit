@@ -6,7 +6,7 @@ Provider modules decouple `pr-review` from any single PR host. The workflow is p
 
 1. **Resolve provider** (workflow Step 1): read `repoContext.pr-platform` (from the matched registry entry, or derived from the git remote in derive mode). If missing, default to `ado` (back-compat). Then read `providers/{pr-platform}.md`.
 2. **Treat the provider file as a contract**: it MUST expose the sections listed in the [Provider Contract](#provider-contract) below. Run the recipe under each section verbatim.
-3. **Inject derived values into subagents**: the workflow Step 7 dispatch passes `fileLinkTemplate`, `repoFileLinkTemplate` and `forbiddenAutoLinkPatterns` (all built from the provider file + Step 1 PR response) to every subagent. Subagents do NOT know which platform is in use.
+3. **Inject derived values into subagents**: the workflow Step 7 dispatch passes `fileLinkTemplate`, `repoFileLinkTemplate` (built from the provider file + Step 1 PR response) and `forbiddenAutoLinkPatterns` (the path of `link-patterns.json`, which Step 5's script reads from the provider's table) to every subagent. Subagents do NOT know which platform is in use.
 
 **Preflight + access method**: before fetching, workflow Step 0 runs `scripts/preflight.mjs --platform {pr-platform}` to probe the real dependencies (node, git, and the platform's auth CLI). It returns a capability report + a recommended access method and, for anything missing, the exact install / sign-in command. Step 0 resolves the provider's access method (see each provider's `## accessMethods`) from the preflight result + any `.github/pr-review.json` override; a missing hard dependency (node, git, or the platform credential -- `az` for ADO, `gh` / `GITHUB_TOKEN` for GitHub) STOPS the run with remediation. There is no offline mode.
 
@@ -20,7 +20,7 @@ Every `providers/{name}.md` MUST contain these sections, in this order, with the
 | `## getPrInfo` | Recipe to fetch PR metadata. MUST produce the standard `prInfo` object documented below. |
 | `## getThreads` | Recipe to fetch existing PR comments/threads and write their compact digest (`threads-digest.md`, which Step 2 reads). Used by workflow Step 2 to avoid duplicate comments; not run when `prior-comments` is `ignore` (clean mode). |
 | `## fileLinkTemplate` | Template string with `{path}`, `{startLine}`, `{endLine}` placeholders + concrete substitution example + handling rule for single-line refs. A `### repoFileLinkTemplate` subsection gives the template for a file the PR does not change (any file at the PR head): the same string when `fileLinkTemplate` already opens every file, as on GitHub. |
-| `## autoLinkForbiddenPatterns` | Table of `pattern` (regex) + `autoLinksTo` (what the host turns it into) + `safeReplacement` (what subagents should write instead). Workflow Step 9.1b loops through this list. |
+| `## autoLinkForbiddenPatterns` | Table of `pattern` (regex) + `autoLinksTo` (what the host turns it into) + `safeReplacement` (what subagents should write instead), in the [format the script reads](#standard-autolinkforbiddenpatterns-entry). Workflow Step 5 turns it into `link-patterns.json` for the Step 7 subagents and the Step 9.1b gate. |
 | `## postComment` | Recipe to POST the assembled `pr-comment.md` body to the PR. Prefer terminal-only paths (CLI or REST) so the body never re-enters main-agent context. |
 | `## accessMethods` | How the provider authenticates + the `auto` resolution order across its transports (CLI / REST) and the hard-stop when the required credential is missing. Workflow Step 0 resolves the method after the preflight doctor. |
 
@@ -78,7 +78,14 @@ Each row:
 | `#\d+` | (GitHub) issue/PR with that number | `[N]` for finding refs, `Issue N` (no `#`) for issue refs |
 ```
 
-Workflow Step 9.1b writes these patterns to `link-patterns.json` and passes it to `pr-review-assemble.mjs lint`; any match makes the gate exit 3 and aborts the post.
+Workflow Step 5 runs `pr-review-assemble.mjs patterns`, which reads the table into `pr-review/{repo}/{prId}/link-patterns.json`, a JSON array of `{ "pattern", "autoLinksTo", "safeReplacement" }`. Step 7 gives that file to every subagent, and Step 9.1b passes it to `pr-review-assemble.mjs lint`; any match makes the gate exit 3 and aborts the post. The script reads:
+
+- The first table in the section: a header row whose three cells start with `Pattern`, `Auto-links to` and `Safe replacement`, in that order, a delimiter row, then one row per pattern. Every row starts with `|`; a blank line or any other line ends the table.
+- The pattern: the first inline code span in the Pattern cell, a JavaScript regular expression without flags. Text after it, such as `(bare hex)`, is a note and is left out. A regex that holds a backtick needs a longer backtick run around it.
+- A `|` in any cell, also inside a code span, is written `\|`, as GitHub's table syntax requires, and the script reads it as `|`: the regex `a|b` is written `` `a\|b` ``.
+- The other two cells as written (Markdown), trimmed. Neither may be empty.
+
+A missing section or table, a row with another number of cells, a Pattern cell without a code span, a regex that does not compile, or a table without rows makes the script exit 1, and Step 5 stops.
 
 ## Defaulting + missing provider
 

@@ -76,7 +76,7 @@ prId: {prId}
 repo: {repo}
 fileLinkTemplate: {fileLinkTemplate from Step 5}
 repoFileLinkTemplate: {repoFileLinkTemplate from Step 5}
-forbiddenAutoLinkPatterns: {forbiddenAutoLinkPatterns from Step 5}
+forbiddenAutoLinkPatterns: pr-review/{repo}/{prId}/link-patterns.json    # the file Step 5 wrote; never paste its rows
 Intent: {one-line from Step 6}    # 7d: the problem and expected behavior only, without the PR's solution
 Change Type: {Step 6}
 Repo path: {worktreeInfo.worktree}    # forward verbatim from Step 3; never rebuild it from {repo}/{prId} (the leaf name is unique per run)

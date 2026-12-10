@@ -39,6 +39,10 @@
 //               fence, the last line before its list item ended it, or the document's last line. info
 //               is the opening line after the fence run, trimmed, with no escape or entity decoded.
 //               closed is true only when a closing fence ended it.
+//
+// firstCodeSpan(text), for one line of inline text such as a table cell, returns the content of its
+// first code span by the rules above, with one leading and one trailing space removed when both are
+// there and the content is not all spaces, or null when the text has no code span.
 
 const fenceOpener = /^(?:(\s*(?:[-*+]|\d+[.)])\s+)|\s*)(`{3,}(?=[^`]*$)|~{3,})/;
 const fenceCloser = /^\s*(`{3,}|~{3,})\s*$/;
@@ -74,6 +78,23 @@ function closingRun(text, from, length, unclosed) {
   }
   unclosed.add(length);
   return -1;
+}
+
+export function firstCodeSpan(text) {
+  const unclosed = new Set();
+  for (let i = 0; i < text.length; i++) {
+    if (text[i] === '\\') { i++; continue; }
+    if (text[i] !== '`') continue;
+    let end = i;
+    while (text[end] === '`') end++;
+    const close = closingRun(text, end, end - i, unclosed);
+    if (close !== -1) {
+      const content = text.slice(end, close);
+      return /^ [^]* $/.test(content) && /[^ ]/.test(content) ? content.slice(1, -1) : content;
+    }
+    i = end - 1;
+  }
+  return null;
 }
 
 const htmlTag = /<[A-Za-z][A-Za-z0-9-]*(?:\s+[A-Za-z_:][\w.:-]*(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'=<>`]+))?)*\s*\/?>/y;

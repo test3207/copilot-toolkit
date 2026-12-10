@@ -12,10 +12,11 @@
 // path, never a CLI string, so a value with spaces/parens/regex never hits shell quoting.
 //
 // Usage:
-//   init    --repo <name> --pr-id <id>                          # Step 5: create + clean sections/, drop earlier outputs
-//   review  --repo <name> --pr-id <id>                          # Step 9.1: concat sections/*.md -> review.md
-//   comment --repo <name> --pr-id <id> --meta <json-file>       # provider: build curated pr-comment.md
-//   lint    --repo <name> --pr-id <id> [--patterns <json-file>] # Step 9.1b: check prose outside code and HTML comments
+//   init     --repo <name> --pr-id <id>                          # Step 5: create + clean sections/, drop earlier outputs
+//   patterns --repo <name> --pr-id <id> --provider <md-file>     # Step 5: provider's autoLinkForbiddenPatterns table -> link-patterns.json
+//   review   --repo <name> --pr-id <id>                          # Step 9.1: concat sections/*.md -> review.md
+//   comment  --repo <name> --pr-id <id> --meta <json-file>       # provider: build curated pr-comment.md
+//   lint     --repo <name> --pr-id <id> [--patterns <json-file>] # Step 9.1b: check prose outside code and HTML comments
 //
 // --meta json:     { "model": "...",                         // "" or absent = no model named; the header drops the parentheses
 //                    "tool": "pr-review", "version": "vX.Y.Z",
@@ -23,13 +24,19 @@
 //                    "collapse": ["intent","design","validation"], // optional; omit = collapse ALL present curated sections; [] = render flat (no <details>)
 //                    "wrap": true }                          // optional; outer whole-comment <details open> (one togglable block per review round); default true
 // --patterns json: [ { "pattern": "<regex>", "autoLinksTo": "...", "safeReplacement": "..." }, ... ]
+//                  the file the patterns command writes; lint refuses an entry whose pattern is not a valid regex.
+//
+// The patterns command reads the provider's "## autoLinkForbiddenPatterns" section: its first table, three
+// columns (Pattern, Auto-links to, Safe replacement). As in GitHub's tables, a cell ends at each pipe that
+// no backslash escapes, and \| in a cell reads as |. The pattern is the cell's first code span; a note
+// after it is left out. A missing section or table, a row it cannot read, or no row at all is exit 1.
 //
 // stdout = one JSON object. Exit: 0 = ok; 1 = usage/precondition error; 3 = lint found violations (STOP).
 
 import { mkdirSync, writeFileSync, readFileSync, readdirSync, existsSync, rmSync } from 'node:fs';
 import { resolve, join } from 'node:path';
 import { parseCli, UsageError } from './cli-args.mjs';
-import { scanMarkdown } from './markdown-code.mjs';
+import { firstCodeSpan, scanMarkdown } from './markdown-code.mjs';
 
 function fail(code, message) {
   console.error(JSON.stringify({ error: message }));
@@ -39,7 +46,9 @@ function fail(code, message) {
 let cli;
 try {
   cli = parseCli(process.argv.slice(2), {
-    options: { repo: { type: 'string' }, 'pr-id': { type: 'string' }, meta: { type: 'string' }, patterns: { type: 'string' } },
+    options: {
+      repo: { type: 'string' }, 'pr-id': { type: 'string' }, meta: { type: 'string' }, patterns: { type: 'string' }, provider: { type: 'string' },
+    },
     positionals: [0, 1],
   });
 } catch (error) {
@@ -51,8 +60,8 @@ const command = cli.positionals[0];
 const repo = arg('--repo');
 const prId = arg('--pr-id');
 
-if (!command || !['init', 'review', 'comment', 'lint'].includes(command)) {
-  fail(1, 'first arg must be "init", "review", "comment", or "lint"');
+if (!command || !['init', 'patterns', 'review', 'comment', 'lint'].includes(command)) {
+  fail(1, 'first arg must be "init", "patterns", "review", "comment", or "lint"');
 }
 if (!repo || !prId) {
   fail(1, '--repo and --pr-id are required');
@@ -81,10 +90,48 @@ function parseVerdict(tldr) {
   return m ? m[1].trim() : '';
 }
 
-// Files a run writes after Step 5. What Steps 1-4 write into the same directory (raw-pr.json,
-// raw-threads.json, threads-digest.md, diff.txt, changed-files.txt, worktree-config.json) stays. In clean
-// mode, or with no registry `worktree` block, raw-threads.json, threads-digest.md or worktree-config.json
-// is an earlier run's file that nothing reads in this run.
+// The rows of the provider's autoLinkForbiddenPatterns table (format in the header). Throws on any
+// table the gate could not trust, so a malformed provider stops Step 5 instead of weakening the gate.
+function readLinkPatterns(text) {
+  const lines = text.split(/\r\n|\r|\n/);
+  const { fenceStart } = scanMarkdown(lines);
+  const prose = (i) => i < lines.length && fenceStart[i] === -1;
+  const start = lines.findIndex((ln, i) => prose(i) && /^ {0,3}##[ \t]+autoLinkForbiddenPatterns[ \t#]*$/.test(ln));
+  if (start === -1) throw new Error('no "## autoLinkForbiddenPatterns" section');
+  let end = lines.findIndex((ln, i) => i > start && prose(i) && /^ {0,3}#{1,2}(?:[ \t]|$)/.test(ln));
+  if (end === -1) end = lines.length;
+  const isRow = (i) => i < end && prose(i) && /^\s*\|/.test(lines[i]);
+  const cells = (i) => {
+    const split = lines[i].trim().slice(1).split(/(?<!\\)\|/);
+    if (split.length > 1 && split.at(-1) === '') split.pop();
+    return split.map((cell) => cell.replace(/\\\|/g, '|').trim());
+  };
+  let header = start + 1;
+  while (header < end && !(isRow(header) && isRow(header + 1) && cells(header + 1).every((c) => /^:?-+:?$/.test(c)))) header++;
+  if (header === end) throw new Error('the autoLinkForbiddenPatterns section has no table');
+  const names = cells(header);
+  const expected = [/^pattern\b/i, /^auto-links to\b/i, /^safe replacement\b/i];
+  if (names.length !== 3 || cells(header + 1).length !== 3 || !expected.every((re, k) => re.test(names[k]))) {
+    throw new Error(`line ${header + 1}: the table needs the columns Pattern, Auto-links to, Safe replacement, found: ${names.join(' | ')}`);
+  }
+  const rows = [];
+  for (let i = header + 2; isRow(i); i++) {
+    const row = cells(i);
+    if (row.length !== 3) throw new Error(`line ${i + 1}: ${row.length} cells, not 3 (write a | inside a cell as \\|)`);
+    const pattern = firstCodeSpan(row[0]);
+    if (!pattern) throw new Error(`line ${i + 1}: the Pattern cell has no code span holding the regex`);
+    try { new RegExp(pattern); } catch (error) { throw new Error(`line ${i + 1}: ${error.message}`); }
+    if (!row[1] || !row[2]) throw new Error(`line ${i + 1}: an empty Auto-links to or Safe replacement cell`);
+    rows.push({ pattern, autoLinksTo: row[1], safeReplacement: row[2] });
+  }
+  if (rows.length === 0) throw new Error(`line ${header + 1}: the table has no rows`);
+  return rows;
+}
+
+// Files a run writes after init, from Step 5's link-patterns.json on. What Steps 1-4 write into the
+// same directory (raw-pr.json, raw-threads.json, threads-digest.md, diff.txt, changed-files.txt,
+// worktree-config.json) stays. In clean mode, or with no registry `worktree` block, raw-threads.json,
+// threads-digest.md or worktree-config.json is an earlier run's file that nothing reads in this run.
 const LATER_OUTPUTS = ['coding-standards.json', 'design-docs.json', 'review.md', 'pr-comment.md', 'comment-meta.json', 'link-patterns.json'];
 
 if (command === 'init') {
@@ -98,6 +145,24 @@ if (command === 'init') {
   const removed = LATER_OUTPUTS.filter((f) => existsSync(join(base, f)));
   for (const f of removed) rmSync(join(base, f), { force: true });
   console.log(JSON.stringify({ sectionsDir, removed }));
+  process.exit(0);
+}
+
+if (command === 'patterns') {
+  const providerPath = arg('--provider', '');
+  if (!providerPath) fail(1, '--provider <provider file> is required');
+  const patternsFile = join(base, 'link-patterns.json');
+  let rows;
+  try {
+    rows = readLinkPatterns(readFileSync(resolve(process.cwd(), providerPath), 'utf8'));
+  } catch (error) {
+    // An earlier run's file must not stand in for the table this run could not read.
+    rmSync(patternsFile, { force: true });
+    fail(1, `${providerPath}: ${error.message} (refusing to build the auto-link gate without it)`);
+  }
+  mkdirSync(base, { recursive: true });
+  writeFileSync(patternsFile, JSON.stringify(rows, null, 2) + '\n');
+  console.log(JSON.stringify({ patternsFile, patterns: rows.map((r) => r.pattern) }));
   process.exit(0);
 }
 
@@ -211,7 +276,12 @@ if (command === 'lint') {
     if (!Array.isArray(patterns)) fail(1, `--patterns file unreadable or not a JSON array: ${patternsPath} (refusing to skip the auto-link gate)`);
     for (const p of patterns) {
       let re;
-      try { re = new RegExp(p.pattern); } catch { continue; }
+      try {
+        if (typeof p?.pattern !== 'string' || !p.pattern) throw new Error('no pattern string');
+        re = new RegExp(p.pattern);
+      } catch (error) {
+        fail(1, `--patterns entry ${JSON.stringify(p)} is not a usable regex (${error.message}); rebuild the file with the patterns command`);
+      }
       const hits = [];
       visible.forEach((ln, i) => { if (re.test(ln)) hits.push(i + 1); });
       if (hits.length) autoLinks.push({ pattern: p.pattern, autoLinksTo: p.autoLinksTo, safe: p.safeReplacement, lines: hits });
