@@ -14,6 +14,10 @@ Anything host-specific (URL formats, auto-link patterns, fetch/post recipes) liv
 
 The workflow writes content into per-section files under `pr-review/{repo}/{prId}/sections/`. The final `review.md` is assembled by `pr-review-assemble.mjs review` (Step 9.1), which concatenates `sections/*.md` in filename order -- the numeric prefix gives natural ordering.
 
+### Header section file template
+
+In [steps/header-template.md](steps/header-template.md), read at Step 5 (kept out of this file so Step 5 does not load it whole).
+
 ### TL;DR section file template
 
 Write to `pr-review/{repo}/{prId}/sections/05-tldr.md`:

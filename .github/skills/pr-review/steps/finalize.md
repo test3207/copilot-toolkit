@@ -77,7 +77,7 @@ Read the JSON output. If `removed` is `false`, surface a non-blocking warning bu
 When posting review comments to PR:
 
 1. **Posting is gated by `post-mode`** (resolved in Step 0; 9.2 above branches on it). The provider's `postComment` recipe (Step 9.2) posts ONE resolvable comment/thread: ADO a new PR thread via `ado-rest.mjs post-comment`; GitHub a file-anchored **review comment** via `github-rest.mjs post-review-comment` (`subject_type=file`, terminal-only so the body never enters main-agent context).
-2. **Fallback** — only where the provider documents one (GitHub: an automatic fall-through to a plain — non-resolvable — issue comment when the review-comment anchor is unavailable). ADO has a single REST path; if it fails, report the error and the local `pr-comment.md` path. Always create NEW comment / thread, never reply.
+2. **Fallback** — only where the provider documents one (GitHub: an automatic fall-through to a plain — non-resolvable — issue comment when the review-comment anchor is unavailable). ADO has a single REST path; if it fails, 9.2 above applies. Always create NEW comment / thread, never reply.
 3. **AI attribution header is built INTO the section template** (see [reference.md](../reference.md) → PR Comment section file template):
 
    ```text

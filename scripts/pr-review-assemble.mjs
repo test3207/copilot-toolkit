@@ -206,7 +206,7 @@ if (command === 'comment') {
   // 15-design is the one pre-validation section posted: its assessment, sketch and peer comparison appear
   // nowhere else, so its label points the reader to the Action Items for the validated verdicts.
   // The ICM comment (90-icm.md) is likewise NOT posted -- it stays local-only for manual copy-paste into ICM
-  // (contract: reference.md / finalize.md footer / SKILL.md). Do NOT add an 'icm' entry back to this catalog.
+  // (contract: reference.md / the PR Comment Rules in steps/finalize.md). Do NOT add an 'icm' entry back to this catalog.
   const CATALOG = [
     { key: 'intent', file: '10-intent.md', label: 'Intent & Approach' },
     { key: 'design', file: '15-design.md', label: 'Design Review — pre-validation; Action Items carry the validated verdicts' },
