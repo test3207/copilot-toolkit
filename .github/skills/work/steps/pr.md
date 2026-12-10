@@ -11,29 +11,34 @@ user-impacting error scenarios + edge cases identified in design phase.
 
 The spec's **Main-agent test run** proves the tree you commit, so run it after the
 last implementer round, once closure validation leaves no fix round to start. A
-fix round after a run makes that run stale, however small its change: run it again
-before the PR step. If it fails, STOP and Surface to user with the failing tests and
-the runner's summary. A re-dispatch the user asks for to fix it is a fix round
-(`closure-gate.md`, Fix rounds are bounded). A failure the user accepts (for
-example, one that also fails on the target branch) stands as the last run of that
-tree, and the PR description lists it. When the user authorized the run to continue
-without questions, treat the failure as a finding the user asked to fix: a fix round
-while the cap allows, then accept it and list it, as the cap's unattended default does.
+fix round after a run makes that run stale, however small its change, and so does a
+review round ([review-round.md](./review-round.md)): run it again before you commit.
+If it fails, STOP and Surface to user with the failing tests and the runner's
+summary. A re-dispatch the user asks for to fix it is a fix round (`closure-gate.md`,
+Fix rounds are bounded). A failure the user accepts (for example, one that also
+fails on the target branch) stands as the last run of that tree, and the PR
+description lists it (in a review round, the round's comment does). When the user
+authorized the run to continue without questions, treat the failure as a finding
+the user asked to fix: a fix round while the cap allows, then accept it and list it,
+as the cap's unattended default does.
 
 ---
 
 ## PR
 
-After user acknowledges the implementation summary:
+After the user acknowledges the implementation summary (when the user authorized the
+run to continue without questions, present the summary and go on):
 
 - IF the spec names a **Main-agent test run** and its last run on the tree you are
   about to stage neither passed nor was accepted, run it now (Test above).
 - IF the spec gives the build to the main agent, run it now, before staging, with
   no subagent running, and only when nothing else uses that runtime (no other
-  session or chat reads `{toolkit-root}`). When you cannot tell, ask the user. When
-  something does, do not run it: tell the user the runtime still holds the old
-  build. If the build fails (non-zero exit), STOP and Surface to user with the
-  first 30 lines.
+  session or chat reads `{toolkit-root}`). When something does, or you cannot tell,
+  run its check mode instead, `node scripts/build.mjs --check` from the registry
+  `path`: it builds into a temporary directory, validates the result and removes it,
+  leaving `{toolkit-root}` as it was. Then tell the user the runtime still holds the
+  old build. A failure (non-zero exit) of either is handled like a failed test run
+  (Test above), with the first 30 lines of its output.
 - Generate commit message: when the registry entry states a commit convention (a
   field or prose, for example `<tool>: <imperative>`), the subject follows it;
   otherwise `<type>: <description>` with type feat, fix, refactor, docs, test or
@@ -64,5 +69,13 @@ After user acknowledges the implementation summary:
    asks for one, under the conditions it states (for example a minimum PR size): ask
    the user for it. When the user authorized the run to continue without questions,
    write in the description that the recording is still missing
-4. Closure findings and main-agent test failures that were accepted rather than
-   fixed (closure-gate.md fix-round cap, Test above)
+4. Closure findings and main-agent test or build failures that were accepted rather
+   than fixed (closure-gate.md fix-round cap, Test above)
+
+---
+
+## Review findings after the PR
+
+The work is done once the PR exists. IF the user, or the caller that started this
+run, later asks for a change for a finding that a review of the PR raised -> read
+[review-round.md](./review-round.md) and follow it.

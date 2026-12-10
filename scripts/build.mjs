@@ -1,11 +1,13 @@
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { runtimeFiles, bootstrapFiles, runtimePath, hash, identity, safePath, readBytes, writeBytes,
-  validatePackage, validateActiveRuntime, activateRuntime } from '../install/runtime.mjs';
+  validatePackage, validateVendor, validateActiveRuntime, activateRuntime } from '../install/runtime.mjs';
 
 const buildInputs = ['scripts/build.mjs'];
+const checkoutRoot = fileURLToPath(new URL('../', import.meta.url));
 // Text that more than one shipped file must carry in full lives once here. A shipped Markdown file
 // names a fragment on a line of its own, `<!-- include: <name>.md -->`, and the build writes the
 // fragment's text in place of that line. Text after the marker on the same line is a note for a
@@ -101,7 +103,7 @@ export async function stageBuild({ sourceRoot, stagingParent, fault = () => {} }
   }
 }
 
-export async function build({ sourceRoot = fileURLToPath(new URL('../', import.meta.url)), fault } = {}) {
+export async function build({ sourceRoot = checkoutRoot, fault } = {}) {
   const candidate = await stageBuild({ sourceRoot, stagingParent: sourceRoot, fault });
   try {
     activateRuntime({ mount: sourceRoot, candidate: candidate.root, fault });
@@ -111,21 +113,44 @@ export async function build({ sourceRoot = fileURLToPath(new URL('../', import.m
   }
 }
 
+// Stages and validates the build in a temporary directory, then removes it: the source checkout and
+// its active runtime stay as they are, so a session that runs from that runtime is not disturbed.
+// Activation would also validate the checkout's own vendor tree, which the staged copy cannot show.
+export async function checkBuild({ sourceRoot = checkoutRoot } = {}) {
+  const temporary = fs.mkdtempSync(path.join(os.tmpdir(), 'toolkit-build-check-'));
+  try {
+    // The builder refuses linked ancestors, and a temporary directory can sit under one (macOS /var).
+    const { manifest } = await stageBuild({ sourceRoot, stagingParent: fs.realpathSync.native(temporary) });
+    validateVendor(sourceRoot);
+    return manifest;
+  } finally {
+    fs.rmSync(temporary, { recursive: true, force: true });
+  }
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
-  if (process.argv.length !== 2) {
-    console.error('Usage: node scripts/build.mjs');
+  const check = process.argv.length === 3 && process.argv[2] === '--check';
+  if (process.argv.length !== 2 && !check) {
+    console.error('Usage: node scripts/build.mjs [--check]');
     process.exitCode = 2;
+  } else if (check) {
+    try {
+      const manifest = await checkBuild();
+      console.log(`Build check passed: ${manifest.sourceCommit} ${manifest.inputsHash}; build/ unchanged.`);
+    } catch (error) {
+      console.error(`Build check failed; build/ unchanged. ${error.message}`);
+      process.exitCode = 1;
+    }
   } else {
-    const mount = fileURLToPath(new URL('../', import.meta.url));
     let previous;
-    try { previous = validateActiveRuntime(mount); } catch {}
+    try { previous = validateActiveRuntime(checkoutRoot); } catch {}
     try {
       const manifest = await build();
       console.log(`Runtime built: ${manifest.sourceCommit} ${manifest.inputsHash}; discovery unchanged. Run install/init.mjs to initialize.`);
     } catch (error) {
       let available = false;
       try {
-        const current = validateActiveRuntime(mount);
+        const current = validateActiveRuntime(checkoutRoot);
         available = Boolean(previous && current.inputsHash === previous.inputsHash && current.payloadHash === previous.payloadHash);
       } catch {}
       console.error(`Build failed; this attempt is not ready. Valid runtime available: ${available}. ${error.message}`);

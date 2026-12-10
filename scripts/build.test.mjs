@@ -73,6 +73,7 @@ const expectedRuntime = `
 .github/skills/work/steps/closure-gate.md
 .github/skills/work/steps/kusto.md
 .github/skills/work/steps/pr.md
+.github/skills/work/steps/review-round.md
 .github/skills/work/steps/spec-template.md
 LICENSE
 plugin.json
@@ -130,11 +131,11 @@ function temporaryDirectory(context) {
   return temporary;
 }
 
-function execute(command, args, cwd) {
+function execute(command, args, cwd, env = {}) {
   // A rebuild under a loaded Windows runner has taken longer than 20 s; the limit only bounds a hang.
   return spawnSync(command, args, { cwd, encoding: 'utf8', timeout: 60000,
     stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true,
-    env: { ...process.env, GIT_TERMINAL_PROMPT: '0', GIT_CONFIG_NOSYSTEM: '1' } });
+    env: { ...process.env, GIT_TERMINAL_PROMPT: '0', GIT_CONFIG_NOSYSTEM: '1', ...env } });
 }
 
 function git(args, cwd) {
@@ -791,4 +792,42 @@ test('explicit builder CLI and init CLI preserve source revision and source-disa
   assert.equal(settings['chat.promptFilesLocations'], undefined);
   assert.equal(git(['rev-parse', 'HEAD'], root), revision);
   validatePackage(root);
+});
+
+test('build --check validates a staged build and leaves the checkout, its runtime and the temp dir unchanged', async context => {
+  const { root, consumerRoot } = sourceFixture(context);
+  const builder = path.join(root, 'scripts/build.mjs');
+  // The check stages under os.tmpdir(); an empty one shows that nothing stays behind.
+  const temporary = temporaryDirectory(context);
+  const check = () => execute(process.execPath, [builder, '--check'], consumerRoot, { TMPDIR: temporary, TEMP: temporary, TMP: temporary });
+  const before = fs.readdirSync(root).sort();
+  assert.equal(before.includes('build'), false);
+  const checked = check();
+  assert.equal(checked.status, 0, checked.stderr);
+  assert.match(checked.stdout, /^Build check passed: [0-9a-f]+ [0-9a-f]+; build\/ unchanged\.$/m);
+  assert.deepEqual(fs.readdirSync(root).sort(), before);
+  assert.deepEqual(fs.readdirSync(temporary), []);
+  assert.equal(execute(process.execPath, [builder], consumerRoot).status, 0);
+  const runtimeBytes = () => fileSet(root, 'build').map(relative => [relative, fs.readFileSync(path.join(root, relative))]);
+  const runtime = runtimeBytes();
+  // The case the /work PR step uses: a check that passes while a runtime is active.
+  assert.equal(check().status, 0);
+  assert.deepEqual(runtimeBytes(), runtime);
+  // A stray vendor file passes the staged copy and fails only the checkout's own vendor check.
+  write(root, 'install/vendor/stray.txt', 'stray');
+  const stray = check();
+  assert.equal(stray.status, 1, stray.stderr);
+  assert.match(stray.stderr, /^Build check failed; build\/ unchanged\. Unexpected vendor path: install\/vendor\/stray\.txt/m);
+  assert.deepEqual(fs.readdirSync(temporary), []);
+  fs.rmSync(path.join(root, 'install/vendor/stray.txt'));
+  fs.rmSync(path.join(root, 'scripts/parse-input.mjs'));
+  const failed = check();
+  assert.equal(failed.status, 1, failed.stderr);
+  assert.match(failed.stderr, /^Build check failed; build\/ unchanged\. /m);
+  assert.deepEqual(fs.readdirSync(temporary), []);
+  assert.deepEqual(runtimeBytes(), runtime);
+  validatePackage(root);
+  for (const args of [['--check', '--check'], ['--build']]) {
+    assert.equal(execute(process.execPath, [builder, ...args], consumerRoot).status, 2);
+  }
 });

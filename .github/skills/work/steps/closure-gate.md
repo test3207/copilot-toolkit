@@ -49,7 +49,8 @@ findings: an auto-bounce, or a surfaced finding the user answered by asking for 
 change to the code or the spec. A failed main-agent test run ([pr.md](./pr.md)
 Test) that the user asks to fix counts as a surfaced finding here. A `blocked`
 re-dispatch is not one (nothing was validated), nor is re-running the validators
-with a corrected input. Closure
+with a corrected input, nor a review round, which answers a review of the PR after
+it exists ([review-round.md](./review-round.md)). Closure
 validation re-runs after every fix round and reads everything changed since the
 handoff, so it can raise something new each time (an earlier round's miss, or a gap
 in the amended spec), and without a cap the implementer and the validators loop.
@@ -61,17 +62,20 @@ One cap covers both kinds:
   round overwrites the last, so they cannot carry this history, and conversation
   state is exactly what a long loop loses.
 - Before any fix round, count the `fix round N` entries in Notes (an older spec may
-  say `auto-bounce round N:`; count those too). That count, not your memory of this
-  session, is the authority. At most **2** fix rounds per work item, both kinds
-  together. When findings remain after the 2nd, do not start a 3rd: Surface to user
-  with the remaining findings and three choices: one more round, accept them and
-  list them in the PR description, or stop. A round the user asks for then is
-  recorded like any other, and the same choice comes back after it. If the user
-  authorized the run to continue without questions, take "accept and list them in
-  the PR description": the PR review is where a person reads them.
-- Never auto-bounce the same finding twice. If a Notes entry already records
-  substantially the same finding, it is no longer auto-bounceable — Surface to
-  user with both the Notes entry and the new report.
+  say `auto-bounce round N:`; count those too, but not `review round N:` entries).
+  That count, not your memory of this session, is the authority. At most **2** fix
+  rounds per work item, both kinds together. When findings remain after the 2nd, do
+  not start a 3rd: Surface to user with the remaining findings and three choices: one
+  more round, accept them and list them in the PR description (in a review round,
+  in the round's comment), or stop. A round the user asks for then is recorded like
+  any other, and the same choice comes back after it. If the user authorized the run
+  to continue without questions, take "accept and list them": the PR review is where
+  a person reads them.
+- Never auto-bounce the same finding twice. If a `fix round N` (or `auto-bounce
+  round N:`) Notes entry already records substantially the same finding, it is no
+  longer auto-bounceable — Surface to user with both the Notes entry and the new
+  report. A `review round N:` entry does not count here: it records PR review
+  findings, not a closure finding the implementer was already sent back for.
 - Before a fix round that amends the spec, search `{repo-path}` for every other
   place that states the fact the amendment changes, and give each one a Touch
   Point. An amendment that fixes one copy leaves the next round a finding about
