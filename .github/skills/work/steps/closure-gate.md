@@ -71,9 +71,11 @@ One cap covers both kinds:
   any other, and the same choice comes back after it. If the user authorized the run
   to continue without questions, take "accept and list them": the PR review is where
   a person reads them.
-- Never auto-bounce the same finding twice. If a Notes entry already records
-  substantially the same finding, it is no longer auto-bounceable — Surface to
-  user with both the Notes entry and the new report.
+- Never auto-bounce the same finding twice. If a `fix round N` (or `auto-bounce
+  round N:`) Notes entry already records substantially the same finding, it is no
+  longer auto-bounceable — Surface to user with both the Notes entry and the new
+  report. A `review round N:` entry does not count here: it records PR review
+  findings, not a closure finding the implementer was already sent back for.
 - Before a fix round that amends the spec, search `{repo-path}` for every other
   place that states the fact the amendment changes, and give each one a Touch
   Point. An amendment that fixes one copy leaves the next round a finding about

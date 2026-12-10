@@ -142,16 +142,15 @@ if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.ar
       process.exitCode = 1;
     }
   } else {
-    const mount = checkoutRoot;
     let previous;
-    try { previous = validateActiveRuntime(mount); } catch {}
+    try { previous = validateActiveRuntime(checkoutRoot); } catch {}
     try {
       const manifest = await build();
       console.log(`Runtime built: ${manifest.sourceCommit} ${manifest.inputsHash}; discovery unchanged. Run install/init.mjs to initialize.`);
     } catch (error) {
       let available = false;
       try {
-        const current = validateActiveRuntime(mount);
+        const current = validateActiveRuntime(checkoutRoot);
         available = Boolean(previous && current.inputsHash === previous.inputsHash && current.payloadHash === previous.payloadHash);
       } catch {}
       console.error(`Build failed; this attempt is not ready. Valid runtime available: ${available}. ${error.message}`);

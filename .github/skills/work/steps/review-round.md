@@ -4,7 +4,9 @@ Read when the PR exists and the user, or the caller that started this run, asks 
 a change for a finding that a review of the PR raised (a reviewer the registry
 requested, a person, another review tool). Without that request such a finding
 changes nothing. Each requested change is a **review round**; N, its number, is one
-more than the `review-round-*.md` files already in `tmp/work/<item-id>/`.
+more than the highest round number already used, in the spec's `review round N:`
+Notes entries or the `review-round-*.md` files in `tmp/work/<item-id>/` (a round
+that stopped early has the first but not the second).
 
 ## The change
 
