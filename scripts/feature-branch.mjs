@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// feature-branch.mjs -- put a repository on the feature branch of a change before its first edit,
-// made from the freshly fetched target branch. Every skill that opens a pull request runs it:
-// /work (shared.md Implement), /tool-dev update (step 4) and /dep-audit (Step 5).
+// feature-branch.mjs -- put a repository on the feature branch of a change, made from the freshly
+// fetched target branch, before the change's first edit. Every skill that opens a pull request
+// runs it: /work, /tool-dev update and /dep-audit.
 //
 // It stops, in this order, when:
 //   - the working tree has uncommitted changes, tracked or untracked: a switch carries them onto
